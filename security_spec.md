@@ -9,6 +9,7 @@
    - Dokumen `inventory/{itemId}` dan `stockLogs/{logId}` hanya boleh diakses pemilik (`ownerId == request.auth.uid`), dengan jaminan atomik `existsAfter`/`getAfter` agar setiap pembuatan riwayat mutasi stok selalu cocok dengan `inventory.stock` sesudah perubahan.
    - Dokumen `debts/{debtId}` dan `debtPayments/{paymentId}` terisolasi per pemilik (`ownerId == request.auth.uid`), mengunci `debts` saat berstatus terminal `lunas`, dan mewajibkan setiap cicilan pada `debtPayments` menaikkan `debts.paidAmount` secara atomik dengan sisa tagihan konsisten.
    - Dokumen `productionRecipes/{recipeId}` (Kalkulator Skala Produksi) terisolasi per pemilik (`ownerId == request.auth.uid`), membatasi array `ingredients` pada `1..40` item tervalidasi, serta mewajibkan `baseYield > 0` dan `extraCost >= 0`.
+   - Dokumen `catalogStores/{slug}` dan `catalogProducts/{productId}` mengizinkan pembacaan publik (`get` untuk toko aktif, `get`/`list` untuk produk dengan `isPublished == true`) bagi halaman tautan/QR katalog pelanggan tanpa login, sementara seluruh operasi tulis (`create`, `update`, `delete`) dan pembacaan draft hanya diizinkan bagi pemilik terverifikasi dan `create` produk memverifikasi kepemilikan toko induk via `get()`.
 2. **Keamanan Paket & Kuota (Anti-Privilege Escalation)**:
    - Pembuatan profil baru `users/{userId}` wajib memiliki `plan == 'gratis'` dan `invoiceCountThisMonth == 0`.
    - Pengguna tidak boleh mengubah field `plan`, `uid`, `email`, atau `createdAt` miliknya sendiri.

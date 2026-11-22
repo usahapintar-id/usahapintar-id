@@ -668,6 +668,163 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CatalogStore": {
+      "title": "CatalogStore",
+      "description": "Profil etalase publik Katalog Produk Digital UMKM yang dapat diakses pelanggan melalui tautan /toko/{slug} dan QR Code.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik etalase toko."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60,
+          "pattern": "^[a-z0-9\\-]+$",
+          "description": "Slug unik URL etalase toko (/toko/[slug])."
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nama toko yang tampil di katalog."
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Deskripsi singkat atau jam buka toko."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "description": "Nomor WhatsApp toko untuk tombol pemesanan pelanggan."
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Alamat atau area pengiriman toko."
+        },
+        "logoData": {
+          "type": "string",
+          "maxLength": 120000,
+          "description": "Data URL logo toko terkompresi."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Apakah etalase toko aktif dibuka untuk publik."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat etalase dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat etalase diperbarui."
+        }
+      },
+      "required": [
+        "ownerId",
+        "slug",
+        "storeName",
+        "tagline",
+        "whatsappNumber",
+        "address",
+        "logoData",
+        "isPublished",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CatalogProduct": {
+      "title": "CatalogProduct",
+      "description": "Item produk dalam Katalog Produk Digital UMKM beserta foto terkompresi, harga, stok status, dan keterikatan ke CatalogStore.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik produk."
+        },
+        "storeSlug": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60,
+          "pattern": "^[a-z0-9\\-]+$",
+          "description": "Slug toko induk pada koleksi catalogStores."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nama produk."
+        },
+        "price": {
+          "type": "number",
+          "description": "Harga jual produk dalam rupiah (>= 0)."
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Satuan jual (porsi, pcs, box, botol)."
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Kategori produk pada etalase."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Deskripsi singkat atau komposisi produk."
+        },
+        "imageData": {
+          "type": "string",
+          "maxLength": 160000,
+          "description": "Data URL foto produk terkompresi (opsional, string kosong jika tanpa foto)."
+        },
+        "isAvailable": {
+          "type": "boolean",
+          "description": "Status ketersediaan stok untuk dipesan."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Menentukan apakah produk tampil di halaman publik /toko/[slug]."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat produk ditambahkan."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat produk diperbarui."
+        }
+      },
+      "required": [
+        "ownerId",
+        "storeSlug",
+        "name",
+        "price",
+        "unit",
+        "category",
+        "description",
+        "imageData",
+        "isAvailable",
+        "isPublished",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -718,6 +875,18 @@
         "$ref": "#/entities/ProductionRecipe"
       },
       "description": "Koleksi resep produksi untuk Kalkulator Skala Produksi lintas perangkat."
+    },
+    "/catalogStores/{slug}": {
+      "schema": {
+        "$ref": "#/entities/CatalogStore"
+      },
+      "description": "Etalase publik Katalog Produk Digital UMKM berdasarkan slug URL toko."
+    },
+    "/catalogProducts/{productId}": {
+      "schema": {
+        "$ref": "#/entities/CatalogProduct"
+      },
+      "description": "Daftar produk Katalog Produk Digital yang terhubung ke etalase catalogStores."
     }
   }
 }

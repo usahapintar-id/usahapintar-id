@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowRight,
+  Bot,
   Boxes,
   Briefcase,
   Calculator,
@@ -16,6 +17,7 @@ import {
   Receipt,
   Scale,
   SlidersHorizontal,
+  Store,
   Target,
   Users,
   Wallet,
@@ -145,6 +147,22 @@ const tools: ToolItem[] = [
     kategoriLabel: "Operasional & Keuangan",
     deskripsi: "Catat kasbon pelanggan dan tagihan supplier, pantau sisa tagihan otomatis, riwayat cicilan, dan pengingat WA.",
     icon: HandCoins,
+  },
+  {
+    href: "/katalog",
+    nama: "Katalog Produk Digital",
+    kategori: "kelola",
+    kategoriLabel: "Etalase & Pemasaran",
+    deskripsi: "Buat etalase online berisi foto & harga produk, tombol pesan WhatsApp, tautan toko, dan QR Code.",
+    icon: Store,
+  },
+  {
+    href: "/asisten-ai",
+    nama: "Asisten Analisis Usaha AI",
+    kategori: "kelola",
+    kategoriLabel: "Analisis Cerdas",
+    deskripsi: "Analisis arus kas, identifikasi produk paling menguntungkan, evaluasi biaya, dan saran perbaikan praktis.",
+    icon: Bot,
   },
   {
     href: "/usaha-saya",

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import {
   ArrowRight,
+  Bot,
   Boxes,
   Briefcase,
   Calculator,
@@ -15,6 +16,7 @@ import {
   Scale,
   SlidersHorizontal,
   Sparkles,
+  Store,
   Target,
   Users,
   Wallet,
@@ -152,6 +154,20 @@ const kelompokAlat: { judul: string; subjudul: string; items: AlatItem[] }[] = [
         deskripsi:
           "Catat piutang pelanggan dan utang supplier, sisa tagihan otomatis, riwayat pembayaran cicilan, dan pengingat WhatsApp.",
         icon: HandCoins,
+      },
+      {
+        href: "/katalog",
+        nama: "Katalog Produk Digital",
+        deskripsi:
+          "Buat katalog online lengkap dengan foto, harga, tombol order WhatsApp, tautan bagikan, dan QR Code toko.",
+        icon: Store,
+      },
+      {
+        href: "/asisten-ai",
+        nama: "Asisten Analisis Usaha AI",
+        deskripsi:
+          "Baca kesehatan arus kas, temukan produk paling menguntungkan, dan dapatkan rekomendasi perbaikan usaha.",
+        icon: Bot,
       },
       {
         href: "/usaha-saya",

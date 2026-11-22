@@ -99,6 +99,16 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/katalog" className="transition hover:text-forest">
+                  Katalog Produk Digital
+                </Link>
+              </li>
+              <li>
+                <Link href="/asisten-ai" className="transition hover:text-forest">
+                  Asisten Analisis AI
+                </Link>
+              </li>
+              <li>
                 <Link href="/kalkulator-gaji" className="transition hover:text-forest">
                   Kalkulator Gaji
                 </Link>

@@ -25,6 +25,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/stok", priority: 0.9 },
     { path: "/utang-piutang", priority: 0.9 },
     { path: "/skala-produksi", priority: 0.9 },
+    { path: "/katalog", priority: 0.9 },
+    { path: "/asisten-ai", priority: 0.9 },
     { path: "/paket", priority: 0.7 },
     { path: "/usaha-saya", priority: 0.6 },
     { path: "/tentang", priority: 0.5 },

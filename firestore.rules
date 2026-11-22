@@ -696,6 +696,144 @@ service cloud.firestore {
       ]);
     }
 
+    // ---- Validation Blueprint: CatalogStore ----
+    function isValidCatalogSlug(slug) {
+      return slug is string
+        && slug.size() >= 3
+        && slug.size() <= 60
+        && slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function isValidCatalogStore(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'slug',
+        'storeName',
+        'tagline',
+        'whatsappNumber',
+        'address',
+        'logoData',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'slug',
+        'storeName',
+        'tagline',
+        'whatsappNumber',
+        'address',
+        'logoData',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId.size() >= 1
+      && data.ownerId.size() <= 128
+      && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.ownerId == request.auth.uid
+      && isValidCatalogSlug(data.slug)
+      && data.storeName is string
+      && data.storeName.size() >= 1
+      && data.storeName.size() <= 120
+      && data.tagline is string
+      && data.tagline.size() <= 180
+      && data.whatsappNumber is string
+      && data.whatsappNumber.size() >= 6
+      && data.whatsappNumber.size() <= 32
+      && data.address is string
+      && data.address.size() <= 240
+      && data.logoData is string
+      && data.logoData.size() <= 120000
+      && data.isPublished is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isEditCatalogStoreAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'storeName',
+        'tagline',
+        'whatsappNumber',
+        'address',
+        'logoData',
+        'isPublished',
+        'updatedAt'
+      ]);
+    }
+
+    // ---- Validation Blueprint: CatalogProduct ----
+    function isValidCatalogProduct(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'storeSlug',
+        'name',
+        'price',
+        'unit',
+        'category',
+        'description',
+        'imageData',
+        'isAvailable',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'storeSlug',
+        'name',
+        'price',
+        'unit',
+        'category',
+        'description',
+        'imageData',
+        'isAvailable',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId.size() >= 1
+      && data.ownerId.size() <= 128
+      && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.ownerId == request.auth.uid
+      && isValidCatalogSlug(data.storeSlug)
+      && data.name is string
+      && data.name.size() >= 1
+      && data.name.size() <= 120
+      && data.price is number
+      && data.price >= 0
+      && data.price <= 1000000000
+      && data.unit is string
+      && data.unit.size() <= 24
+      && data.category is string
+      && data.category.size() <= 50
+      && data.description is string
+      && data.description.size() <= 400
+      && data.imageData is string
+      && data.imageData.size() <= 160000
+      && data.isAvailable is bool
+      && data.isPublished is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isEditCatalogProductAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'name',
+        'price',
+        'unit',
+        'category',
+        'description',
+        'imageData',
+        'isAvailable',
+        'isPublished',
+        'updatedAt'
+      ]);
+    }
+
     // ---- Collection Rules: /users/{userId} ----
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -956,6 +1094,73 @@ service cloud.firestore {
 
       allow delete: if isVerifiedUser()
         && isValidId(recipeId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---- Collection Rules: /catalogStores/{slug} ----
+    match /catalogStores/{slug} {
+      allow get: if isValidId(slug)
+        && (
+          existing().isPublished == true
+          || (isSignedIn() && existing().ownerId == request.auth.uid)
+        );
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(slug)
+        && isValidCatalogStore(incoming())
+        && incoming().slug == slug
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(slug)
+        && isValidCatalogStore(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isEditCatalogStoreAction();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(slug)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---- Collection Rules: /catalogProducts/{productId} ----
+    match /catalogProducts/{productId} {
+      allow get: if isValidId(productId)
+        && (
+          existing().isPublished == true
+          || (isSignedIn() && existing().ownerId == request.auth.uid)
+        );
+
+      allow list: if existing().isPublished == true
+        || (isSignedIn() && existing().ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(productId)
+        && isValidCatalogProduct(incoming())
+        && exists(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug))
+        && get(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(productId)
+        && isValidCatalogProduct(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().storeSlug == existing().storeSlug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isEditCatalogProductAction();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(productId)
         && existing().ownerId == request.auth.uid;
     }
   }
