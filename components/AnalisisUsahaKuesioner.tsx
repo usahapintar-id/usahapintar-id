@@ -286,27 +286,19 @@ export default function AnalisisUsahaKuesioner() {
       );
 
     return (
-      <div className="mt-10" id="hasil-analisis-usaha">
+      <div className="mt-4" id="hasil-analisis-usaha">
         {/* HEADER HASIL */}
-        <div className="rounded-md border-2 border-ink bg-paper p-6 shadow-[6px_6px_0_0_#1E2A1F]">
-          <span className="font-mono text-xs uppercase tracking-widest text-brass">
-            Hasil Analisis Anda
+        <div className="rounded-2xl border border-ink/10 bg-surface p-5 shadow-card">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-widest text-forest">
+            Hasil Analisis
           </span>
 
-          <h2 className="mt-2 font-display text-2xl font-semibold text-ink">
-            3 Usaha Paling Realistis untuk Anda Mulai
+          <h2 className="mt-1 font-display text-xl font-semibold text-ink sm:text-2xl">
+            3 Usaha Paling Realistis untuk Anda
           </h2>
 
-          <p className="mt-2 font-body text-sm text-muted">
-            Berdasarkan modal, waktu,
-            keterampilan, sumber daya, tujuan,
-            dan cara kerja yang Anda pilih.
-            Hasil ini memprioritaskan kelayakan
-            realistis sebelum peringkat akhir.
-          </p>
-
           {semuaLemah && (
-            <p className="mt-3 rounded-sm border border-brass/30 bg-brass/10 px-3 py-2 font-body text-xs leading-relaxed text-ink/80">
+            <p className="mt-3 rounded-xl border border-brass/30 bg-brass/10 px-3 py-2 font-body text-xs leading-relaxed text-ink/80">
               Belum ada ide usaha yang sangat
               cocok dengan kombinasi jawaban Anda
               di basis data kami saat ini. Berikut
@@ -361,10 +353,10 @@ export default function AnalisisUsahaKuesioner() {
             return (
               <div
                 key={h.ide.id}
-                className="rounded-md border-2 border-ink bg-paper shadow-[5px_5px_0_0_#1E2A1F]"
+                className="rounded-2xl border border-ink/10 bg-surface shadow-card"
               >
                 {/* JUDUL */}
-                <div className="flex items-center justify-between border-b-2 border-ink px-6 py-4">
+                <div className="flex items-center justify-between border-b border-ink/10 px-5 py-4">
                   <div className="flex items-center gap-3">
                     <span className="font-display text-2xl">
                       {medali}
@@ -544,7 +536,7 @@ export default function AnalisisUsahaKuesioner() {
                   )}
 
                   {/* MODAL */}
-                  <div className="mt-4 rounded-sm bg-ledger-lines px-4 py-3">
+                  <div className="mt-4 rounded-xl border border-ink/10 bg-paper px-4 py-3">
                     <p className="font-mono text-[10px] uppercase tracking-widest text-muted">
                       Estimasi modal awal
                     </p>
@@ -631,7 +623,7 @@ export default function AnalisisUsahaKuesioner() {
                   <div className="mt-5 flex flex-wrap gap-2">
                     <Link
                       href={`/simulasi?usaha=${encodeURIComponent(h.ide.id)}&jenis=${encodeURIComponent(h.ide.jenisUsahaKalkulator)}`}
-                      className="inline-block rounded-sm bg-forest px-4 py-2.5 font-body text-sm font-semibold text-paper transition hover:bg-forest-dark"
+                      className="inline-flex min-h-[42px] items-center rounded-xl bg-forest px-4 py-2 font-body text-sm font-semibold text-white transition hover:bg-forest-dark"
                     >
                       Simulasikan Usaha Ini →
                     </Link>
@@ -641,7 +633,7 @@ export default function AnalisisUsahaKuesioner() {
                           ? `/kalkulator-hpp?usaha=${encodeURIComponent(h.ide.id)}#kalkulator`
                           : `/kalkulator-hpp?jenis=${encodeURIComponent(h.ide.jenisUsahaKalkulator)}#kalkulator`
                       }
-                      className="inline-block rounded-sm border border-ink/20 px-4 py-2.5 font-body text-sm font-semibold text-ink transition hover:border-forest hover:text-forest"
+                      className="inline-flex min-h-[42px] items-center rounded-xl border border-ink/15 bg-surface px-4 py-2 font-body text-sm font-semibold text-ink transition hover:border-forest hover:text-forest"
                     >
                       Hitung Harga Jual →
                     </Link>
@@ -674,7 +666,7 @@ export default function AnalisisUsahaKuesioner() {
   }
 
   return (
-    <div className="mt-10">
+    <div className="mt-2">
       {/* PROGRESS BAR */}
       <div className="flex items-center gap-2">
         {Array.from({
@@ -696,7 +688,7 @@ export default function AnalisisUsahaKuesioner() {
       </p>
 
       {/* KARTU PERTANYAAN */}
-      <div className="mt-6 rounded-md border-2 border-ink bg-paper p-6 shadow-[6px_6px_0_0_#1E2A1F]">
+      <div className="mt-4 rounded-2xl border border-ink/10 bg-surface p-5 shadow-card sm:p-6">
         {/* STEP 1 */}
         {step === 1 && (
           <>
@@ -930,7 +922,7 @@ export default function AnalisisUsahaKuesioner() {
         )}
 
         {/* NAVIGASI */}
-        <div className="mt-6 flex items-center justify-between border-t border-dashed border-ink/20 pt-4">
+        <div className="mt-6 flex items-center justify-between border-t border-ink/10 pt-4">
           <button
             onClick={() =>
               setStep((s) =>
@@ -938,7 +930,7 @@ export default function AnalisisUsahaKuesioner() {
               )
             }
             disabled={step === 1}
-            className="font-body text-sm font-semibold text-ink/60 transition hover:text-ink disabled:opacity-0"
+            className="min-h-[42px] font-body text-sm font-semibold text-ink/60 transition hover:text-ink disabled:opacity-0"
           >
             ← Kembali
           </button>
@@ -949,7 +941,7 @@ export default function AnalisisUsahaKuesioner() {
                 setStep((s) => s + 1)
               }
               disabled={!bisaLanjut()}
-              className="rounded-sm bg-forest px-6 py-2.5 font-body text-sm font-semibold text-paper transition hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-40"
+              className="min-h-[42px] rounded-xl bg-forest px-6 py-2.5 font-body text-sm font-semibold text-white transition hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-40"
             >
               Lanjut →
             </button>
@@ -957,7 +949,7 @@ export default function AnalisisUsahaKuesioner() {
             <button
               onClick={submit}
               disabled={!bisaLanjut()}
-              className="rounded-sm bg-forest px-6 py-2.5 font-body text-sm font-semibold text-paper transition hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-40"
+              className="min-h-[42px] rounded-xl bg-forest px-6 py-2.5 font-body text-sm font-semibold text-white transition hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-40"
             >
               Lihat Hasil →
             </button>

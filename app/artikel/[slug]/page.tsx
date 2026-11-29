@@ -78,17 +78,16 @@ export default function ArtikelDetailPage({
             )}
           </div>
 
-          <div className="mt-12 rounded-md border-2 border-ink bg-paper p-6 shadow-[6px_6px_0_0_#1E2A1F]">
+          <div className="mt-12 rounded-2xl border border-ink/10 bg-surface p-6 shadow-card">
             <p className="font-display text-lg font-semibold text-ink">
               Sudah tahu HPP usaha Anda?
             </p>
             <p className="mt-1 font-body text-sm text-muted">
-              Coba hitung langsung dengan Kalkulator HPP, gratis dan tanpa
-              perlu daftar.
+              Coba hitung langsung dengan Kalkulator HPP, gratis tanpa daftar.
             </p>
             <Link
               href={hrefKalkulator}
-              className="mt-4 inline-block rounded-sm bg-forest px-5 py-2.5 font-body text-sm font-semibold text-paper transition hover:bg-forest-dark"
+              className="mt-4 inline-flex min-h-[42px] items-center rounded-xl bg-forest px-5 py-2.5 font-body text-sm font-semibold text-white transition hover:bg-forest-dark"
             >
               Buka Kalkulator HPP
             </Link>

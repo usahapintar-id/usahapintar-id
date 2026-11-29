@@ -4,14 +4,16 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  BookOpen,
+  Briefcase,
   Building2,
   Check,
   CreditCard,
   Info,
   LogIn,
+  LogOut,
   Save,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -36,6 +38,7 @@ export default function PaketLanggananClient() {
     authReady,
     authBusy,
     loginDenganGoogle,
+    logout,
     simpanProfilToko,
   } = useFirebaseAuth();
 
@@ -150,36 +153,47 @@ export default function PaketLanggananClient() {
           <div className="space-y-6">
             <div className="flex flex-col justify-between gap-4 border-b border-ink/10 pb-5 sm:flex-row sm:items-center">
               <div>
-                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-forest">
-                  Akun Terhubung · {plan === "premium" ? "CuanKit Pro" : "Paket Gratis"}
+                <p className="font-mono text-xs font-semibold text-forest">
+                  {plan === "premium" ? "CuanKit Pro" : "Paket Gratis"}
                 </p>
-                <h2 className="mt-1 font-display text-2xl font-semibold text-ink">
+                <h2 className="mt-1 font-display text-xl font-bold text-ink">
                   {profile?.displayName || user.displayName || "Pemilik Usaha"}
                 </h2>
                 <p className="font-body text-xs text-muted">{user.email}</p>
               </div>
-              <div className="rounded-xl border border-ink/10 bg-paper px-4 py-3">
-                <p className="font-mono text-[11px] uppercase tracking-wider text-muted">
-                  Kuota Nota Bulan Ini
-                </p>
-                <p className="mt-1 font-mono text-lg font-bold tabular-nums text-ink">
-                  {kuota.batas === null
-                    ? `${kuota.terpakai} / Tanpa Batas`
-                    : `${kuota.terpakai} / ${kuota.batas} Nota`}
-                </p>
-                {kuota.batas !== null && (
-                  <div className="mt-2 h-1.5 w-44 overflow-hidden rounded-full bg-paperDark">
-                    <div
-                      className="h-full rounded-full bg-forest transition-all"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.round((kuota.terpakai / kuota.batas) * 100)
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                )}
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="rounded-xl border border-ink/10 bg-paper px-4 py-2.5">
+                  <p className="font-body text-[11px] text-muted">
+                    Kuota Nota Bulan Ini
+                  </p>
+                  <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-ink">
+                    {kuota.batas === null
+                      ? `${kuota.terpakai} / Tanpa Batas`
+                      : `${kuota.terpakai} / ${kuota.batas} Nota`}
+                  </p>
+                  {kuota.batas !== null && (
+                    <div className="mt-1.5 h-1.5 w-40 overflow-hidden rounded-full bg-paperDark">
+                      <div
+                        className="h-full rounded-full bg-forest transition-all"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.round((kuota.terpakai / kuota.batas) * 100)
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  disabled={authBusy}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-ink/15 bg-surface px-3.5 font-body text-xs font-semibold text-ink transition hover:border-ledger/40 hover:text-ledger disabled:opacity-50"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Keluar</span>
+                </button>
               </div>
             </div>
 
@@ -448,12 +462,9 @@ export default function PaketLanggananClient() {
           <div className="flex flex-col justify-between rounded-2xl border border-brass/40 bg-surface p-6 sm:p-8 shadow-card">
             <div>
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-brass" />
-                  <h3 className="font-display text-xl font-semibold text-ink">
-                    CuanKit Pro (UMKM Bertumbuh)
-                  </h3>
-                </div>
+                <h3 className="font-display text-xl font-semibold text-ink">
+                  CuanKit Pro
+                </h3>
                 {plan === "premium" && (
                   <span className="font-mono text-xs font-semibold text-forest">
                     Paket Aktif
@@ -531,6 +542,40 @@ export default function PaketLanggananClient() {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link
+          href="/usaha-saya"
+          className="flex items-center justify-between rounded-2xl border border-ink/10 bg-surface p-4 transition hover:border-forest/30"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest-soft text-forest">
+              <Briefcase className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="font-body text-sm font-semibold text-ink">Usaha Saya</p>
+              <p className="font-body text-xs text-muted">Catatan HPP &amp; target tersimpan</p>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 text-muted" />
+        </Link>
+
+        <Link
+          href="/artikel"
+          className="flex items-center justify-between rounded-2xl border border-ink/10 bg-surface p-4 transition hover:border-forest/30"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest-soft text-forest">
+              <BookOpen className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="font-body text-sm font-semibold text-ink">Edukasi UMKM</p>
+              <p className="font-body text-xs text-muted">Panduan HPP, harga jual &amp; usaha</p>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 text-muted" />
+        </Link>
       </div>
 
       <p className="font-body text-xs text-muted">

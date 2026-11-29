@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=JetBrains+Mono:wght@400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..700;1,9..144,500..700&family=JetBrains+Mono:wght@400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -9,54 +9,54 @@ html {
 }
 
 body {
-  background-color: #f7f8f5;
-  color: #1a261b;
+  background-color: #f8fafc;
+  color: #0f172a;
   min-height: 100vh;
 }
 
 ::selection {
-  background-color: #234b2e;
-  color: #f7f8f5;
+  background-color: #15803d;
+  color: #ffffff;
 }
 
-/* clean subtle ambient canvas */
-.paper-texture {
-  background-image:
-    radial-gradient(circle at 82% 0%, rgba(184, 134, 11, 0.055), transparent 34rem),
-    radial-gradient(circle at 12% 18%, rgba(35, 75, 46, 0.045), transparent 28rem);
-}
-
-/* Custom subtle scrollbar */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #ecefe6;
+  background: #f1f5f9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #9aa598;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #234b2e;
+  background: #15803d;
 }
 
 @layer components {
   .section-kicker {
-    @apply font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brass;
+    @apply font-body text-xs font-semibold text-forest;
   }
 
   .premium-panel {
-    @apply rounded-2xl border border-ink/10 bg-surface shadow-card transition-all duration-200;
+    @apply rounded-2xl border border-ink/10 bg-surface shadow-card transition-colors duration-150;
   }
 
   .tactile-card {
-    @apply rounded-2xl border border-ink/10 bg-surface shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-forest/30 hover:shadow-card-hover;
+    @apply rounded-2xl border border-ink/10 bg-surface shadow-card transition-all duration-150 hover:border-forest/30 hover:shadow-card-hover;
   }
 
   .tactile-btn {
     @apply inline-flex items-center justify-center rounded-xl font-body font-semibold transition-all duration-150 active:scale-[0.98];
+  }
+
+  .app-input {
+    @apply w-full rounded-xl border border-ink/15 bg-paper px-3.5 py-2.5 font-body text-sm text-ink placeholder:text-muted/60 focus:border-forest focus:bg-surface focus:outline-none;
+  }
+
+  .app-input-mono {
+    @apply w-full rounded-xl border border-ink/15 bg-paper px-3.5 py-2.5 font-mono text-sm tabular-nums text-ink placeholder:text-muted/60 focus:border-forest focus:bg-surface focus:outline-none;
   }
 }
 
@@ -70,6 +70,6 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid #b8860b;
-  outline-offset: 3px;
+  outline: 2px solid #15803d;
+  outline-offset: 2px;
 }

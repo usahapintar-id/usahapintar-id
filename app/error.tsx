@@ -18,10 +18,16 @@ export default function HalamanError({ error, reset }: { error: Error & { digest
           Ada masalah di sisi kami. Data yang sudah kamu simpan di Usaha Saya tetap aman di perangkat ini. Coba muat ulang halamannya.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button onClick={reset} className="rounded-sm bg-forest px-4 py-2.5 font-body text-sm font-semibold text-paper hover:bg-forest-dark">
+          <button
+            onClick={reset}
+            className="inline-flex min-h-[42px] items-center rounded-xl bg-forest px-4 py-2.5 font-body text-sm font-semibold text-white transition hover:bg-forest-dark"
+          >
             Coba lagi
           </button>
-          <Link href="/" className="rounded-sm border border-ink/20 px-4 py-2.5 font-body text-sm font-semibold text-ink hover:border-forest hover:text-forest">
+          <Link
+            href="/"
+            className="inline-flex min-h-[42px] items-center rounded-xl border border-ink/15 bg-surface px-4 py-2.5 font-body text-sm font-semibold text-ink transition hover:border-forest hover:text-forest"
+          >
             Ke Beranda
           </Link>
         </div>

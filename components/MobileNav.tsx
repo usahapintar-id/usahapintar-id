@@ -2,33 +2,34 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Calculator, Home, LayoutGrid, Receipt, Wallet } from "lucide-react";
+import { BarChart3, Home, LayoutGrid, User } from "lucide-react";
 
 const mobileTabs = [
   { href: "/", label: "Beranda", icon: Home, match: (p: string) => p === "/" },
   {
-    href: "/kalkulator-hpp#kalkulator",
-    label: "HPP",
-    icon: Calculator,
-    match: (p: string) => p.startsWith("/kalkulator-hpp"),
-  },
-  {
-    href: "/buku-kas",
-    label: "Buku Kas",
-    icon: Wallet,
-    match: (p: string) => p.startsWith("/buku-kas"),
-  },
-  {
-    href: "/generator-nota",
-    label: "Buat Nota",
-    icon: Receipt,
-    match: (p: string) => p.startsWith("/generator-nota"),
-  },
-  {
     href: "/alat",
-    label: "Semua Alat",
+    label: "Tools",
     icon: LayoutGrid,
-    match: (p: string) => p.startsWith("/alat"),
+    match: (p: string) =>
+      p !== "/" &&
+      !p.startsWith("/laporan") &&
+      !p.startsWith("/paket") &&
+      !p.startsWith("/profil") &&
+      !p.startsWith("/artikel") &&
+      !p.startsWith("/tentang") &&
+      !p.startsWith("/privasi"),
+  },
+  {
+    href: "/laporan",
+    label: "Laporan",
+    icon: BarChart3,
+    match: (p: string) => p.startsWith("/laporan"),
+  },
+  {
+    href: "/paket",
+    label: "Profil",
+    icon: User,
+    match: (p: string) => p.startsWith("/paket") || p.startsWith("/profil"),
   },
 ];
 
@@ -37,11 +38,11 @@ export default function MobileNav() {
 
   return (
     <nav
-      aria-label="Navigasi cepat mobile"
+      aria-label="Navigasi utama smartphone"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-surface/95 backdrop-blur-md md:hidden print:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
-      <div className="mx-auto grid h-14 max-w-md grid-cols-5 items-center px-1">
+      <div className="mx-auto grid h-14 max-w-md grid-cols-4 items-center px-2">
         {mobileTabs.map((tab) => {
           const active = tab.match(pathname);
           const Icon = tab.icon;
@@ -49,17 +50,17 @@ export default function MobileNav() {
             <Link
               key={tab.href}
               href={tab.href}
-              className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-medium transition-colors ${
+              className={`flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] transition-colors ${
                 active
                   ? "font-semibold text-forest"
-                  : "text-muted hover:text-ink"
+                  : "font-medium text-muted hover:text-ink"
               }`}
             >
               <Icon
-                className={`h-4 w-4 ${active ? "text-forest" : "text-muted"}`}
+                className={`h-5 w-5 ${active ? "text-forest" : "text-muted"}`}
                 strokeWidth={active ? 2.25 : 1.75}
               />
-              <span className="truncate max-w-full px-0.5 whitespace-nowrap">
+              <span className="truncate whitespace-nowrap px-1">
                 {tab.label}
               </span>
             </Link>

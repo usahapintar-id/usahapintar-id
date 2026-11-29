@@ -120,17 +120,17 @@ ok("Tentang, Privasi, Footer, dan halaman error memakai kontak itu", ["app/tenta
 ok("Privasi tidak lagi menunjuk ke kontak yang tidak ada", !baca("app/privasi/page.tsx").includes("kontak yang tersedia di halaman"));
 ok("halaman 404 dan error ada", existsSync("app/not-found.tsx") && existsSync("app/error.tsx") && baca("app/error.tsx").startsWith('"use client"'));
 ok("gambar pratinjau 1200x630 + teks alt", JSON.stringify(ukuranPNG("app/opengraph-image.png")) === "[1200,630]" && JSON.stringify(ukuranPNG("app/twitter-image.png")) === "[1200,630]" && existsSync("app/opengraph-image.alt.txt"));
-ok("testimoni contoh tidak tampil di beranda", !baca("app/page.tsx").includes("Testimonials"));
+ok("testimoni dan artikel tidak tampil di beranda dashboard", !baca("app/page.tsx").includes("Testimonials") && !baca("app/page.tsx").includes("LatestArticles"));
 
 // ---- tujuan tautan beranda, metadata per halaman, label overhead, halaman yatim ----
 const berandaSrc = baca("app/page.tsx");
-ok("kartu 02 beranda ('Sudah punya ide usaha?') ke simulasi bebas, bukan template Es Teh", /<Link href="\/simulasi" [^>]*>\s*<p[^>]*>02 · Uji angkanya/.test(berandaSrc));
+ok("beranda memakai BerandaDashboard ringkas dan halaman /alat memiliki tautan simulasi", berandaSrc.includes("BerandaDashboard") && baca("app/alat/page.tsx").includes('"/simulasi"'));
 ok("Hero 'Sudah Punya Ide Usaha?' ke simulasi bebas", /href="\/simulasi"[^>]*>\s*Sudah Punya Ide Usaha\?/.test(baca("components/Hero.tsx")));
 const og = denganOG({ title: "Tentang Kami", description: "Deskripsi uji.", alternates: { canonical: "/tentang" } });
 const ogx = og.openGraph as unknown as { title: string; description: string; url: string; images: { url: string; width: number }[] };
 ok("denganOG mengisi judul, deskripsi, url, dan gambar", ogx.title === "Tentang Kami | CuanKit" && ogx.description === "Deskripsi uji." && ogx.url === "/tentang" && ogx.images[0].url === "/opengraph-image.png" && ogx.images[0].width === 1200, og);
 ok("denganOG mempertahankan title/description/alternates asli", og.title === "Tentang Kami" && og.description === "Deskripsi uji." && (og.alternates as { canonical: string }).canonical === "/tentang");
-const halaman = ["alat", "analisis-usaha", "artikel", "kalkulator-bep", "kalkulator-gaji", "kalkulator-hpp", "kalkulator-pinjaman", "peta-musiman", "privasi", "simulasi", "target-cuan", "template-usaha", "tentang", "usaha-saya"];
+const halaman = ["alat", "analisis-usaha", "artikel", "asisten-ai", "buku-kas", "generator-nota", "kalkulator-bep", "kalkulator-gaji", "kalkulator-hpp", "kalkulator-pinjaman", "katalog", "laporan", "paket", "peta-musiman", "privasi", "simulasi", "skala-produksi", "stok", "target-cuan", "template-usaha", "tentang", "usaha-saya", "utang-piutang"];
 const belumOG = halaman.filter((h) => !baca(`app/${h}/page.tsx`).includes("denganOG("));
 ok("semua halaman memakai denganOG (judul pratinjau link benar)", belumOG.length === 0, belumOG);
 ok("halaman artikel memakai denganOG tipe article", baca("app/artikel/[slug]/page.tsx").includes('"article"'));

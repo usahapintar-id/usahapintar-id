@@ -175,67 +175,52 @@ export default function HPPCalculator() {
   }
 
   return (
-    <section id="kalkulator" className="px-6 py-20">
+    <section id="kalkulator" className="px-4 pb-10 pt-2 sm:px-6 sm:pb-12">
       <div className="mx-auto max-w-6xl">
-        <span className="font-mono text-xs uppercase tracking-widest text-brass">
-          Kalkulator HPP
-        </span>
-        <h2 className="mt-3 max-w-xl font-display text-3xl font-semibold text-ink">
-          Hitung biaya produksi dan harga jual, langsung di sini.
-        </h2>
-        <p className="mt-3 max-w-xl font-body text-sm text-muted">
-          Isi komponen biaya di bawah. Total dan harga jual yang disarankan
-          diperbarui otomatis di kolom kanan. Data Anda tersimpan otomatis
-          di perangkat ini.
-        </p>
-
-        {/* Jenis usaha selector */}
-        <div className="mt-6 flex flex-wrap gap-2">
+        {/* Pilihan jenis usaha */}
+        <div className="flex flex-wrap gap-2">
           {jenisUsahaList.map((j) => (
             <button
               key={j.id}
+              type="button"
               onClick={() => pilihJenisUsaha(j.id)}
-              className={`rounded-full border px-4 py-1.5 font-body text-sm font-medium transition ${
+              className={`min-h-[40px] rounded-xl border px-3.5 py-2 font-body text-xs font-semibold transition ${
                 jenisUsahaId === j.id
-                  ? "border-forest bg-forest text-paper"
-                  : "border-ink/20 text-ink/70 hover:border-forest hover:text-forest"
+                  ? "border-forest bg-forest text-white"
+                  : "border-ink/15 bg-surface text-muted hover:border-forest/40 hover:text-ink"
               }`}
             >
               {j.label}
             </button>
           ))}
         </div>
-        <p className="mt-2 font-body text-xs text-muted">
-          Pilih jenis usaha untuk contoh komponen biaya yang lebih sesuai.
-          Semua angka tetap bisa diubah bebas.
-        </p>
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-[1.3fr_1fr]">
-          {/* Input side */}
-          <div className="rounded-md border-2 border-ink bg-paper p-6 shadow-[6px_6px_0_0_#1E2A1F] print:hidden">
-            <h3 className="font-display text-base font-semibold text-ink">
+        <div className="mt-5 grid gap-5 lg:grid-cols-[1.3fr_1fr]">
+          {/* Kolom Input */}
+          <div className="rounded-2xl border border-ink/10 bg-surface p-5 sm:p-6 print:hidden">
+            <h2 className="font-body text-sm font-semibold text-ink">
               1. {jenisUsaha.bahanLabel}
-            </h3>
+            </h2>
 
-            <div className="mt-4 space-y-3">
-              <div className="hidden grid-cols-[1fr_80px_120px_32px] gap-2 px-1 font-mono text-[11px] uppercase tracking-wide text-muted sm:grid">
+            <div className="mt-3 space-y-2.5">
+              <div className="hidden grid-cols-[1fr_80px_120px_36px] gap-2 px-1 font-body text-xs text-muted sm:grid">
                 <span>Nama bahan</span>
                 <span>Jumlah</span>
                 <span>Harga satuan</span>
-                <span></span>
+                <span />
               </div>
 
               {bahan.map((b) => (
                 <div
                   key={b.id}
-                  className="grid grid-cols-2 gap-2 border-b border-ink/10 pb-3 sm:grid-cols-[1fr_80px_120px_32px] sm:items-center sm:border-none sm:pb-0"
+                  className="grid grid-cols-2 gap-2 border-b border-ink/10 pb-3 sm:grid-cols-[1fr_80px_120px_36px] sm:items-center sm:border-none sm:pb-0"
                 >
                   <input
                     type="text"
                     value={b.nama}
                     onChange={(e) => updateBahan(b.id, "nama", e.target.value)}
                     placeholder="Nama bahan"
-                    className="col-span-2 rounded-sm border border-ink/20 bg-paper px-2 py-1.5 font-body text-sm text-ink outline-none focus:border-forest sm:col-span-1"
+                    className="col-span-2 rounded-xl border border-ink/15 bg-paper px-3 py-2 font-body text-sm text-ink focus:border-forest focus:bg-surface focus:outline-none sm:col-span-1"
                   />
                   <input
                     type="number"
@@ -244,7 +229,8 @@ export default function HPPCalculator() {
                     onChange={(e) => updateBahan(b.id, "jumlah", e.target.value)}
                     onFocus={(e) => e.target.select()}
                     aria-label="Jumlah"
-                    className="rounded-sm border border-ink/20 bg-paper px-2 py-1.5 font-mono text-sm text-ink outline-none focus:border-forest"
+                    placeholder="0"
+                    className="rounded-xl border border-ink/15 bg-paper px-3 py-2 font-mono text-sm tabular-nums text-ink focus:border-forest focus:bg-surface focus:outline-none"
                   />
                   <input
                     type="number"
@@ -253,12 +239,14 @@ export default function HPPCalculator() {
                     onChange={(e) => updateBahan(b.id, "harga", e.target.value)}
                     onFocus={(e) => e.target.select()}
                     aria-label="Harga satuan"
-                    className="rounded-sm border border-ink/20 bg-paper px-2 py-1.5 font-mono text-sm text-ink outline-none focus:border-forest"
+                    placeholder="0"
+                    className="rounded-xl border border-ink/15 bg-paper px-3 py-2 font-mono text-sm tabular-nums text-ink focus:border-forest focus:bg-surface focus:outline-none"
                   />
                   <button
+                    type="button"
                     onClick={() => hapusBahan(b.id)}
                     aria-label={`Hapus ${b.nama || "bahan"}`}
-                    className="justify-self-end rounded-sm border border-ledger/40 px-2 py-1.5 font-mono text-xs text-ledger transition hover:bg-ledger/10 sm:justify-self-center"
+                    className="flex h-9 w-9 justify-self-end items-center justify-center rounded-xl border border-ledger/20 text-sm font-semibold text-ledger transition hover:bg-ledger/10 sm:justify-self-center"
                   >
                     ×
                   </button>
@@ -267,184 +255,197 @@ export default function HPPCalculator() {
             </div>
 
             <button
+              type="button"
               onClick={tambahBahan}
-              className="mt-4 rounded-sm border border-forest px-3 py-1.5 font-body text-xs font-semibold text-forest transition hover:bg-forest/10"
+              className="mt-4 inline-flex h-10 items-center rounded-xl border border-forest/30 bg-forest-soft/60 px-4 font-body text-xs font-semibold text-forest transition hover:bg-forest hover:text-white"
             >
               + Tambah bahan
             </button>
 
-            <div className="mt-8 grid gap-4 sm:grid-cols-2">
-              <div>
-                <h3 className="font-display text-base font-semibold text-ink">
-                  2. Biaya lain
-                </h3>
-                <label htmlFor="hpp-1" className="mt-3 block font-body text-xs text-muted">
-                  Tenaga kerja (per produksi)
-                </label>
-                <input id="hpp-1"
-                  type="number"
-                  min={0}
-                  value={tenagaKerja === 0 ? "" : tenagaKerja}
-                  onChange={(e) => setTenagaKerja(angkaNonNegatif(e.target.value))}
-                  onFocus={(e) => e.target.select()}
-                  className="mt-1 w-full rounded-sm border border-ink/20 bg-paper px-2 py-1.5 font-mono text-sm text-ink outline-none focus:border-forest"
-                />
-                <label htmlFor="hpp-2" className="mt-3 block font-body text-xs text-muted">
-                  {jenisUsaha.overheadLabel}
-                </label>
-                <input id="hpp-2"
-                  type="number"
-                  min={0}
-                  value={overhead === 0 ? "" : overhead}
-                  onChange={(e) => setOverhead(angkaNonNegatif(e.target.value))}
-                  onFocus={(e) => e.target.select()}
-                  className="mt-1 w-full rounded-sm border border-ink/20 bg-paper px-2 py-1.5 font-mono text-sm text-ink outline-none focus:border-forest"
-                />
-                <p className="mt-1 font-body text-xs text-muted">
-                  Isi per satu kali produksi, sama seperti tenaga kerja. Kemasan, benang, dan bahan penolong lain masuk ke Bahan baku, karena biayanya ikut bertambah setiap ada produk baru.
-                </p>
+            <div className="mt-6 grid gap-4 border-t border-ink/10 pt-5 sm:grid-cols-2">
+              <div className="space-y-3">
+                <h2 className="font-body text-sm font-semibold text-ink">
+                  2. Biaya Lain
+                </h2>
+                <div>
+                  <label htmlFor="hpp-1" className="block font-body text-xs font-medium text-muted">
+                    Tenaga kerja (per produksi)
+                  </label>
+                  <input
+                    id="hpp-1"
+                    type="number"
+                    min={0}
+                    value={tenagaKerja === 0 ? "" : tenagaKerja}
+                    placeholder="0"
+                    onChange={(e) => setTenagaKerja(angkaNonNegatif(e.target.value))}
+                    onFocus={(e) => e.target.select()}
+                    className="mt-1.5 app-input-mono"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="hpp-2" className="block font-body text-xs font-medium text-muted">
+                    {jenisUsaha.overheadLabel}
+                  </label>
+                  <input
+                    id="hpp-2"
+                    type="number"
+                    min={0}
+                    value={overhead === 0 ? "" : overhead}
+                    placeholder="0"
+                    onChange={(e) => setOverhead(angkaNonNegatif(e.target.value))}
+                    onFocus={(e) => e.target.select()}
+                    className="mt-1.5 app-input-mono"
+                  />
+                </div>
               </div>
 
-              <div>
-                <h3 className="font-display text-base font-semibold text-ink">
-                  3. Produksi &amp; margin
-                </h3>
-                <label htmlFor="hpp-3" className="mt-3 block font-body text-xs text-muted">
-                  Jumlah unit dihasilkan ({jenisUsaha.satuanUnit})
-                </label>
-                <input id="hpp-3"
-                  type="number"
-                  min={1}
-                  value={jumlahProduksi}
-                  onChange={(e) =>
-                    setJumlahProduksi(Math.max(1, Number(e.target.value) || 1))
-                  }
-                  onFocus={(e) => e.target.select()}
-                  className="mt-1 w-full rounded-sm border border-ink/20 bg-paper px-2 py-1.5 font-mono text-sm text-ink outline-none focus:border-forest"
-                />
-                <label htmlFor="hpp-4" className="mt-3 flex items-center justify-between font-body text-xs text-muted">
-                  <span>Markup di atas HPP</span>
-                  <span className="font-mono text-forest">{margin}%</span>
-                </label>
-                <input id="hpp-4"
-                  type="range"
-                  min={0}
-                  max={200}
-                  value={margin}
-                  onChange={(e) => setMargin(Number(e.target.value))}
-                  className="mt-2 w-full accent-forest"
-                />
-                <p className="mt-1 font-body text-xs text-muted">
-                  Markup {margin}% setara margin sekitar {(margin / (100 + margin) * 100).toFixed(1)}% dari harga jual.
-                </p>
+              <div className="space-y-3">
+                <h2 className="font-body text-sm font-semibold text-ink">
+                  3. Produksi &amp; Margin
+                </h2>
+                <div>
+                  <label htmlFor="hpp-3" className="block font-body text-xs font-medium text-muted">
+                    Jumlah hasil ({jenisUsaha.satuanUnit})
+                  </label>
+                  <input
+                    id="hpp-3"
+                    type="number"
+                    min={1}
+                    value={jumlahProduksi}
+                    onChange={(e) =>
+                      setJumlahProduksi(Math.max(1, angkaNonNegatif(e.target.value) || 1))
+                    }
+                    onFocus={(e) => e.target.select()}
+                    className="mt-1.5 app-input-mono"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="hpp-4"
+                    className="flex items-center justify-between font-body text-xs font-medium text-muted"
+                  >
+                    <span>Markup</span>
+                    <span className="font-mono font-semibold text-forest tabular-nums">
+                      {margin}%
+                    </span>
+                  </label>
+                  <input
+                    id="hpp-4"
+                    type="range"
+                    min={0}
+                    max={200}
+                    value={margin}
+                    onChange={(e) => setMargin(angkaNonNegatif(e.target.value))}
+                    className="mt-2.5 w-full accent-forest"
+                  />
+                  <p className="mt-1 font-body text-[11px] text-muted">
+                    Margin setara {((margin / (100 + margin)) * 100).toFixed(1)}% dari harga jual
+                  </p>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Result side */}
-          <div>
+          {/* Kolom Hasil */}
+          <div className="space-y-4">
             <div
               id="ringkasan-hpp"
-              className="h-fit rounded-md border-2 border-ink bg-paper shadow-[6px_6px_0_0_#1E2A1F]"
+              className="rounded-2xl border border-ink/10 bg-surface p-5 sm:p-6"
             >
-              <div className="flex items-center justify-between border-b-2 border-ink px-6 py-3">
-                <span className="font-display text-sm italic text-ink">
-                  Ringkasan
+              <div className="flex items-center justify-between border-b border-ink/10 pb-3">
+                <span className="font-body text-sm font-semibold text-ink">
+                  Hasil Perhitungan
                 </span>
-                <span className="font-mono text-[10px] uppercase tracking-widest text-muted">
+                <span className="font-body text-xs text-muted">
                   {jenisUsaha.label}
                 </span>
               </div>
 
-              <div className="bg-ledger-lines px-6 py-4 font-mono text-sm text-ink">
-                <div className="flex justify-between py-1">
-                  <span className="text-muted">Total bahan baku</span>
-                  <span>{rupiah(totalBahan)}</span>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-muted">Tenaga kerja</span>
-                  <span>{rupiah(tenagaKerja)}</span>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-muted">Overhead</span>
-                  <span>{rupiah(overhead)}</span>
-                </div>
-                <div className="flex justify-between py-1 font-semibold">
-                  <span>Total modal produksi</span>
-                  <span>{rupiah(totalModal)}</span>
-                </div>
-                <div className="flex justify-between py-1 font-semibold text-forest">
-                  <span>HPP per {jenisUsaha.satuanUnit}</span>
-                  <span>{rupiah(hppPerUnit)}</span>
-                </div>
-              </div>
-
-              <div className="border-t-2 border-ink px-6 py-5">
-                <p className="font-mono text-[11px] uppercase tracking-widest text-muted">
-                  Harga jual disarankan
+              <div className="mt-4">
+                <p className="font-body text-xs text-muted">
+                  Harga jual disarankan / {jenisUsaha.satuanUnit}
                 </p>
-                <p className="mt-1 font-display text-3xl font-semibold text-forest">
+                <p className="mt-1 font-mono text-3xl font-bold tabular-nums text-forest">
                   {rupiah(hargaJualDibulatkan)}
                 </p>
-                <p className="mt-1 font-body text-xs text-muted">
-                  per {jenisUsaha.satuanUnit}, sudah termasuk markup {margin}%
-                </p>
+                <p className="mt-1 font-body text-xs text-muted">{statusHarga}</p>
+              </div>
 
-                <div className="mt-4 flex justify-between border-t border-dashed border-ink/20 pt-4 font-mono text-sm">
-                  <span className="text-muted">Untung per {jenisUsaha.satuanUnit}</span>
-                  <span className="text-ledger">{rupiah(untungPerUnit)}</span>
+              <dl className="mt-5 space-y-2 border-t border-ink/10 pt-4 font-mono text-xs">
+                <div className="flex justify-between">
+                  <dt className="text-muted">Total bahan baku</dt>
+                  <dd className="tabular-nums text-ink">{rupiah(totalBahan)}</dd>
                 </div>
-                <div className="mt-1 flex justify-between font-mono text-sm">
-                  <span className="text-muted">
-                    Total untung ({jumlahProduksi} {jenisUsaha.satuanUnit})
-                  </span>
-                  <span className="text-ledger">{rupiah(totalUntung)}</span>
+                <div className="flex justify-between">
+                  <dt className="text-muted">Tenaga kerja + overhead</dt>
+                  <dd className="tabular-nums text-ink">{rupiah(tenagaKerja + overhead)}</dd>
                 </div>
-                <div className="mt-1 flex justify-between font-mono text-sm">
-                  <span className="text-muted">Margin dari harga jual</span>
-                  <span className="text-ledger">{marginNyata.toFixed(1)}%</span>
+                <div className="flex justify-between font-semibold">
+                  <dt className="text-ink">Total modal produksi</dt>
+                  <dd className="tabular-nums text-ink">{rupiah(totalModal)}</dd>
+                </div>
+                <div className="flex justify-between font-semibold">
+                  <dt className="text-forest">HPP / {jenisUsaha.satuanUnit}</dt>
+                  <dd className="tabular-nums text-forest">{rupiah(hppPerUnit)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted">Untung / {jenisUsaha.satuanUnit}</dt>
+                  <dd className="tabular-nums text-ink">{rupiah(untungPerUnit)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted">Total untung ({jumlahProduksi} {jenisUsaha.satuanUnit})</dt>
+                  <dd className="tabular-nums text-forest">{rupiah(totalUntung)}</dd>
+                </div>
+              </dl>
+
+              <div className="mt-5 grid grid-cols-3 gap-2 border-t border-ink/10 pt-4 font-mono text-xs">
+                <div>
+                  <p className="text-[11px] text-muted">Minimum</p>
+                  <p className="mt-0.5 font-semibold tabular-nums text-ink">{rupiah(hargaMinimum)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted">Aman</p>
+                  <p className="mt-0.5 font-semibold tabular-nums text-forest">{rupiah(hargaAman)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-muted">Margin</p>
+                  <p className="mt-0.5 font-semibold tabular-nums text-ink">{marginNyata.toFixed(1)}%</p>
                 </div>
               </div>
-            </div>
-
-            <div className="mt-6 rounded-md border-2 border-ink bg-paper p-6 shadow-[4px_4px_0_0_#1E2A1F]">
-              <p className="font-mono text-[11px] uppercase tracking-widest text-brass">Rekomendasi harga</p>
-              <div className="mt-4 grid grid-cols-2 gap-3 font-mono text-sm sm:grid-cols-4">
-                <div><p className="text-xs text-muted">HPP</p><p className="mt-1 font-semibold text-ink">{rupiah(hppPerUnit)}</p></div>
-                <div><p className="text-xs text-muted">Minimum</p><p className="mt-1 font-semibold text-ink">{rupiah(hargaMinimum)}</p></div>
-                <div><p className="text-xs text-muted">Aman</p><p className="mt-1 font-semibold text-forest">{rupiah(hargaAman)}</p></div>
-                <div><p className="text-xs text-muted">Rekomendasi</p><p className="mt-1 font-semibold text-forest">{rupiah(hargaJualDibulatkan)}</p></div>
-              </div>
-              <p className="mt-4 font-body text-xs leading-relaxed text-muted">Minimum memberi ruang untung tipis, harga aman memberi napas untuk biaya tak terduga, dan rekomendasi mengikuti markup {margin}% yang Anda pilih.</p>
-            </div>
-
-            <div className="mt-6 rounded-md border-2 border-ink bg-paper p-6 shadow-[4px_4px_0_0_#1E2A1F]">
-              <p className="font-mono text-[11px] uppercase tracking-widest text-brass">Apa artinya?</p>
-              <p className="mt-3 font-display text-xl font-semibold text-forest">● {statusHarga}</p>
-              <p className="mt-2 font-body text-sm leading-relaxed text-muted">Setiap produk yang terjual menghasilkan sekitar {rupiah(Math.max(0, untungPerUnit))} sebelum biaya lain yang belum dimasukkan. Untuk tahu berapa produk yang harus terjual tiap bulan agar sewa, listrik, dan biaya tetap lain tertutup, lanjut ke Kalkulator BEP.</p>
             </div>
 
             <TombolUnduh elementId="ringkasan-hpp" namaFile="Ringkasan-HPP-CuanKit" />
-            <div className="mt-3 flex flex-wrap gap-2 print:hidden">
-              <Link onClick={simpanRingkasan} href={`/kalkulator-bep?hpp=${Math.round(hppVariabelPerUnit)}&harga=${hargaJualDibulatkan}`} className="rounded-sm border border-forest px-3 py-2 font-body text-xs font-semibold text-forest hover:bg-forest/10">
-                Lanjut ke BEP →
+
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <Link
+                onClick={simpanRingkasan}
+                href={`/kalkulator-bep?hpp=${Math.round(hppVariabelPerUnit)}&harga=${hargaJualDibulatkan}`}
+                className="inline-flex h-10 items-center rounded-xl bg-forest px-4 font-body text-xs font-semibold text-white transition hover:bg-forest-light"
+              >
+                Lanjut ke BEP
               </Link>
-              <Link onClick={simpanRingkasan} href={`/target-cuan?hpp=${Math.round(hppVariabelPerUnit)}&harga=${hargaJualDibulatkan}`} className="rounded-sm border border-ink/20 px-3 py-2 font-body text-xs font-semibold text-ink hover:border-forest hover:text-forest">
-                Hitung Target Cuan →
+              <Link
+                onClick={simpanRingkasan}
+                href={`/target-cuan?hpp=${Math.round(hppVariabelPerUnit)}&harga=${hargaJualDibulatkan}`}
+                className="inline-flex h-10 items-center rounded-xl border border-ink/15 bg-surface px-3.5 font-body text-xs font-semibold text-ink transition hover:border-forest hover:text-forest"
+              >
+                Target Cuan
               </Link>
-              <Link onClick={simpanRingkasan} href={`/simulasi?hpp=${Math.round(hppVariabelPerUnit)}&harga=${hargaJualDibulatkan}`} className="rounded-sm border border-brass bg-brass/10 px-3 py-2 font-body text-xs font-semibold text-ink hover:bg-brass/20">
-                Simulasikan Usaha →
+              <Link
+                onClick={simpanRingkasan}
+                href={`/simulasi?hpp=${Math.round(hppVariabelPerUnit)}&harga=${hargaJualDibulatkan}`}
+                className="inline-flex h-10 items-center rounded-xl border border-ink/15 bg-surface px-3.5 font-body text-xs font-semibold text-ink transition hover:border-forest hover:text-forest"
+              >
+                Simulasi
               </Link>
-              <Link href="/analisis-usaha" className="rounded-sm border border-ink/20 px-3 py-2 font-body text-xs font-semibold text-ink hover:border-forest hover:text-forest">
-                Analisis Usaha Saya →
-              </Link>
-              <Link onClick={simpanRingkasan} href="/usaha-saya" className="rounded-sm border border-ink/20 px-3 py-2 font-body text-xs font-semibold text-ink hover:border-forest hover:text-forest">
-                Lanjut simpan di Usaha Saya →
+              <Link
+                onClick={simpanRingkasan}
+                href="/usaha-saya"
+                className="inline-flex h-10 items-center rounded-xl border border-ink/15 bg-surface px-3.5 font-body text-xs font-semibold text-ink transition hover:border-forest hover:text-forest"
+              >
+                Simpan Usaha
               </Link>
             </div>
-            <p className="mt-2 font-body text-xs text-muted print:hidden">
-              BEP, Target Cuan, dan Simulasi memakai HPP tanpa overhead. Isi overhead bulananmu (sewa, listrik, gas) sebagai biaya tetap di sana.
-            </p>
           </div>
         </div>
 

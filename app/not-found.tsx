@@ -8,9 +8,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-const tombolUtama = "rounded-sm bg-forest px-4 py-2.5 font-body text-sm font-semibold text-paper hover:bg-forest-dark";
+const tombolUtama =
+  "inline-flex min-h-[42px] items-center rounded-xl bg-forest px-4 py-2.5 font-body text-sm font-semibold text-white transition hover:bg-forest-dark";
 const tombolLain =
-  "rounded-sm border border-ink/20 px-4 py-2.5 font-body text-sm font-semibold text-ink hover:border-forest hover:text-forest";
+  "inline-flex min-h-[42px] items-center rounded-xl border border-ink/15 bg-surface px-4 py-2.5 font-body text-sm font-semibold text-ink transition hover:border-forest hover:text-forest";
 
 export default function NotFound() {
   return (

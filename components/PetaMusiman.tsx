@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ToolPageHeader from "./ToolPageHeader";
 import { polaMusiman } from "@/lib/musiman";
 
 const arahConfig = {
@@ -35,26 +36,12 @@ export default function PetaMusiman() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section className="px-6 py-16">
-      <div className="mx-auto max-w-3xl">
-        <span className="font-mono text-xs uppercase tracking-widest text-brass">
-          Peta Musiman
-        </span>
-        <h1 className="mt-3 font-display text-3xl font-semibold text-ink sm:text-4xl">
-          Pola Musiman Usaha Sepanjang Tahun
-        </h1>
-        <p className="mt-3 font-body text-sm leading-relaxed text-muted">
-          Gambaran umum kapan biasanya harga bahan dan permintaan usaha
-          bergerak, berdasarkan pola yang berulang setiap tahun di Indonesia.
-          Berguna untuk calon usahawan yang ingin melihat peta pasar sebelum
-          memulai.
-        </p>
+    <section className="px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mx-auto max-w-4xl">
+        <ToolPageHeader title="Peta Musiman Usaha" backHref="/alat" />
 
-        <div className="mt-4 rounded-md border border-brass/30 bg-brass/10 px-4 py-3 font-body text-xs leading-relaxed text-ink/80">
-          <strong>Catatan:</strong> Ramadan, Idulfitri, dan Iduladha mengikuti
-          kalender Hijriah, jadi tanggalnya bergeser tiap tahun. Ini pola
-          umum yang berulang, bukan prediksi harga pasti. Untuk harga
-          terkini, cek{" "}
+        <div className="mb-4 rounded-xl border border-brass/30 bg-brass-soft px-4 py-3 font-body text-xs leading-relaxed text-ink/80">
+          Pola musiman umum tahunan (tanggal Ramadan &amp; Hari Raya bergeser mengikuti kalender Hijriah). Cek harga pangan terkini di{" "}
           <a
             href="https://www.bi.go.id/hargapangan"
             target="_blank"
@@ -85,8 +72,8 @@ export default function PetaMusiman() {
 
                   <button
                     onClick={() => setOpenIndex(isOpen ? null : i)}
-                    className={`w-full rounded-md border-2 border-ink bg-paper text-left transition ${
-                      isOpen ? "shadow-[5px_5px_0_0_#1E2A1F]" : "shadow-[3px_3px_0_0_#1E2A1F]"
+                    className={`w-full rounded-2xl border bg-surface text-left transition ${
+                      isOpen ? "border-forest/40 shadow-card" : "border-ink/10 hover:border-ink/20"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-3 px-5 py-4">
@@ -152,13 +139,13 @@ export default function PetaMusiman() {
           </div>
         </div>
 
-        <div className="mt-10 rounded-md border-2 border-ink bg-forest px-6 py-6 text-center shadow-[5px_5px_0_0_#1E2A1F]">
-          <p className="font-display text-lg font-semibold text-paper">
-            Sudah tahu momentumnya, sekarang hitung untung-nya
+        <div className="mt-8 rounded-2xl bg-forest px-6 py-6 text-center text-white">
+          <p className="font-display text-lg font-semibold text-white">
+            Sudah tahu momentumnya? Hitung harga jualnya
           </p>
           <a
             href="/kalkulator-hpp#kalkulator"
-            className="mt-3 inline-block rounded-sm bg-brass px-5 py-2.5 font-body text-sm font-semibold text-ink transition hover:brightness-95"
+            className="mt-3 inline-flex min-h-[42px] items-center rounded-xl bg-white px-5 py-2.5 font-body text-sm font-semibold text-forest transition hover:bg-paper"
           >
             Buka Kalkulator HPP
           </a>

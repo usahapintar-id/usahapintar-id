@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { bacaRingkasanHPP } from "@/lib/simulasi";
 import TombolUnduh from "./TombolUnduh";
 import TombolSimpanUsaha from "./TombolSimpanUsaha";
+import ToolPageHeader from "./ToolPageHeader";
 import { buatEntriUsaha, hrefSimulasi, hrefTarget } from "@/lib/usahaSaya";
 import { hitungRingkasan, formatRupiah as rupiah, angkaNonNegatif } from "@/lib/hitung";
 
@@ -14,13 +15,11 @@ export default function KalkulatorBEP() {
   const [biayaVariabel, setBiayaVariabel] = useState<number>(6000);
   const [penjualanHarian, setPenjualanHarian] = useState<number>(20);
   const [modalAwal, setModalAwal] = useState<number>(0);
-  // Nama asli usaha (dari URL atau Kalkulator HPP). Kosong = belum ada, jangan dikirim ke halaman lain.
   const [namaUsaha, setNamaUsaha] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const ringkasan = bacaRingkasanHPP();
-    // HPP tanpa overhead (hppVariabel); data lama yang belum punya field itu memakai hpp biasa.
     const hpp = Number(params.get("hpp")) || (ringkasan?.hppVariabel ?? ringkasan?.hpp);
     const harga = Number(params.get("harga")) || ringkasan?.hargaJual;
     const biayaTetapParam = Number(params.get("biayaTetap"));
@@ -35,159 +34,167 @@ export default function KalkulatorBEP() {
     if (nama) setNamaUsaha(nama);
   }, []);
 
-  // Semua angka diambil dari hitungRingkasan (satu sumber kebenaran, lihat README).
-  const ringkasan = hitungRingkasan({ modalAwal, biayaTetap, hpp: biayaVariabel, harga: hargaJual, penjualanHarian });
+  const ringkasan = hitungRingkasan({
+    modalAwal,
+    biayaTetap,
+    hpp: biayaVariabel,
+    harga: hargaJual,
+    penjualanHarian,
+  });
   const marginKontribusi = ringkasan.labaPerUnit;
   const bepUnit = ringkasan.bepUnitBulanan;
   const bepRupiah = bepUnit * hargaJual;
-  const hariMenujuBep = bepUnit > 0 && penjualanHarian > 0 ? Math.ceil(bepUnit / penjualanHarian) : 0;
+  const hariMenujuBep =
+    bepUnit > 0 && penjualanHarian > 0 ? Math.ceil(bepUnit / penjualanHarian) : 0;
 
   return (
-    <section className="px-6 py-16">
+    <section className="px-4 py-6 sm:px-6 sm:py-8">
       <div className="mx-auto max-w-6xl">
-        <span className="font-mono text-xs uppercase tracking-widest text-brass">
-          Titik Impas
-        </span>
-        <h1 className="mt-3 max-w-xl font-display text-3xl font-semibold text-ink sm:text-4xl">
-          Kalkulator BEP (Break Even Point)
-        </h1>
-        <p className="mt-3 max-w-xl font-body text-sm text-muted">
-          Cari tahu berapa unit yang harus terjual setiap bulan supaya
-          biaya tetap tertutup. Di atas angka itu, usaha mulai untung.
-        </p>
+        <ToolPageHeader title="Kalkulator BEP" backHref="/alat" />
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-[1.3fr_1fr]">
-          {/* Input side */}
-          <div className="rounded-md border-2 border-ink bg-paper p-6 shadow-[6px_6px_0_0_#1E2A1F]">
-            <label htmlFor="bep-1" className="block font-body text-sm font-semibold text-ink">
-              Biaya tetap (per bulan)
-            </label>
-            <p className="mt-1 font-body text-xs text-muted">
-              Sewa tempat, gaji tetap, cicilan alat — biaya yang tetap keluar
-              meski tidak ada penjualan.
-            </p>
-            <input id="bep-1"
-              type="number"
-              min={0}
-              value={biayaTetap}
-              onChange={(e) => setBiayaTetap(angkaNonNegatif(e.target.value))}
-              className="mt-2 w-full rounded-sm border border-ink/20 bg-paper px-3 py-2 font-mono text-sm text-ink outline-none focus:border-forest"
-            />
-            <label htmlFor="bep-2" className="mt-6 block font-body text-sm font-semibold text-ink">
-              Estimasi penjualan per hari
-            </label>
-            <input id="bep-2"
-              type="number"
-              min={0}
-              value={penjualanHarian}
-              onChange={(e) => setPenjualanHarian(angkaNonNegatif(e.target.value))}
-              className="mt-2 w-full rounded-sm border border-ink/20 bg-paper px-3 py-2 font-mono text-sm text-ink outline-none focus:border-forest"
-            />
+        <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+          <div className="space-y-4 rounded-2xl border border-ink/10 bg-surface p-5 sm:p-6">
+            <div>
+              <label htmlFor="bep-1" className="block font-body text-xs font-semibold text-ink">
+                Biaya tetap per bulan (Rp)
+              </label>
+              <input
+                id="bep-1"
+                type="number"
+                min={0}
+                value={biayaTetap}
+                placeholder="2000000"
+                onChange={(e) => setBiayaTetap(angkaNonNegatif(e.target.value))}
+                className="mt-1.5 app-input-mono"
+              />
+            </div>
 
-            <label htmlFor="bep-3" className="mt-6 block font-body text-sm font-semibold text-ink">
-              Harga jual per unit
-            </label>
-            <input id="bep-3"
-              type="number"
-              min={0}
-              value={hargaJual}
-              onChange={(e) => setHargaJual(angkaNonNegatif(e.target.value))}
-              className="mt-2 w-full rounded-sm border border-ink/20 bg-paper px-3 py-2 font-mono text-sm text-ink outline-none focus:border-forest"
-            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="bep-3" className="block font-body text-xs font-semibold text-ink">
+                  Harga jual / unit (Rp)
+                </label>
+                <input
+                  id="bep-3"
+                  type="number"
+                  min={0}
+                  value={hargaJual}
+                  placeholder="9000"
+                  onChange={(e) => setHargaJual(angkaNonNegatif(e.target.value))}
+                  className="mt-1.5 app-input-mono"
+                />
+              </div>
 
-            <label htmlFor="bep-4" className="mt-6 block font-body text-sm font-semibold text-ink">
-              Biaya variabel per unit
-            </label>
-            <p className="mt-1 font-body text-xs text-muted">
-              Biaya yang naik-turun mengikuti jumlah produk: bahan baku,
-              tenaga kerja langsung, kemasan. Jangan masukkan sewa, listrik,
-              atau gas di sini; isi di Biaya tetap.
-            </p>
-            <input id="bep-4"
-              type="number"
-              min={0}
-              value={biayaVariabel}
-              onChange={(e) => setBiayaVariabel(angkaNonNegatif(e.target.value))}
-              className="mt-2 w-full rounded-sm border border-ink/20 bg-paper px-3 py-2 font-mono text-sm text-ink outline-none focus:border-forest"
-            />
+              <div>
+                <label htmlFor="bep-4" className="block font-body text-xs font-semibold text-ink">
+                  Biaya variabel / unit (Rp)
+                </label>
+                <input
+                  id="bep-4"
+                  type="number"
+                  min={0}
+                  value={biayaVariabel}
+                  placeholder="6000"
+                  onChange={(e) => setBiayaVariabel(angkaNonNegatif(e.target.value))}
+                  className="mt-1.5 app-input-mono"
+                />
+              </div>
+            </div>
 
-            <label htmlFor="bep-5" className="mt-6 block font-body text-sm font-semibold text-ink">
-              Modal awal (opsional)
-            </label>
-            <p className="mt-1 font-body text-xs text-muted">
-              Isi untuk melihat perkiraan lama balik modal.
-            </p>
-            <input id="bep-5"
-              type="number"
-              min={0}
-              value={modalAwal === 0 ? "" : modalAwal}
-              placeholder="0"
-              onChange={(e) => setModalAwal(angkaNonNegatif(e.target.value))}
-              className="mt-2 w-full rounded-sm border border-ink/20 bg-paper px-3 py-2 font-mono text-sm text-ink outline-none focus:border-forest"
-            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="bep-2" className="block font-body text-xs font-semibold text-ink">
+                  Estimasi jual / hari (unit)
+                </label>
+                <input
+                  id="bep-2"
+                  type="number"
+                  min={0}
+                  value={penjualanHarian}
+                  placeholder="20"
+                  onChange={(e) => setPenjualanHarian(angkaNonNegatif(e.target.value))}
+                  className="mt-1.5 app-input-mono"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="bep-5" className="block font-body text-xs font-semibold text-ink">
+                  Modal awal (opsional)
+                </label>
+                <input
+                  id="bep-5"
+                  type="number"
+                  min={0}
+                  value={modalAwal === 0 ? "" : modalAwal}
+                  placeholder="0"
+                  onChange={(e) => setModalAwal(angkaNonNegatif(e.target.value))}
+                  className="mt-1.5 app-input-mono"
+                />
+              </div>
+            </div>
           </div>
 
-          {/* Result side */}
-          <div>
-            <div id="ringkasan-bep" className="h-fit rounded-md border-2 border-ink bg-paper shadow-[6px_6px_0_0_#1E2A1F]">
-            <div className="border-b-2 border-ink px-6 py-3">
-              <span className="font-display text-sm italic text-ink">
-                Ringkasan
-              </span>
-            </div>
-            <div className="bg-ledger-lines px-6 py-4 font-mono text-sm text-ink">
-              <div className="flex justify-between py-1">
-                <span className="text-muted">Margin kontribusi/unit</span>
-                <span>{rupiah(marginKontribusi)}</span>
-              </div>
-              <div className="flex justify-between py-1">
-                <span className="text-muted">Biaya tetap</span>
-                <span>{rupiah(biayaTetap)}</span>
-              </div>
-              {ringkasan.labaBersihBulanan !== 0 && penjualanHarian > 0 && marginKontribusi > 0 && (
-                <div className="flex justify-between py-1">
-                  <span className="text-muted">Laba bersih/bulan ({penjualanHarian}/hari)</span>
-                  <span>{rupiah(ringkasan.labaBersihBulanan)}</span>
-                </div>
-              )}
-              {ringkasan.balikModalBulan > 0 && (
-                <div className="flex justify-between py-1">
-                  <span className="text-muted">Balik modal awal</span>
-                  <span>± {ringkasan.balikModalBulan.toFixed(1)} bulan</span>
-                </div>
-              )}
-              {modalAwal > 0 && ringkasan.balikModalBulan === 0 && (
-                <div className="flex justify-between py-1">
-                  <span className="text-muted">Balik modal awal</span>
-                  <span>belum tercapai (laba bersih ≤ 0)</span>
-                </div>
-              )}
-            </div>
-            <div className="border-t-2 border-ink px-6 py-5">
-              <p className="font-mono text-[11px] uppercase tracking-widest text-muted">
-                Titik impas bulanan (biaya tetap tertutup)
-              </p>
-              <p className="mt-1 font-display text-3xl font-semibold text-forest">
-                {marginKontribusi > 0 ? Math.ceil(bepUnit) : "—"} unit/bulan
+          <div className="space-y-4">
+            <div
+              id="ringkasan-bep"
+              className="rounded-2xl border border-ink/10 bg-surface p-5 sm:p-6"
+            >
+              <p className="font-body text-xs text-muted">Titik impas bulanan</p>
+              <p className="mt-1 font-mono text-3xl font-bold tabular-nums text-forest">
+                {marginKontribusi > 0 ? Math.ceil(bepUnit) : "—"} unit/bln
               </p>
               {marginKontribusi > 0 ? (
                 <p className="mt-1 font-body text-xs text-muted">
-                  setara omzet {rupiah(bepRupiah)} per bulan
-                  {penjualanHarian > 0 && `, sekitar ${hariMenujuBep} hari pada ${penjualanHarian} unit/hari`}
+                  Setara omzet {rupiah(bepRupiah)}/bln
+                  {penjualanHarian > 0 && ` · ±${hariMenujuBep} hari`}
                 </p>
               ) : (
                 <p className="mt-1 font-body text-xs text-ledger">
-                  Harga jual harus lebih besar dari biaya variabel supaya
-                  biaya tetap bisa tertutup.
+                  Harga jual harus lebih tinggi dari biaya variabel.
                 </p>
               )}
+
+              <dl className="mt-5 space-y-2 border-t border-ink/10 pt-4 font-mono text-xs">
+                <div className="flex justify-between">
+                  <dt className="text-muted">Margin / unit</dt>
+                  <dd className="tabular-nums text-ink">{rupiah(marginKontribusi)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted">Biaya tetap</dt>
+                  <dd className="tabular-nums text-ink">{rupiah(biayaTetap)}</dd>
+                </div>
+                {ringkasan.labaBersihBulanan !== 0 && penjualanHarian > 0 && marginKontribusi > 0 && (
+                  <div className="flex justify-between font-semibold">
+                    <dt className="text-muted">Laba bersih/bln</dt>
+                    <dd className="tabular-nums text-forest">{rupiah(ringkasan.labaBersihBulanan)}</dd>
+                  </div>
+                )}
+                {ringkasan.balikModalBulan > 0 && (
+                  <div className="flex justify-between">
+                    <dt className="text-muted">Balik modal awal</dt>
+                    <dd className="tabular-nums text-ink">± {ringkasan.balikModalBulan.toFixed(1)} bulan</dd>
+                  </div>
+                )}
+              </dl>
             </div>
-            </div>
+
             <TombolUnduh elementId="ringkasan-bep" namaFile="Ringkasan-BEP-CuanKit" />
-            <div className="mt-3 flex flex-wrap gap-2 print:hidden">
-              <Link href={hrefTarget({ nama: namaUsaha, hpp: biayaVariabel, harga: hargaJual, biayaTetap })} className="rounded-sm border border-forest px-3 py-2 font-body text-xs font-semibold text-forest hover:bg-forest/10">Tentukan Target Cuan →</Link>
-              <Link href={hrefSimulasi({ nama: namaUsaha, hpp: biayaVariabel, harga: hargaJual, biayaTetap, modalAwal, penjualan: penjualanHarian }, "bep")} className="rounded-sm border border-ink/20 px-3 py-2 font-body text-xs font-semibold text-ink hover:border-forest hover:text-forest">Simulasikan Usaha →</Link>
+
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <Link
+                href={hrefTarget({ nama: namaUsaha, hpp: biayaVariabel, harga: hargaJual, biayaTetap })}
+                className="inline-flex h-10 items-center rounded-xl bg-forest px-4 font-body text-xs font-semibold text-white transition hover:bg-forest-light"
+              >
+                Tentukan Target Cuan
+              </Link>
+              <Link
+                href={hrefSimulasi({ nama: namaUsaha, hpp: biayaVariabel, harga: hargaJual, biayaTetap, modalAwal, penjualan: penjualanHarian }, "bep")}
+                className="inline-flex h-10 items-center rounded-xl border border-ink/15 bg-surface px-3.5 font-body text-xs font-semibold text-ink transition hover:border-forest hover:text-forest"
+              >
+                Simulasikan
+              </Link>
             </div>
+
             <TombolSimpanUsaha
               key={namaUsaha ?? "baru"}
               namaAwal={namaUsaha ?? "Usaha dari BEP"}

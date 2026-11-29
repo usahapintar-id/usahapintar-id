@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import ToolPageHeader from "@/components/ToolPageHeader";
 import ManajemenStok from "@/components/ManajemenStok";
 import { denganOG } from "@/lib/metadata";
 
@@ -15,21 +16,10 @@ export default function StokPage() {
   return (
     <main>
       <Header />
-      <section className="px-4 py-10 sm:px-6 md:py-14">
+      <section className="px-4 py-6 sm:px-6 sm:py-8">
         <div className="mx-auto max-w-6xl">
-          <div className="max-w-2xl">
-            <p className="section-kicker">Operasional &amp; Gudang</p>
-            <h1 className="mt-2 font-display text-3xl font-semibold text-ink sm:text-4xl text-balance">
-              Manajemen Stok Barang
-            </h1>
-            <p className="mt-3 font-body text-sm leading-relaxed text-muted sm:text-base">
-              Pantau sisa barang dagangan dan bahan baku, catat barang masuk atau keluar dengan cepat, dan dapatkan peringatan sebelum stok habis.
-            </p>
-          </div>
-
-          <div className="mt-8">
-            <ManajemenStok />
-          </div>
+          <ToolPageHeader title="Stok Barang" backHref="/" />
+          <ManajemenStok />
         </div>
       </section>
       <Footer />
