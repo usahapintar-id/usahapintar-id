@@ -15,6 +15,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Crown,
   Eye,
   FilePlus2,
   MessageCircle,
@@ -24,7 +25,6 @@ import {
   RefreshCw,
   Save,
   Search,
-  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -1522,7 +1522,7 @@ export default function GeneratorNota() {
         {plan === "gratis" && (
           <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-brass/30 bg-brass-soft px-4 py-3 sm:flex-row sm:items-center">
             <div className="flex items-center gap-2 text-xs text-ink">
-              <Sparkles className="h-4 w-4 shrink-0 text-brass" />
+              <Crown className="h-4 w-4 shrink-0 text-brass" />
               <span>
                 Butuh nota tanpa batas bulanan dan tanpa watermark? Lihat rincian{" "}
                 <strong>CuanKit Pro</strong>.

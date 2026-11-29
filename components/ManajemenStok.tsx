@@ -15,6 +15,7 @@ import {
   ArrowUpCircle,
   Boxes,
   CheckCircle2,
+  Crown,
   Download,
   History,
   Lock,
@@ -23,7 +24,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import AuthAkunPanel from "@/components/AuthAkunPanel";
@@ -1314,7 +1314,7 @@ export default function ManajemenStok() {
           {!fiturStokPenuh && (
             <div className="flex flex-col justify-between gap-3 rounded-xl border border-brass/30 bg-brass-soft px-4 py-3 sm:flex-row sm:items-center">
               <div className="flex items-center gap-2 text-xs text-ink">
-                <Sparkles className="h-4 w-4 shrink-0 text-brass" />
+                <Crown className="h-4 w-4 shrink-0 text-brass" />
                 <span>
                   Paket Gratis mencakup hingga {BATAS_BARANG_STOK_GRATIS} jenis barang. Upgrade ke{" "}
                   <strong>CuanKit Pro</strong> untuk item tak terbatas &amp; ekspor CSV.

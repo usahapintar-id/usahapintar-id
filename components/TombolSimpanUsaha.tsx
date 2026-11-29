@@ -30,19 +30,22 @@ export default function TombolSimpanUsaha({
   }
 
   return (
-    <div className="mt-6 rounded-md border-2 border-dashed border-ink/20 p-4 print:hidden">
-      <label htmlFor={idNama} className="block font-body text-sm font-semibold text-ink">Simpan ke Usaha Saya</label>
+    <div className="mt-6 rounded-2xl border border-ink/10 bg-paper p-4 print:hidden">
+      <label htmlFor={idNama} className="block font-body text-xs font-semibold text-ink">
+        Simpan ke Usaha Saya
+      </label>
       <div className="mt-2 flex flex-wrap gap-2">
         <input
           id={idNama}
           value={nama}
           onChange={(e) => setNama(e.target.value)}
           placeholder="Nama usaha atau produk"
-          className="min-w-0 flex-1 rounded-sm border border-ink/20 bg-paper px-3 py-2 font-body text-sm text-ink outline-none focus:border-forest"
+          className="min-w-0 flex-1 rounded-xl border border-ink/15 bg-surface px-3.5 py-2.5 font-body text-sm text-ink outline-none focus:border-forest"
         />
         <button
+          type="button"
           onClick={simpan}
-          className="rounded-sm border border-brass bg-brass/10 px-3 py-2 font-body text-xs font-semibold text-ink hover:bg-brass/20"
+          className="inline-flex min-h-[42px] items-center rounded-xl bg-forest px-4 py-2 font-body text-xs font-semibold text-white transition hover:bg-forest-light"
         >
           Simpan
         </button>

@@ -128,53 +128,79 @@ export default function BerandaDashboard() {
 
       {/* 2. Ringkasan Keuangan (Data Nyata) */}
       <section aria-label="Ringkasan Keuangan">
-        <div className="rounded-2xl border border-ink/10 bg-surface p-4 sm:p-5">
-          <div className="flex items-center justify-between border-b border-ink/10 pb-3">
-            <p className="font-body text-xs font-semibold text-muted">
-              Ringkasan Keuangan
-            </p>
+        <div className="rounded-2xl border border-ink/10 bg-surface p-4 shadow-card sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="font-body text-xs font-medium text-muted">
+                Saldo Usaha
+              </p>
+              {loadingCloud ? (
+                <div className="mt-1.5 h-8 w-40 animate-pulse rounded-lg bg-paperDark" />
+              ) : (
+                <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
+                  <p
+                    className={`font-mono text-2xl font-bold tabular-nums tracking-tight sm:text-3xl ${
+                      ringkasan.saldoBersih >= 0 ? "text-ink" : "text-ledger"
+                    }`}
+                  >
+                    {formatRupiah(ringkasan.saldoBersih)}
+                  </p>
+                  <span
+                    className={`font-body text-xs font-semibold ${
+                      txAktif.length === 0
+                        ? "text-muted"
+                        : ringkasan.saldoBersih >= 0
+                        ? "text-forest"
+                        : "text-ledger"
+                    }`}
+                  >
+                    {txAktif.length === 0
+                      ? "Belum ada catatan"
+                      : ringkasan.saldoBersih >= 0
+                      ? "Surplus"
+                      : "Defisit"}
+                  </span>
+                </div>
+              )}
+            </div>
+
             <Link
               href="/buku-kas"
-              className="inline-flex items-center gap-1 font-body text-xs font-semibold text-forest hover:underline"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-forest px-3.5 font-body text-xs font-semibold text-white transition hover:bg-forest-light"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Catat Kas</span>
             </Link>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <p className="font-body text-xs text-muted">Saldo</p>
+          <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-ink/10 pt-4 sm:gap-4">
+            <div className="rounded-xl bg-paper p-3 sm:p-3.5">
+              <div className="flex items-center gap-1.5 text-muted">
+                <ArrowDownLeft className="h-3.5 w-3.5 text-forest" />
+                <span className="font-body text-[11px] font-medium sm:text-xs">
+                  Total Pemasukan
+                </span>
+              </div>
               {loadingCloud ? (
-                <div className="mt-1.5 h-7 w-32 animate-pulse rounded bg-paperDark" />
+                <div className="mt-1.5 h-6 w-24 animate-pulse rounded bg-paperDark" />
               ) : (
-                <p
-                  className={`mt-1 font-mono text-2xl font-bold tabular-nums tracking-tight ${
-                    ringkasan.saldoBersih >= 0 ? "text-ink" : "text-ledger"
-                  }`}
-                >
-                  {formatRupiah(ringkasan.saldoBersih)}
-                </p>
-              )}
-            </div>
-
-            <div className="border-t border-ink/10 pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
-              <p className="font-body text-xs text-muted">Total Pemasukan</p>
-              {loadingCloud ? (
-                <div className="mt-1.5 h-6 w-28 animate-pulse rounded bg-paperDark" />
-              ) : (
-                <p className="mt-1 font-mono text-lg font-bold tabular-nums text-forest">
+                <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-forest sm:text-lg">
                   {formatRupiah(ringkasan.totalMasuk)}
                 </p>
               )}
             </div>
 
-            <div className="border-t border-ink/10 pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
-              <p className="font-body text-xs text-muted">Total Pengeluaran</p>
+            <div className="rounded-xl bg-paper p-3 sm:p-3.5">
+              <div className="flex items-center gap-1.5 text-muted">
+                <ArrowUpRight className="h-3.5 w-3.5 text-ledger" />
+                <span className="font-body text-[11px] font-medium sm:text-xs">
+                  Total Pengeluaran
+                </span>
+              </div>
               {loadingCloud ? (
-                <div className="mt-1.5 h-6 w-28 animate-pulse rounded bg-paperDark" />
+                <div className="mt-1.5 h-6 w-24 animate-pulse rounded bg-paperDark" />
               ) : (
-                <p className="mt-1 font-mono text-lg font-bold tabular-nums text-ledger">
+                <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-ledger sm:text-lg">
                   {formatRupiah(ringkasan.totalKeluar)}
                 </p>
               )}
@@ -191,7 +217,7 @@ export default function BerandaDashboard() {
           </h2>
           <Link
             href="/alat"
-            className="inline-flex items-center gap-1 font-body text-xs font-semibold text-forest hover:underline"
+            className="inline-flex min-h-[36px] items-center gap-1 font-body text-xs font-semibold text-forest hover:underline"
           >
             <span>Semua alat</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -205,7 +231,7 @@ export default function BerandaDashboard() {
               <Link
                 key={tool.href}
                 href={tool.href}
-                className="group flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-2xl border border-ink/10 bg-surface p-3 text-center transition hover:border-forest/40 hover:bg-forest-soft/30 active:scale-[0.98]"
+                className="group flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-2xl border border-ink/10 bg-surface p-3 text-center shadow-card transition hover:border-forest/40 hover:bg-forest-soft/30 active:scale-[0.98]"
               >
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-forest-soft text-forest transition group-hover:bg-forest group-hover:text-white">
                   <Icon className="h-5 w-5" />
@@ -227,27 +253,34 @@ export default function BerandaDashboard() {
           </h2>
           <Link
             href="/laporan"
-            className="inline-flex items-center gap-1 font-body text-xs font-semibold text-forest hover:underline"
+            className="inline-flex min-h-[36px] items-center gap-1 font-body text-xs font-semibold text-forest hover:underline"
           >
             <span>Lihat laporan</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
-        <div className="rounded-2xl border border-ink/10 bg-surface">
+        <div className="rounded-2xl border border-ink/10 bg-surface shadow-card">
           {loadingCloud ? (
             <div className="space-y-3 p-4">
               <div className="h-10 animate-pulse rounded-xl bg-paperDark" />
               <div className="h-10 animate-pulse rounded-xl bg-paperDark" />
             </div>
           ) : aktivitasTerbaru.length === 0 ? (
-            <div className="flex flex-col items-start justify-between gap-3 p-5 sm:flex-row sm:items-center">
-              <p className="font-body text-xs text-muted">
-                Belum ada transaksi tercatat.
+            <div className="flex flex-col items-center px-5 py-8 text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-paper text-muted">
+                <Wallet className="h-5 w-5" />
+              </div>
+              <p className="mt-3 font-body text-sm font-semibold text-ink">
+                Belum ada transaksi tercatat
+              </p>
+              <p className="mt-1 max-w-xs font-body text-xs text-muted">
+                Catat pemasukan atau pengeluaran pertama Anda agar saldo dan
+                laporan kas terhitung otomatis.
               </p>
               <Link
                 href="/buku-kas"
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-forest px-4 font-body text-xs font-semibold text-white transition hover:bg-forest-light"
+                className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-xl bg-forest px-4 font-body text-xs font-semibold text-white transition hover:bg-forest-light"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Catat Transaksi</span>

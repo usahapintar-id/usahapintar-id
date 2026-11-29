@@ -13,6 +13,7 @@ import {
 import {
   Check,
   Copy,
+  Crown,
   Download,
   ExternalLink,
   Eye,
@@ -24,7 +25,6 @@ import {
   Plus,
   QrCode,
   Search,
-  Sparkles,
   Store,
   Trash2,
   Upload,
@@ -1272,7 +1272,7 @@ export default function KatalogManager() {
             <div className="flex flex-col justify-between gap-3 rounded-xl border border-brass/30 bg-brass-soft px-4 py-3 sm:flex-row sm:items-center">
               <div className="flex items-center gap-2 text-xs text-ink">
                 {bolehTambahProduk ? (
-                  <Sparkles className="h-4 w-4 shrink-0 text-brass" />
+                  <Crown className="h-4 w-4 shrink-0 text-brass" />
                 ) : (
                   <Lock className="h-4 w-4 shrink-0 text-brass" />
                 )}

@@ -20,7 +20,7 @@ export default function LayoutFrame({
   return (
     <div className="min-h-screen lg:pl-60 print:pl-0">
       <AppSidebar />
-      <div className="pb-16 md:pb-0 print:pb-0">{children}</div>
+      <div className="pb-16 lg:pb-0 print:pb-0">{children}</div>
       <MobileNav />
       <PasangAplikasi />
     </div>

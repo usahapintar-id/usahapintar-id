@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
 import ToolPageHeader from "./ToolPageHeader";
 import { polaMusiman } from "@/lib/musiman";
 
@@ -12,24 +13,12 @@ const arahConfig = {
 
 function ArrowIcon({ arah }: { arah: "naik" | "turun" | "campuran" }) {
   if (arah === "naik") {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-        <path d="M7 17 17 7M8 7h9v9" />
-      </svg>
-    );
+    return <TrendingUp className="h-5 w-5" />;
   }
   if (arah === "turun") {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-        <path d="M7 7 17 17M16 7v9H7" />
-      </svg>
-    );
+    return <TrendingDown className="h-5 w-5" />;
   }
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-      <path d="M3 12h18M14 6l6 6-6 6" />
-    </svg>
-  );
+  return <ArrowRight className="h-5 w-5" />;
 }
 
 export default function PetaMusiman() {
@@ -46,7 +35,7 @@ export default function PetaMusiman() {
             href="https://www.bi.go.id/hargapangan"
             target="_blank"
             rel="noopener noreferrer"
-            className="underline decoration-brass decoration-2 underline-offset-2"
+            className="font-semibold text-forest underline"
           >
             PIHPS Bank Indonesia
           </a>
@@ -86,14 +75,14 @@ export default function PetaMusiman() {
                         </h2>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-3 py-1 font-mono text-[11px] font-semibold ${cfg.bg} ${cfg.color}`}
+                        className={`shrink-0 font-mono text-[11px] font-semibold ${cfg.color}`}
                       >
                         {cfg.label}
                       </span>
                     </div>
 
                     {isOpen && (
-                      <div className="border-t border-dashed border-ink/20 px-5 py-4">
+                      <div className="border-t border-ink/10 px-5 py-4">
                         <p className="font-body text-sm leading-relaxed text-ink/90">
                           {p.penjelasan}
                         </p>
@@ -103,31 +92,17 @@ export default function PetaMusiman() {
                             <p className="font-mono text-[10px] uppercase tracking-widest text-muted">
                               Komoditas terdampak
                             </p>
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {p.komoditas.map((k) => (
-                                <span
-                                  key={k}
-                                  className="rounded-full border border-ink/15 bg-paperDark/50 px-2.5 py-1 font-body text-xs text-ink/80"
-                                >
-                                  {k}
-                                </span>
-                              ))}
-                            </div>
+                            <p className="mt-1.5 font-body text-xs text-ink/80">
+                              {p.komoditas.join(" · ")}
+                            </p>
                           </div>
                           <div>
                             <p className="font-mono text-[10px] uppercase tracking-widest text-muted">
                               Jenis usaha terdampak
                             </p>
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {p.usahaTerdampak.map((u) => (
-                                <span
-                                  key={u}
-                                  className="rounded-full border border-forest/30 bg-forest/10 px-2.5 py-1 font-body text-xs text-forest"
-                                >
-                                  {u}
-                                </span>
-                              ))}
-                            </div>
+                            <p className="mt-1.5 font-body text-xs font-medium text-forest">
+                              {p.usahaTerdampak.join(" · ")}
+                            </p>
                           </div>
                         </div>
                       </div>

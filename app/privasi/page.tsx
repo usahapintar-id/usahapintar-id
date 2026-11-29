@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { denganOG } from "@/lib/metadata";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import ToolPageHeader from "@/components/ToolPageHeader";
 import { EMAIL_KONTAK, mailtoKontak } from "@/lib/situs";
 
 export const metadata: Metadata = denganOG({
@@ -14,27 +15,24 @@ export default function PrivasiPage() {
   return (
     <main>
       <Header />
-      <section className="px-6 py-16">
-        <div className="mx-auto max-w-2xl">
-          <span className="font-mono text-xs uppercase tracking-widest text-brass">
-            Kebijakan
-          </span>
-          <h1 className="mt-3 font-display text-3xl font-semibold text-ink sm:text-4xl">
-            Kebijakan Privasi
-          </h1>
-          <p className="mt-2 font-body text-sm text-muted">
-            Terakhir diperbarui: Oktober 2026
-          </p>
+      <section className="px-4 py-6 sm:px-6 sm:py-8">
+        <div className="mx-auto max-w-4xl">
+          <ToolPageHeader title="Kebijakan Privasi" backHref="/" />
 
-          <div className="mt-8 space-y-6 font-body text-base leading-relaxed text-ink/90">
+          <div className="space-y-6 rounded-2xl border border-ink/10 bg-surface p-5 font-body text-sm leading-relaxed text-ink/90 shadow-card sm:p-8 sm:text-base">
+            <p className="font-mono text-xs text-muted">
+              Terakhir diperbarui: Oktober 2026
+            </p>
+
             <div>
               <h2 className="font-display text-lg font-semibold text-forest">
                 Data yang kami proses
               </h2>
               <p className="mt-2">
-                Perhitungan di semua kalkulator CuanKit dilakukan di perangkat
-                Anda (browser), bukan dikirim ke server kami. Kami tidak
-                meminta akun dan tidak menyimpan angka usaha Anda di server.
+                Perhitungan di semua kalkulator CuanKit dilakukan langsung di
+                perangkat Anda (browser). Jika Anda memilih masuk dengan akun
+                Google, catatan Buku Kas, Nota, Stok, Utang-Piutang, dan Katalog
+                disimpan aman di akun Anda agar dapat diakses lintas perangkat.
               </p>
             </div>
 
@@ -43,14 +41,10 @@ export default function PrivasiPage() {
                 Penyimpanan di perangkat Anda
               </h2>
               <p className="mt-2">
-                Agar pekerjaan Anda tidak hilang, CuanKit menyimpan sebagian
-                data di penyimpanan lokal browser (localStorage): isian
-                Kalkulator HPP, ringkasan HPP terakhir yang diteruskan ke alat
-                lain, dan daftar di halaman Usaha Saya. Data ini tetap ada
-                setelah halaman ditutup atau di-refresh, hanya di perangkat dan
-                browser yang sama, dan tidak terkirim ke kami. Anda bisa
-                menghapusnya lewat tombol Hapus di Usaha Saya atau dengan
-                membersihkan data situs di pengaturan browser.
+                Untuk mode tanpa login, CuanKit menyimpan sementara data di
+                penyimpanan lokal browser (localStorage): isian Kalkulator HPP,
+                ringkasan terakhir, serta catatan lokal. Anda bisa menghapusnya
+                kapan saja dari fitur terkait atau pengaturan browser.
               </p>
             </div>
 
@@ -59,10 +53,9 @@ export default function PrivasiPage() {
                 Pasang di layar utama (PWA)
               </h2>
               <p className="mt-2">
-                CuanKit dapat dipasang sebagai aplikasi di layar utama. Untuk
-                itu situs memakai service worker yang hanya menyimpan satu
-                halaman offline. Pilihan Anda menunda ajakan pasang disimpan di
-                perangkat Anda saja. Tidak ada data usaha yang dikirim ke kami.
+                CuanKit dapat dipasang sebagai aplikasi di layar utama melalui
+                service worker untuk menyimpan halaman offline dasar tanpa
+                mengirim data usaha Anda ke pihak luar.
               </p>
             </div>
 
@@ -71,43 +64,26 @@ export default function PrivasiPage() {
                 Cookie dan analitik
               </h2>
               <p className="mt-2">
-                Kami menggunakan Vercel Analytics untuk memahami pola kunjungan
-                secara umum (misalnya jumlah
-                pengunjung dan halaman yang paling banyak dibuka), guna
-                meningkatkan kualitas situs. Data ini bersifat agregat dan
-                tidak digunakan untuk mengidentifikasi Anda secara pribadi.
+                Kami menggunakan analitik agregat untuk memahami pola kunjungan
+                secara umum guna meningkatkan kualitas layanan dan tidak
+                digunakan untuk mengidentifikasi Anda secara pribadi.
               </p>
             </div>
 
             <div>
               <h2 className="font-display text-lg font-semibold text-forest">
-                Tautan afiliasi
+                Tautan afiliasi &amp; iklan pihak ketiga
               </h2>
               <p className="mt-2">
-                Sebagian rekomendasi alat dan bahan berisi tautan afiliasi
-                (ditandai di halaman terkait). Jika Anda membeli lewat tautan
-                tersebut, kami dapat menerima komisi tanpa biaya tambahan untuk
-                Anda. Penyedia tautan dapat menyetel cookie mereka sendiri
-                setelah Anda berpindah ke situs mereka.
-              </p>
-            </div>
-
-            <div>
-              <h2 className="font-display text-lg font-semibold text-forest">
-                Iklan pihak ketiga
-              </h2>
-              <p className="mt-2">
-                Jika diaktifkan, situs ini dapat menampilkan iklan dari penyedia pihak ketiga,
-                termasuk Google AdSense. Penyedia iklan dapat menggunakan
-                cookie untuk menampilkan iklan yang relevan berdasarkan
-                kunjungan Anda ke situs ini maupun situs lain. Anda dapat
-                mengatur preferensi iklan personalisasi melalui pengaturan
-                iklan Google di{" "}
+                Sebagian rekomendasi alat memuat tautan afiliasi (ditandai di
+                halaman terkait). Jika diaktifkan, penyedia iklan seperti Google
+                AdSense dapat menggunakan cookie yang pengaturannya dapat Anda
+                kelola di{" "}
                 <a
                   href="https://adssettings.google.com"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-forest underline decoration-brass decoration-2 underline-offset-4"
+                  className="font-semibold text-forest underline"
                 >
                   adssettings.google.com
                 </a>
@@ -117,23 +93,15 @@ export default function PrivasiPage() {
 
             <div>
               <h2 className="font-display text-lg font-semibold text-forest">
-                Perubahan kebijakan
+                Perubahan kebijakan &amp; kontak
               </h2>
               <p className="mt-2">
-                Kebijakan privasi ini dapat diperbarui sewaktu-waktu.
-                Perubahan akan ditampilkan di halaman ini dengan tanggal
-                pembaruan terbaru.
-              </p>
-            </div>
-
-            <div>
-              <h2 className="font-display text-lg font-semibold text-forest">
-                Kontak
-              </h2>
-              <p className="mt-2">
-                Jika Anda memiliki pertanyaan mengenai kebijakan privasi ini,
-                silakan hubungi kami melalui email{" "}
-                <a href={mailtoKontak("Pertanyaan kebijakan privasi CuanKit")} className="font-semibold text-forest underline">
+                Kebijakan privasi ini dapat diperbarui sewaktu-waktu. Jika
+                memiliki pertanyaan, silakan hubungi{" "}
+                <a
+                  href={mailtoKontak("Pertanyaan kebijakan privasi CuanKit")}
+                  className="font-semibold text-forest underline"
+                >
                   {EMAIL_KONTAK}
                 </a>
                 .

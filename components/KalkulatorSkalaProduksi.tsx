@@ -19,7 +19,6 @@ import {
   RotateCcw,
   Save,
   Scale,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import AuthAkunPanel from "@/components/AuthAkunPanel";
@@ -302,7 +301,7 @@ export default function KalkulatorSkalaProduksi() {
       <div className="rounded-2xl border border-ink/10 bg-surface p-4 sm:p-5 shadow-card">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2 text-xs font-semibold text-forest">
-            <Sparkles className="h-4 w-4 shrink-0" />
+            <BookmarkCheck className="h-4 w-4 shrink-0" />
             <span>Contoh Resep UMKM Siap Hitung:</span>
           </div>
           <div className="flex flex-wrap gap-2">

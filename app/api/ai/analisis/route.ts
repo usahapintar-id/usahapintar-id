@@ -5,15 +5,96 @@ import type {
   RingkasanDataUsahaInput,
 } from "@/lib/analisisAI";
 
+type StatusCache = {
+  checkedAt: number;
+  available: boolean;
+  reason?: string;
+};
+
+const CACHE_TTL_MS = 60_000;
+let cachedStatus: StatusCache | null = null;
+
 function buatKlienGemini(): GoogleGenAI {
   return new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY,
+    apiKey: process.env.GEMINI_API_KEY?.trim(),
     httpOptions: {
       headers: {
         "User-Agent": "aistudio-build",
       },
     },
   });
+}
+
+function petakanErrorGemini(msg: string): { status: number; message: string } {
+  if (
+    msg.includes("403") ||
+    msg.includes("PERMISSION_DENIED") ||
+    msg.includes("API_KEY_INVALID") ||
+    msg.includes("API key not valid")
+  ) {
+    return {
+      status: 403,
+      message:
+        "Kunci API Gemini (GEMINI_API_KEY) belum valid atau belum diaktifkan. Periksa panel Settings > Secrets.",
+    };
+  }
+  if (msg.includes("404") || msg.includes("NOT_FOUND")) {
+    return {
+      status: 502,
+      message:
+        "Model Gemini tidak ditemukan atau belum tersedia pada proyek API ini.",
+    };
+  }
+  if (msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED")) {
+    return {
+      status: 429,
+      message:
+        "Batas kuota permintaan layanan AI sementara tercapai. Tunggu beberapa saat lalu coba lagi.",
+    };
+  }
+  return {
+    status: 502,
+    message:
+      "Layanan Gemini AI sedang tidak dapat dihubungi. Periksa koneksi atau coba beberapa saat lagi.",
+  };
+}
+
+export async function GET() {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return NextResponse.json({
+      available: false,
+      reason:
+        "Kunci layanan AI (GEMINI_API_KEY) belum dikonfigurasi di Settings > Secrets.",
+    });
+  }
+
+  const now = Date.now();
+  if (cachedStatus && now - cachedStatus.checkedAt < CACHE_TTL_MS) {
+    return NextResponse.json({
+      available: cachedStatus.available,
+      reason: cachedStatus.reason,
+    });
+  }
+
+  try {
+    const ai = buatKlienGemini();
+    await ai.models.get({ model: "gemini-4-hydrogen" });
+    cachedStatus = { checkedAt: now, available: true };
+    return NextResponse.json({ available: true });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const mapped = petakanErrorGemini(msg);
+    cachedStatus = {
+      checkedAt: now,
+      available: false,
+      reason: mapped.message,
+    };
+    return NextResponse.json({
+      available: false,
+      reason: mapped.message,
+    });
+  }
 }
 
 function validasiInputRingkasan(body: unknown): RingkasanDataUsahaInput {
@@ -68,7 +149,7 @@ function validasiInputRingkasan(body: unknown): RingkasanDataUsahaInput {
 }
 
 export async function POST(req: NextRequest) {
-  if (!process.env.GEMINI_API_KEY) {
+  if (!process.env.GEMINI_API_KEY?.trim()) {
     return NextResponse.json(
       {
         error:
@@ -185,37 +266,19 @@ Aturan analisis:
     }
 
     const parsed = JSON.parse(rawText) as HasilAnalisisAI;
+    cachedStatus = { checkedAt: Date.now(), available: true };
     return NextResponse.json({ hasil: parsed });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("Gemini API error:", msg);
-
-    if (msg.includes("403") || msg.includes("API_KEY_INVALID")) {
-      return NextResponse.json(
-        {
-          error:
-            "Kunci API Gemini tidak valid atau belum aktif. Periksa pengaturan di Settings > Secrets.",
-        },
-        { status: 403 }
-      );
+    const mapped = petakanErrorGemini(msg);
+    if (mapped.status === 403 || mapped.status === 502) {
+      cachedStatus = {
+        checkedAt: Date.now(),
+        available: false,
+        reason: mapped.message,
+      };
     }
-
-    if (msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED")) {
-      return NextResponse.json(
-        {
-          error:
-            "Batas permintaan layanan AI sementara tercapai. Tunggu beberapa saat lalu coba lagi.",
-        },
-        { status: 429 }
-      );
-    }
-
-    return NextResponse.json(
-      {
-        error:
-          "Terjadi kendala saat menghubungi layanan Asisten AI. Silakan coba beberapa saat lagi.",
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: mapped.message }, { status: mapped.status });
   }
 }

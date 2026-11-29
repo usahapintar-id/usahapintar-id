@@ -374,51 +374,43 @@ export default function AnalisisUsahaKuesioner() {
                   </div>
 
                   {/* SKOR */}
-                  <div className="flex flex-col items-end gap-1">
-                    <span
-                      className={`rounded-full px-3 py-1 font-mono text-xs font-semibold ${badgeStyle}`}
-                    >
+                  <div className="flex flex-col items-end gap-0.5">
+                    <span className="font-mono text-sm font-bold tabular-nums text-forest">
                       {h.skor}/100
                     </span>
 
-                    <span className="font-mono text-[10px] uppercase tracking-widest text-muted">
+                    <span className="font-mono text-[10px] text-muted">
                       {labelTingkat}
                     </span>
                   </div>
                 </div>
 
                 {/* ISI */}
-                <div className="px-6 py-5">
+                <div className="px-5 py-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-body text-sm leading-relaxed text-ink/90">
                       {h.ide.alasanTemplate}
                     </p>
-                    <span
-                      className={`rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest ${
-                        h.status === "layak"
-                          ? "border-forest/30 bg-forest/10 text-forest"
-                          : h.status === "perlu-persiapan"
-                          ? "border-brass/40 bg-brass/10 text-ink/80"
-                          : "border-red-200 bg-red-50 text-red-700"
-                      }`}
-                    >
-                      {statusLabel}
-                    </span>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="rounded-full border border-forest/30 bg-forest/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-forest">
-                      {h.ide.tingkatKesulitan ?? "Menengah"}
-                    </span>
-                    {h.ide.potensiPasar && (
-                      <span className="rounded-full border border-brass/30 bg-brass/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-ink/70">
-                        Potensi pasar {h.ide.potensiPasar}
+                    <p className="font-mono text-[11px] font-medium text-muted">
+                      <span
+                        className={
+                          h.status === "layak"
+                            ? "text-forest"
+                            : h.status === "perlu-persiapan"
+                            ? "text-brass"
+                            : "text-ledger"
+                        }
+                      >
+                        {statusLabel}
                       </span>
-                    )}
+                      {" · "}
+                      {h.ide.tingkatKesulitan ?? "Menengah"}
+                      {h.ide.potensiPasar ? ` · Potensi pasar ${h.ide.potensiPasar}` : ""}
+                    </p>
                   </div>
 
                   {/* BREAKDOWN SKOR */}
-                  <div className="mt-4 rounded-sm border border-ink/10 bg-ink/5 p-4">
+                  <div className="mt-4 rounded-xl border border-ink/10 bg-paper p-4">
                     <p className="font-mono text-[10px] uppercase tracking-widest text-muted">
                       Mengapa usaha ini cocok?
                     </p>
@@ -513,14 +505,14 @@ export default function AnalisisUsahaKuesioner() {
                   </div>
 
                   {h.status === "layak" && (
-                    <p className="mt-4 rounded-sm border border-forest/20 bg-forest/5 px-4 py-3 font-body text-xs leading-relaxed text-ink/80">
+                    <p className="mt-4 rounded-xl border border-forest/20 bg-forest/5 px-4 py-3 font-body text-xs leading-relaxed text-ink/80">
                       <span className="font-semibold text-forest">✓ </span>
                       Semua syarat dasar usaha ini sudah sesuai dengan kondisi Anda.
                     </p>
                   )}
 
                   {h.status !== "layak" && h.alasanFilter.length > 0 && (
-                    <div className="mt-4 rounded-sm border border-amber-200 bg-amber-50 px-4 py-3">
+                    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
                       <p className="font-mono text-[10px] uppercase tracking-widest text-amber-700">
                         Perlu diperhatikan
                       </p>
@@ -655,7 +647,7 @@ export default function AnalisisUsahaKuesioner() {
         <div className="mt-8 text-center">
           <button
             onClick={ulangi}
-            className="font-body text-sm font-semibold text-forest underline decoration-brass decoration-2 underline-offset-4"
+            className="font-body text-sm font-semibold text-forest underline"
           >
             Ulangi kuesioner dengan jawaban
             berbeda
@@ -704,7 +696,7 @@ export default function AnalisisUsahaKuesioner() {
                   onClick={() =>
                     setModal(o.value)
                   }
-                  className={`w-full rounded-sm border-2 px-4 py-3 text-left font-body text-sm transition ${
+                  className={`w-full rounded-xl border px-4 py-3 text-left font-body text-sm transition ${
                     modal === o.value
                       ? "border-forest bg-forest/10 font-semibold text-forest"
                       : "border-ink/15 text-ink/80 hover:border-forest/40"
@@ -732,7 +724,7 @@ export default function AnalisisUsahaKuesioner() {
                   onClick={() =>
                     setWaktu(o.value)
                   }
-                  className={`w-full rounded-sm border-2 px-4 py-3 text-left transition ${
+                  className={`w-full rounded-xl border px-4 py-3 text-left transition ${
                     waktu === o.value
                       ? "border-forest bg-forest/10"
                       : "border-ink/15 hover:border-forest/40"
@@ -777,7 +769,7 @@ export default function AnalisisUsahaKuesioner() {
                     onClick={() =>
                       toggleEksklusif(keterampilan, o.value, setKeterampilan, "belumAda")
                     }
-                    className={`rounded-sm border-2 px-4 py-3 text-left font-body text-sm transition ${
+                    className={`rounded-xl border px-4 py-3 text-left font-body text-sm transition ${
                       keterampilan.includes(
                         o.value
                       )
@@ -813,7 +805,7 @@ export default function AnalisisUsahaKuesioner() {
                     onClick={() =>
                       toggleEksklusif(sumberDaya, o.value, setSumberDaya, "tidakAda")
                     }
-                    className={`rounded-sm border-2 px-4 py-3 text-left font-body text-sm transition ${
+                    className={`rounded-xl border px-4 py-3 text-left font-body text-sm transition ${
                       sumberDaya.includes(
                         o.value
                       )
@@ -853,7 +845,7 @@ export default function AnalisisUsahaKuesioner() {
                         setPreferensi
                       )
                     }
-                    className={`rounded-sm border-2 px-4 py-3 text-left font-body text-sm transition ${
+                    className={`rounded-xl border px-4 py-3 text-left font-body text-sm transition ${
                       preferensi.includes(
                         o.value
                       )
@@ -879,7 +871,7 @@ export default function AnalisisUsahaKuesioner() {
                 <button
                   key={o.value}
                   onClick={() => setPengalaman(o.value)}
-                  className={`w-full rounded-sm border-2 px-4 py-3 text-left transition ${
+                  className={`w-full rounded-xl border px-4 py-3 text-left transition ${
                     pengalaman === o.value
                       ? "border-forest bg-forest/10"
                       : "border-ink/15 hover:border-forest/40"
@@ -908,7 +900,7 @@ export default function AnalisisUsahaKuesioner() {
                 <button
                   key={o.value}
                   onClick={() => setTargetLabaBulanan(o.value)}
-                  className={`w-full rounded-sm border-2 px-4 py-3 text-left font-body text-sm transition ${
+                  className={`w-full rounded-xl border px-4 py-3 text-left font-body text-sm transition ${
                     targetLabaBulanan === o.value
                       ? "border-forest bg-forest/10 font-semibold text-forest"
                       : "border-ink/15 text-ink/80 hover:border-forest/40"

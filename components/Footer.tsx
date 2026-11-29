@@ -3,7 +3,7 @@ import { mailtoKontak } from "@/lib/situs";
 
 export default function Footer() {
   return (
-    <footer className="border-t border-ink/10 bg-surface px-4 pb-24 pt-6 sm:px-6 md:pb-8 print:hidden">
+    <footer className="border-t border-ink/10 bg-surface px-4 pb-24 pt-6 sm:px-6 lg:pb-8 print:hidden">
       <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="font-body text-xs font-semibold text-ink">

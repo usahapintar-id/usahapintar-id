@@ -39,7 +39,7 @@ export default function MobileNav() {
   return (
     <nav
       aria-label="Navigasi utama smartphone"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-surface/95 backdrop-blur-md md:hidden print:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-surface/95 backdrop-blur-md lg:hidden print:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       <div className="mx-auto grid h-14 max-w-md grid-cols-4 items-center px-2">

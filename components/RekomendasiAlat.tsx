@@ -9,9 +9,9 @@ export default function RekomendasiAlat({
   if (produk.length === 0) return null;
 
   return (
-    <div className="mt-8 rounded-md border border-ink/10 bg-paperDark/40 p-6">
+    <div className="mt-8 rounded-2xl border border-ink/10 bg-surface p-5 shadow-card sm:p-6">
       <h3 className="font-display text-base font-semibold text-ink">
-        Rekomendasi alat & bahan
+        Rekomendasi alat &amp; bahan
       </h3>
       <p className="mt-1 font-body text-xs text-muted">
         Beberapa perlengkapan yang biasa dibutuhkan untuk jenis usaha ini.
@@ -24,7 +24,7 @@ export default function RekomendasiAlat({
             href={p.link}
             target="_blank"
             rel="noopener noreferrer sponsored"
-            className="group flex items-center justify-between rounded-sm border border-ink/10 bg-paper px-4 py-3 transition hover:border-forest/40"
+            className="group flex items-center justify-between rounded-xl border border-ink/10 bg-paper px-4 py-3 transition hover:border-forest/40"
           >
             <div>
               <p className="font-body text-sm font-semibold text-ink group-hover:text-forest">

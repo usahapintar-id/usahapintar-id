@@ -13,14 +13,16 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   Calendar,
+  Crown,
   Download,
   Lock,
   Pencil,
+  Plus,
   PlusCircle,
   Search,
-  Sparkles,
   Trash2,
   Wallet,
+  X,
 } from "lucide-react";
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
@@ -80,6 +82,7 @@ export default function BukuKasHarian() {
   const [filterJenis, setFilterJenis] = useState<"semua" | JenisKas>("semua");
   const [cari, setCari] = useState("");
   const [hapusKonfirmasiId, setHapusKonfirmasiId] = useState<string | null>(null);
+  const [formTerbukaMobile, setFormTerbukaMobile] = useState(false);
 
   // Muat mode tamu lokal bila belum login
   useEffect(() => {
@@ -266,6 +269,17 @@ export default function BukuKasHarian() {
     }
   }
 
+  function bukaFormTambah() {
+    setFormTerbukaMobile(true);
+    setTimeout(() => {
+      document.getElementById("form-transaksi-kas")?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+      document.getElementById("kas-nominal")?.focus();
+    }, 60);
+  }
+
   function mulaiEdit(tx: CashTransactionRecord) {
     setEditingId(tx.id);
     setType(tx.type);
@@ -275,7 +289,14 @@ export default function BukuKasHarian() {
     setPaymentMethod(tx.paymentMethod);
     setDescription(tx.description);
     setFeedback(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setFormTerbukaMobile(true);
+    setTimeout(() => {
+      document.getElementById("form-transaksi-kas")?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+      document.getElementById("kas-nominal")?.focus();
+    }, 60);
   }
 
   async function konfirmasiHapus(id: string) {
@@ -311,92 +332,118 @@ export default function BukuKasHarian() {
       : `Bulan ${tanggalAcuan.slice(0, 7)}`;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <AuthAkunPanel ringkas />
 
-      {/* Ringkasan Saldo Otomatis */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-ink/10 bg-surface p-5 shadow-card">
-          <div className="flex items-center justify-between text-xs font-medium text-muted">
-            <span>Pemasukan ({periode})</span>
-            <ArrowDownCircle className="h-4 w-4 text-forest" />
+      {/* Ringkasan Keuangan Ringkas + CTA Tambah Transaksi */}
+      <div className="rounded-2xl border border-ink/10 bg-surface p-4 shadow-card sm:p-6">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="font-body text-xs font-medium text-muted">
+              Saldo Kas Total ({sumberData.length} transaksi)
+            </p>
+            <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
+              <p
+                className={`font-mono text-2xl font-bold tabular-nums tracking-tight sm:text-3xl ${
+                  saldoKumulatif >= 0 ? "text-ink" : "text-ledger"
+                }`}
+              >
+                {formatRupiah(saldoKumulatif)}
+              </p>
+              <span
+                className={`font-mono text-xs font-semibold tabular-nums ${
+                  ringkasanPeriode.saldoBersih >= 0
+                    ? "text-forest"
+                    : "text-ledger"
+                }`}
+              >
+                Selisih {periode}:{" "}
+                {ringkasanPeriode.saldoBersih >= 0 ? "+" : ""}
+                {formatRupiah(ringkasanPeriode.saldoBersih)}
+              </span>
+            </div>
           </div>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-forest">
-            {formatRupiah(ringkasanPeriode.totalMasuk)}
-          </p>
-          <p className="mt-1 font-body text-xs text-muted">
-            {ringkasanPeriode.jumlahMasuk} transaksi masuk
-          </p>
-        </div>
 
-        <div className="rounded-2xl border border-ink/10 bg-surface p-5 shadow-card">
-          <div className="flex items-center justify-between text-xs font-medium text-muted">
-            <span>Pengeluaran ({periode})</span>
-            <ArrowUpCircle className="h-4 w-4 text-ledger" />
-          </div>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ledger">
-            {formatRupiah(ringkasanPeriode.totalKeluar)}
-          </p>
-          <p className="mt-1 font-body text-xs text-muted">
-            {ringkasanPeriode.jumlahKeluar} transaksi keluar
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-ink/10 bg-surface p-5 shadow-card">
-          <div className="flex items-center justify-between text-xs font-medium text-muted">
-            <span>Selisih Kas ({periode})</span>
-            <Wallet className="h-4 w-4 text-ink" />
-          </div>
-          <p
-            className={`mt-2 font-mono text-2xl font-bold tabular-nums ${
-              ringkasanPeriode.saldoBersih >= 0 ? "text-ink" : "text-ledger"
-            }`}
+          <button
+            type="button"
+            onClick={bukaFormTambah}
+            className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-forest px-4 py-2.5 font-body text-sm font-semibold text-white shadow-sm transition hover:bg-forest-light sm:w-auto"
           >
-            {formatRupiah(ringkasanPeriode.saldoBersih)}
-          </p>
-          <p className="mt-1 font-body text-xs text-muted">
-            {labelPeriodeAktif}
-          </p>
+            <Plus className="h-4 w-4" />
+            <span>Tambah Transaksi</span>
+          </button>
         </div>
 
-        <div className="rounded-2xl border border-forest/25 bg-forest-soft p-5 shadow-card">
-          <div className="flex items-center justify-between text-xs font-semibold text-forest">
-            <span>Saldo Kas Total</span>
-            <Wallet className="h-4 w-4 text-forest" />
+        <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-ink/10 pt-4 sm:gap-4">
+          <div className="rounded-xl bg-paper p-3 sm:p-3.5">
+            <div className="flex items-center justify-between text-muted">
+              <span className="font-body text-[11px] font-medium sm:text-xs">
+                Pemasukan ({periode})
+              </span>
+              <ArrowDownCircle className="h-3.5 w-3.5 text-forest" />
+            </div>
+            <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-forest sm:text-lg">
+              {formatRupiah(ringkasanPeriode.totalMasuk)}
+            </p>
+            <p className="mt-0.5 font-body text-[11px] text-muted">
+              {ringkasanPeriode.jumlahMasuk} transaksi
+            </p>
           </div>
-          <p
-            className={`mt-2 font-mono text-2xl font-bold tabular-nums ${
-              saldoKumulatif >= 0 ? "text-forest" : "text-ledger"
-            }`}
-          >
-            {formatRupiah(saldoKumulatif)}
-          </p>
-          <p className="mt-1 font-body text-xs text-forest/80">
-            Akumulasi seluruh {sumberData.length} catatan
-          </p>
+
+          <div className="rounded-xl bg-paper p-3 sm:p-3.5">
+            <div className="flex items-center justify-between text-muted">
+              <span className="font-body text-[11px] font-medium sm:text-xs">
+                Pengeluaran ({periode})
+              </span>
+              <ArrowUpCircle className="h-3.5 w-3.5 text-ledger" />
+            </div>
+            <p className="mt-1 truncate font-mono text-sm font-bold tabular-nums text-ledger sm:text-lg">
+              {formatRupiah(ringkasanPeriode.totalKeluar)}
+            </p>
+            <p className="mt-0.5 font-body text-[11px] text-muted">
+              {ringkasanPeriode.jumlahKeluar} transaksi
+            </p>
+          </div>
         </div>
       </div>
 
       {/* Layout Utama: Form Catat Transaksi + Grafik & Ringkasan */}
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        {/* Form Pencatatan Cepat */}
+        {/* Form Pencatatan Cepat (selalu tampil di desktop, toggle di HP agar ringkas) */}
         <form
+          id="form-transaksi-kas"
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-ink/10 bg-surface p-5 sm:p-6 shadow-card lg:col-span-5"
+          className={`${
+            formTerbukaMobile || editingId || sumberData.length === 0
+              ? "block"
+              : "hidden lg:block"
+          } rounded-2xl border border-ink/10 bg-surface p-4 shadow-card sm:p-6 lg:col-span-5`}
         >
           <div className="flex items-center justify-between border-b border-ink/10 pb-3.5">
-            <h2 className="font-display text-lg font-semibold text-ink">
-              {editingId ? "Edit Transaksi Kas" : "Catat Transaksi Kas"}
+            <h2 className="font-display text-base font-semibold text-ink sm:text-lg">
+              {editingId ? "Edit Transaksi" : "Catat Transaksi"}
             </h2>
-            {editingId && (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="font-body text-xs font-semibold text-muted hover:text-ink"
-              >
-                Batal Edit
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="font-body text-xs font-semibold text-muted hover:text-ink"
+                >
+                  Batal Edit
+                </button>
+              )}
+              {sumberData.length > 0 && !editingId && (
+                <button
+                  type="button"
+                  aria-label="Tutup form"
+                  onClick={() => setFormTerbukaMobile(false)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-paper lg:hidden"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Toggle Pemasukan / Pengeluaran */}
@@ -701,19 +748,19 @@ export default function BukuKasHarian() {
       </div>
 
       {/* Daftar Riwayat Transaksi */}
-      <section className="rounded-2xl border border-ink/10 bg-surface p-5 sm:p-7 shadow-card print:hidden">
-        <div className="flex flex-col justify-between gap-4 border-b border-ink/10 pb-4 md:flex-row md:items-center">
+      <section className="rounded-2xl border border-ink/10 bg-surface p-4 shadow-card sm:p-6 print:hidden">
+        <div className="flex flex-col justify-between gap-3 border-b border-ink/10 pb-4 md:flex-row md:items-center">
           <div>
-            <h2 className="font-display text-xl font-semibold text-ink">
-              Daftar Transaksi ({labelPeriodeAktif})
+            <h2 className="font-display text-lg font-semibold text-ink sm:text-xl">
+              Riwayat Transaksi
             </h2>
-            <p className="mt-1 font-body text-xs text-muted">
-              Menampilkan {daftarTampil.length} transaksi pada periode terpilih.
+            <p className="mt-0.5 font-body text-xs text-muted">
+              {daftarTampil.length} catatan · {labelPeriodeAktif}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative flex-1 sm:w-52">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
               <label htmlFor="cari-kas" className="sr-only">
                 Cari kategori atau catatan transaksi
@@ -723,8 +770,8 @@ export default function BukuKasHarian() {
                 type="search"
                 value={cari}
                 onChange={(e) => setCari(e.target.value)}
-                placeholder="Cari kategori / catatan..."
-                className="rounded-xl border border-ink/15 bg-paper py-2 pl-8 pr-3 font-body text-xs text-ink focus:border-forest focus:outline-none"
+                placeholder="Cari transaksi..."
+                className="h-10 w-full rounded-xl border border-ink/15 bg-paper pl-8 pr-3 font-body text-xs text-ink focus:border-forest focus:outline-none"
               />
             </div>
 
@@ -737,7 +784,7 @@ export default function BukuKasHarian() {
               onChange={(e) =>
                 setFilterJenis(e.target.value as "semua" | JenisKas)
               }
-              className="rounded-xl border border-ink/15 bg-paper px-3 py-2 font-body text-xs font-medium text-ink focus:border-forest focus:outline-none"
+              className="h-10 rounded-xl border border-ink/15 bg-paper px-3 font-body text-xs font-medium text-ink focus:border-forest focus:outline-none"
             >
               <option value="semua">Semua Jenis</option>
               <option value="masuk">Pemasukan Saja</option>
@@ -747,29 +794,36 @@ export default function BukuKasHarian() {
         </div>
 
         {loading ? (
-          <div className="mt-5 space-y-3">
-            <div className="h-16 animate-pulse rounded-xl bg-paperDark" />
-            <div className="h-16 animate-pulse rounded-xl bg-paperDark" />
+          <div className="mt-4 space-y-2.5">
+            <div className="h-14 animate-pulse rounded-xl bg-paperDark" />
+            <div className="h-14 animate-pulse rounded-xl bg-paperDark" />
           </div>
         ) : daftarTampil.length === 0 ? (
-          <div className="py-10 text-center">
-            <p className="font-body text-sm text-muted">
-              Belum ada transaksi pada periode {labelPeriodeAktif}. Gunakan formulir di atas untuk mulai mencatat pemasukan atau pengeluaran.
+          <div className="flex flex-col items-center px-4 py-10 text-center">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-paper text-muted">
+              <Wallet className="h-5 w-5" />
+            </div>
+            <p className="mt-3 font-body text-sm font-semibold text-ink">
+              Belum ada transaksi pada periode ini
+            </p>
+            <p className="mt-1 max-w-xs font-body text-xs text-muted">
+              Tekan tombol Tambah Transaksi untuk mencatat pemasukan atau
+              pengeluaran baru.
             </p>
           </div>
         ) : (
-          <div className="mt-5 space-y-2.5">
+          <ul className="mt-2 divide-y divide-ink/10">
             {daftarTampil.map((tx) => {
               const isMasuk = tx.type === "masuk";
               const konfirmasi = hapusKonfirmasiId === tx.id;
               return (
-                <div
+                <li
                   key={tx.id}
-                  className="flex flex-col justify-between gap-3 rounded-xl border border-ink/10 bg-paper/70 p-4 sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-2.5 py-3.5 sm:flex-row sm:items-center"
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <div
-                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                         isMasuk
                           ? "bg-forest-soft text-forest"
                           : "bg-ledger/10 text-ledger"
@@ -781,31 +835,20 @@ export default function BukuKasHarian() {
                         <ArrowUpCircle className="h-4 w-4" />
                       )}
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="font-body text-sm font-semibold text-ink">
-                          {tx.category}
-                        </span>
-                        <span className="text-muted">·</span>
-                        <span className="font-mono text-[11px] text-muted">
-                          {tx.date}
-                        </span>
-                        <span className="text-muted">·</span>
-                        <span className="font-body text-xs text-muted">
-                          {LABEL_METODE_KAS[tx.paymentMethod]}
-                        </span>
-                      </div>
-                      {tx.description && (
-                        <p className="mt-0.5 font-body text-xs text-muted">
-                          {tx.description}
-                        </p>
-                      )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-body text-sm font-semibold text-ink">
+                        {tx.description || tx.category}
+                      </p>
+                      <p className="truncate font-body text-[11px] text-muted">
+                        {tx.category} · {tx.date} ·{" "}
+                        {LABEL_METODE_KAS[tx.paymentMethod]}
+                      </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-4 sm:justify-end">
+                  <div className="flex items-center justify-between gap-3 pl-12 sm:justify-end sm:pl-0">
                     <p
-                      className={`font-mono text-base font-bold tabular-nums ${
+                      className={`font-mono text-sm font-bold tabular-nums sm:text-base ${
                         isMasuk ? "text-forest" : "text-ledger"
                       }`}
                     >
@@ -818,14 +861,14 @@ export default function BukuKasHarian() {
                         <button
                           type="button"
                           onClick={() => void konfirmasiHapus(tx.id)}
-                          className="font-semibold text-ledger underline"
+                          className="min-h-[36px] px-2 font-semibold text-ledger underline"
                         >
                           Hapus
                         </button>
                         <button
                           type="button"
                           onClick={() => setHapusKonfirmasiId(null)}
-                          className="text-muted hover:text-ink"
+                          className="min-h-[36px] px-2 text-muted hover:text-ink"
                         >
                           Batal
                         </button>
@@ -836,7 +879,7 @@ export default function BukuKasHarian() {
                           type="button"
                           onClick={() => mulaiEdit(tx)}
                           aria-label={`Edit transaksi ${tx.category}`}
-                          className="rounded-lg p-2 text-muted transition hover:bg-surface hover:text-forest"
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted transition hover:bg-paper hover:text-forest"
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
@@ -844,25 +887,25 @@ export default function BukuKasHarian() {
                           type="button"
                           onClick={() => setHapusKonfirmasiId(tx.id)}
                           aria-label={`Hapus transaksi ${tx.category}`}
-                          className="rounded-lg p-2 text-muted transition hover:bg-surface hover:text-ledger"
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted transition hover:bg-paper hover:text-ledger"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     )}
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
 
         {!bolehEksporLanjutan && (
-          <div className="mt-6 flex flex-col justify-between gap-3 rounded-xl border border-brass/30 bg-brass-soft px-4 py-3 sm:flex-row sm:items-center">
+          <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-brass/30 bg-brass-soft px-4 py-3 sm:flex-row sm:items-center">
             <div className="flex items-center gap-2 text-xs text-ink">
-              <Sparkles className="h-4 w-4 shrink-0 text-brass" />
+              <Crown className="h-4 w-4 shrink-0 text-brass" />
               <span>
-                Ingin ekspor catatan buku kas ke format CSV/Excel untuk pembukuan lanjutan? Tersedia di{" "}
+                Ekspor CSV/Excel pembukuan tersedia di{" "}
                 <strong>CuanKit Pro</strong>.
               </span>
             </div>
