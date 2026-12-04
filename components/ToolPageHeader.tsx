@@ -13,7 +13,7 @@ export default function ToolPageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-4">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-4 print:hidden">
       <div className="flex min-w-0 items-center gap-3">
         <Link
           href={backHref}

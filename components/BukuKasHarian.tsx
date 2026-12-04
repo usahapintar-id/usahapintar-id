@@ -27,6 +27,7 @@ import {
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
 import GrafikBukuKas from "@/components/GrafikBukuKas";
+import ProFeatureGate from "@/components/ProFeatureGate";
 import TombolUnduh from "@/components/TombolUnduh";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { angkaNonNegatif, formatRupiah } from "@/lib/hitung";
@@ -54,7 +55,14 @@ import { cekAksesFitur, tanggalHariIniISO } from "@/lib/paket";
 const METODE_OPTIONS: MetodeKas[] = ["tunai", "transfer", "qris", "lainnya"];
 
 export default function BukuKasHarian() {
-  const { user, profile, authReady } = useFirebaseAuth();
+  const { user, effectivePlan, authReady, profileLoading } = useFirebaseAuth();
+  const isProActive = Boolean(
+    authReady &&
+      !profileLoading &&
+      user &&
+      user.emailVerified &&
+      effectivePlan === "premium"
+  );
 
   const [transaksiCloud, setTransaksiCloud] = useState<CashTransactionRecord[]>([]);
   const [transaksiTamu, setTransaksiTamu] = useState<CashTransactionRecord[]>([]);
@@ -89,10 +97,11 @@ export default function BukuKasHarian() {
     setTransaksiTamu(bacaTransaksiLokalKas());
   }, []);
 
-  // Langganan Firestore saat user login (query filter ownerId saja agar bebas error index komposit)
+  // Langganan Firestore saat user login & Pro aktif
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) {
+    if (!isProActive || !user) {
       setTransaksiCloud([]);
+      setLoading(false);
       return;
     }
 
@@ -125,12 +134,14 @@ export default function BukuKasHarian() {
     );
 
     return () => unsub();
-  }, [authReady, user]);
+  }, [isProActive, user]);
 
-  const isCloudReady = Boolean(user && user.emailVerified);
+  const isCloudReady = isProActive;
   const sumberData = isCloudReady ? transaksiCloud : transaksiTamu;
-  const plan = profile?.plan ?? "gratis";
-  const bolehEksporLanjutan = cekAksesFitur(plan, "buku_kas_laporan_lanjutan");
+  const bolehEksporLanjutan = cekAksesFitur(
+    effectivePlan,
+    "buku_kas_laporan_lanjutan"
+  );
 
   // Saldo keseluruhan sepanjang catatan
   const saldoKumulatif = useMemo(
@@ -341,6 +352,16 @@ export default function BukuKasHarian() {
       : periode === "mingguan"
       ? `7 Hari hingga ${tanggalAcuan}`
       : `Bulan ${tanggalAcuan.slice(0, 7)}`;
+
+  if (!isProActive) {
+    return (
+      <ProFeatureGate
+        icon="wallet"
+        fiturNama="Buku Kas Lengkap"
+        fiturDeskripsi="Catat seluruh pemasukan, pengeluaran, metode bayar, dan pantau saldo usaha secara real-time dengan riwayat transaksi tersimpan aman."
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

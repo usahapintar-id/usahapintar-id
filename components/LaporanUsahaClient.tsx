@@ -15,6 +15,7 @@ import {
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
 import GrafikBukuKas from "@/components/GrafikBukuKas";
+import ProFeatureGate from "@/components/ProFeatureGate";
 import {
   bacaTransaksiLokalKas,
   buatDataGrafikKas,
@@ -129,7 +130,14 @@ function evaluasiKesehatanUsaha(params: {
 }
 
 export default function LaporanUsahaClient() {
-  const { user, profile, authReady } = useFirebaseAuth();
+  const { user, effectivePlan, authReady, profileLoading } = useFirebaseAuth();
+  const isProActive = Boolean(
+    authReady &&
+      !profileLoading &&
+      user &&
+      user.emailVerified &&
+      effectivePlan === "premium"
+  );
   const [periode, setPeriode] = useState<PeriodeLaporanKas>("bulanan");
   const [tanggalAcuan, setTanggalAcuan] = useState<string>(tanggalHariIniISO);
 
@@ -149,7 +157,7 @@ export default function LaporanUsahaClient() {
   }, []);
 
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) {
+    if (!isProActive || !user) {
       setTxCloud([]);
       setStokCloud([]);
       setDebtCloud([]);
@@ -181,7 +189,17 @@ export default function LaporanUsahaClient() {
         rows.sort((a, b) => {
           const cmpDate = b.date.localeCompare(a.date);
           if (cmpDate !== 0) return cmpDate;
-          return (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0);
+          if (!isProActive) {
+    return (
+      <ProFeatureGate
+        icon="barChart"
+        fiturNama="Laporan Keuangan & Fitur Lanjutan"
+        fiturDeskripsi="Lihat grafik pemasukan vs pengeluaran, rasio biaya, margin kas bersih, nilai modal stok, evaluasi kesehatan usaha, dan ekspor CSV."
+      />
+    );
+  }
+
+  return (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0);
         });
         setTxCloud(rows);
         txLoaded = true;
@@ -245,11 +263,10 @@ export default function LaporanUsahaClient() {
       unsubStok();
       unsubDebt();
     };
-  }, [authReady, user]);
+  }, [isProActive, user]);
 
-  const isCloudReady = Boolean(user && user.emailVerified);
-  const plan = profile?.plan ?? "gratis";
-  const bolehEksporCSV = cekAksesFitur(plan, "ekspor_laporan_lanjutan");
+  const isCloudReady = isProActive;
+  const bolehEksporCSV = cekAksesFitur(effectivePlan, "ekspor_laporan_lanjutan");
 
   const txAktif = isCloudReady ? txCloud : txLokal;
   const stokAktif = isCloudReady ? stokCloud : stokLokal;

@@ -3,40 +3,39 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { collection, limit, onSnapshot, query, where } from "firebase/firestore";
-import { Bell, Boxes, HandCoins, Receipt, CheckCircle2 } from "lucide-react";
+import { Bell, Boxes, CheckCircle2, Crown, HandCoins } from "lucide-react";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { formatRupiah } from "@/lib/hitung";
-import { kuotaTerpakaiBulanBerjalan } from "@/lib/nota";
-import { hitungStatusKuotaNota } from "@/lib/paket";
-import { bacaStokLokal, type InventoryItemRecord } from "@/lib/stok";
-import { bacaUtangLokal, type DebtRecord } from "@/lib/utangPiutang";
+import { type InventoryItemRecord } from "@/lib/stok";
+import { type DebtRecord } from "@/lib/utangPiutang";
 
 interface ItemNotifikasi {
   id: string;
   judul: string;
   detail: string;
   href: string;
-  tipe: "stok" | "utang" | "kuota";
+  tipe: "stok" | "utang" | "pro";
 }
 
 export default function NotificationBell() {
-  const { user, profile, authReady } = useFirebaseAuth();
+  const { user, effectivePlan, authReady, profileLoading } = useFirebaseAuth();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [stokCloud, setStokCloud] = useState<InventoryItemRecord[]>([]);
   const [debtCloud, setDebtCloud] = useState<DebtRecord[]>([]);
-  const [stokLokal, setStokLokal] = useState<InventoryItemRecord[]>([]);
-  const [debtLokal, setDebtLokal] = useState<DebtRecord[]>([]);
+
+  const isProActive = Boolean(
+    authReady &&
+      !profileLoading &&
+      user &&
+      user.emailVerified &&
+      effectivePlan === "premium"
+  );
 
   useEffect(() => {
-    setStokLokal(bacaStokLokal().items);
-    setDebtLokal(bacaUtangLokal().debts);
-  }, [open]);
-
-  useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) {
+    if (!isProActive || !user) {
       setStokCloud([]);
       setDebtCloud([]);
       return;
@@ -80,7 +79,7 @@ export default function NotificationBell() {
       unsubStok();
       unsubDebts();
     };
-  }, [authReady, user]);
+  }, [isProActive, user]);
 
   useEffect(() => {
     if (!open) return;
@@ -96,14 +95,11 @@ export default function NotificationBell() {
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [open]);
 
-  const isCloudReady = Boolean(user && user.emailVerified);
-
   const daftar = useMemo<ItemNotifikasi[]>(() => {
+    if (!isProActive) return [];
     const items: ItemNotifikasi[] = [];
-    const stokAktif = isCloudReady ? stokCloud : stokLokal;
-    const debtAktif = isCloudReady ? debtCloud : debtLokal;
 
-    const stokMenipis = stokAktif.filter(
+    const stokMenipis = stokCloud.filter(
       (it) => (Number(it.stock) || 0) <= (Number(it.minStock) || 0)
     );
     if (stokMenipis.length > 0) {
@@ -119,7 +115,7 @@ export default function NotificationBell() {
       });
     }
 
-    const piutangAktif = debtAktif.filter(
+    const piutangAktif = debtCloud.filter(
       (d) => d.type === "piutang" && d.status !== "lunas" && d.remainingAmount > 0
     );
     if (piutangAktif.length > 0) {
@@ -133,7 +129,7 @@ export default function NotificationBell() {
       });
     }
 
-    const utangAktif = debtAktif.filter(
+    const utangAktif = debtCloud.filter(
       (d) => d.type === "utang" && d.status !== "lunas" && d.remainingAmount > 0
     );
     if (utangAktif.length > 0) {
@@ -147,28 +143,8 @@ export default function NotificationBell() {
       });
     }
 
-    if (isCloudReady && profile) {
-      const terpakai = kuotaTerpakaiBulanBerjalan(
-        profile.invoiceMonthKey,
-        profile.invoiceCountThisMonth
-      );
-      const kuota = hitungStatusKuotaNota(profile.plan ?? "gratis", terpakai);
-      if (kuota.batas !== null && kuota.sisa !== null && kuota.sisa <= 3) {
-        items.push({
-          id: "kuota-nota",
-          judul:
-            kuota.sisa === 0
-              ? "Kuota nota gratis bulan ini habis"
-              : `Sisa ${kuota.sisa} nota gratis bulan ini`,
-          detail: "Lihat status paket akun Anda",
-          href: "/paket",
-          tipe: "kuota",
-        });
-      }
-    }
-
     return items;
-  }, [isCloudReady, profile, stokCloud, stokLokal, debtCloud, debtLokal]);
+  }, [isProActive, stokCloud, debtCloud]);
 
   return (
     <div ref={containerRef} className="relative">
@@ -202,7 +178,23 @@ export default function NotificationBell() {
             </span>
           </div>
 
-          {daftar.length === 0 ? (
+          {!isProActive ? (
+            <div className="space-y-2.5 p-2">
+              <div className="flex items-start gap-2.5 text-xs text-muted">
+                <Crown className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
+                <span>
+                  Pengingat stok menipis &amp; tagihan piutang otomatis aktif untuk akun CuanKit Pro.
+                </span>
+              </div>
+              <Link
+                href="/paket"
+                onClick={() => setOpen(false)}
+                className="inline-flex w-full items-center justify-center rounded-xl border border-forest/25 bg-forest-soft px-3 py-2 font-body text-xs font-semibold text-forest-dark transition hover:bg-forest hover:text-white"
+              >
+                Lihat Paket Pro
+              </Link>
+            </div>
+          ) : daftar.length === 0 ? (
             <div className="flex items-center gap-2.5 px-2 py-5 text-xs text-muted">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-forest" />
               <span>Semua aman. Belum ada pengingat stok atau tagihan.</span>
@@ -215,7 +207,7 @@ export default function NotificationBell() {
                     ? Boxes
                     : item.tipe === "utang"
                     ? HandCoins
-                    : Receipt;
+                    : Crown;
                 return (
                   <Link
                     key={item.id}

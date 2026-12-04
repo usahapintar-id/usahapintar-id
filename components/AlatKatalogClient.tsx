@@ -75,6 +75,7 @@ export type AlatKatalogItem = {
   nama: string;
   ringkas: string;
   icon: AlatIconKey;
+  tier?: "gratis" | "pro";
 };
 
 export type KelompokAlatItem = {
@@ -201,9 +202,22 @@ export default function AlatKatalogClient({
                           <Icon className="h-5 w-5" />
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate font-body text-sm font-semibold text-ink">
-                            {a.nama}
-                          </p>
+                          <div className="flex items-center gap-2">
+                            <p className="truncate font-body text-sm font-semibold text-ink">
+                              {a.nama}
+                            </p>
+                            {a.tier && (
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                                  a.tier === "pro"
+                                    ? "bg-forest-dark/10 text-forest-dark"
+                                    : "bg-forest-soft text-forest"
+                                }`}
+                              >
+                                {a.tier === "pro" ? "Pro" : "Gratis"}
+                              </span>
+                            )}
+                          </div>
                           <p className="truncate font-body text-xs text-muted">
                             {a.ringkas}
                           </p>

@@ -33,8 +33,90 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function isAdmin() {
+      return isVerifiedUser()
+        && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          || request.auth.token.email == 'cuantrick@gmail.com'
+        );
+    }
+
+    function isEffectivePro(userData) {
+      return userData.plan == 'premium'
+        && (!('subscriptionStatus' in userData) || userData.subscriptionStatus == 'active')
+        && (!('subscriptionEndAt' in userData) || userData.subscriptionEndAt == null || userData.subscriptionEndAt > request.time);
+    }
+
+    function isProAccount() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && isEffectivePro(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
+    }
+
+    // ---- Validation Blueprint: AdminUser & SubscriptionLog ----
+    function isValidAdminDoc(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == adminUid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.role == 'admin'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscriptionLog(data) {
+      return data.keys().hasAll([
+        'targetUid',
+        'targetEmail',
+        'plan',
+        'subscriptionStatus',
+        'durationDays',
+        'paymentNote',
+        'activatedByUid',
+        'activatedByEmail',
+        'subscriptionStartAt',
+        'subscriptionEndAt',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'targetUid',
+        'targetEmail',
+        'plan',
+        'subscriptionStatus',
+        'durationDays',
+        'paymentNote',
+        'activatedByUid',
+        'activatedByEmail',
+        'subscriptionStartAt',
+        'subscriptionEndAt',
+        'createdAt'
+      ])
+      && isValidId(data.targetUid)
+      && data.targetEmail is string
+      && data.targetEmail.size() >= 3
+      && data.targetEmail.size() <= 160
+      && data.plan in ['gratis', 'premium']
+      && data.subscriptionStatus in ['none', 'active', 'expired']
+      && data.durationDays is int
+      && data.durationDays >= 0
+      && data.durationDays <= 3650
+      && data.paymentNote is string
+      && data.paymentNote.size() <= 300
+      && isValidId(data.activatedByUid)
+      && data.activatedByUid == request.auth.uid
+      && data.activatedByEmail is string
+      && data.activatedByEmail.size() >= 3
+      && data.activatedByEmail.size() <= 160
+      && (data.subscriptionStartAt == null || data.subscriptionStartAt is timestamp)
+      && (data.subscriptionEndAt == null || data.subscriptionEndAt is timestamp)
+      && data.createdAt is timestamp;
+    }
+
     // ---- Validation Blueprint: UserProfile ----
-    function isValidUserProfile(data) {
+    function isValidUserProfile(data, targetUid) {
       return data.keys().hasAll([
         'uid',
         'displayName',
@@ -53,11 +135,15 @@ service cloud.firestore {
         'uid',
         'displayName',
         'email',
+        'photoURL',
         'businessName',
         'businessPhone',
         'businessAddress',
         'businessLogoData',
         'plan',
+        'subscriptionStatus',
+        'subscriptionStartAt',
+        'subscriptionEndAt',
         'invoiceMonthKey',
         'invoiceCountThisMonth',
         'createdAt',
@@ -67,13 +153,14 @@ service cloud.firestore {
       && data.uid.size() >= 1
       && data.uid.size() <= 128
       && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
-      && data.uid == request.auth.uid
+      && data.uid == targetUid
       && data.displayName is string
       && data.displayName.size() >= 1
       && data.displayName.size() <= 100
       && data.email is string
       && data.email.size() >= 3
       && data.email.size() <= 160
+      && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500 && (data.photoURL == '' || data.photoURL.matches('^https://.+'))))
       && data.businessName is string
       && data.businessName.size() <= 120
       && data.businessPhone is string
@@ -83,6 +170,9 @@ service cloud.firestore {
       && data.businessLogoData is string
       && data.businessLogoData.size() <= 120000
       && data.plan in ['gratis', 'premium']
+      && (!('subscriptionStatus' in data) || data.subscriptionStatus in ['none', 'active', 'expired'])
+      && (!('subscriptionStartAt' in data) || data.subscriptionStartAt == null || data.subscriptionStartAt is timestamp)
+      && (!('subscriptionEndAt' in data) || data.subscriptionEndAt == null || data.subscriptionEndAt is timestamp)
       && data.invoiceMonthKey is string
       && data.invoiceMonthKey.size() == 7
       && data.invoiceMonthKey.matches('^[0-9]{4}-[0-9]{2}$')
@@ -96,6 +186,7 @@ service cloud.firestore {
     function isUpdateBusinessProfileAction() {
       return incoming().diff(existing()).affectedKeys().hasOnly([
         'displayName',
+        'photoURL',
         'businessName',
         'businessPhone',
         'businessAddress',
@@ -104,23 +195,48 @@ service cloud.firestore {
       ]);
     }
 
-    function isIncrementInvoiceQuotaAction() {
+    function isAdminUpdateSubscriptionAction() {
       return incoming().diff(existing()).affectedKeys().hasOnly([
-        'invoiceMonthKey',
-        'invoiceCountThisMonth',
+        'plan',
+        'subscriptionStatus',
+        'subscriptionStartAt',
+        'subscriptionEndAt',
         'updatedAt'
       ])
       && (
         (
-          incoming().invoiceMonthKey == existing().invoiceMonthKey
-          && incoming().invoiceCountThisMonth == existing().invoiceCountThisMonth + 1
-          && (existing().plan == 'premium' || incoming().invoiceCountThisMonth <= 15)
+          incoming().plan == 'premium'
+          && incoming().subscriptionStatus == 'active'
+          && incoming().subscriptionStartAt is timestamp
+          && incoming().subscriptionEndAt is timestamp
+          && incoming().subscriptionEndAt > incoming().subscriptionStartAt
         )
         || (
-          incoming().invoiceMonthKey > existing().invoiceMonthKey
-          && incoming().invoiceCountThisMonth == 1
+          incoming().plan == 'gratis'
+          && incoming().subscriptionStatus in ['none', 'expired']
+          && (incoming().subscriptionStartAt == null || incoming().subscriptionStartAt is timestamp)
+          && (incoming().subscriptionEndAt == null || incoming().subscriptionEndAt is timestamp)
         )
       );
+    }
+
+    function isIncrementInvoiceQuotaAction() {
+      return isEffectivePro(existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'invoiceMonthKey',
+          'invoiceCountThisMonth',
+          'updatedAt'
+        ])
+        && (
+          (
+            incoming().invoiceMonthKey == existing().invoiceMonthKey
+            && incoming().invoiceCountThisMonth == existing().invoiceCountThisMonth + 1
+          )
+          || (
+            incoming().invoiceMonthKey > existing().invoiceMonthKey
+            && incoming().invoiceCountThisMonth == 1
+          )
+        );
     }
 
     // ---- Validation Blueprint: Invoice ----
@@ -834,53 +950,108 @@ service cloud.firestore {
       ]);
     }
 
+    // ---- Collection Rules: /admins/{adminUid} ----
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminDoc(incoming(), adminUid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminDoc(incoming(), adminUid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin()
+        && isValidId(adminUid)
+        && adminUid != request.auth.uid;
+    }
+
+    // ---- Collection Rules: /subscriptionLogs/{logId} ----
+    match /subscriptionLogs/{logId} {
+      allow get: if isValidId(logId)
+        && (isAdmin() || (isSignedIn() && existing().targetUid == request.auth.uid));
+
+      allow list: if isAdmin()
+        || (isSignedIn() && existing().targetUid == request.auth.uid);
+
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidSubscriptionLog(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/users/$(incoming().targetUid));
+
+      allow update: if false;
+      allow delete: if false;
+    }
+
     // ---- Collection Rules: /users/{userId} ----
     match /users/{userId} {
-      allow get: if isValidId(userId) && isOwner(userId);
-      allow list: if false;
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
 
       allow create: if isVerifiedUser()
         && isValidId(userId)
         && userId == request.auth.uid
-        && isValidUserProfile(incoming())
+        && 'photoURL' in incoming()
+        && 'subscriptionStatus' in incoming()
+        && 'subscriptionStartAt' in incoming()
+        && 'subscriptionEndAt' in incoming()
+        && isValidUserProfile(incoming(), userId)
         && incoming().plan == 'gratis'
+        && incoming().subscriptionStatus == 'none'
+        && incoming().subscriptionStartAt == null
+        && incoming().subscriptionEndAt == null
         && incoming().invoiceCountThisMonth == 0
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
       allow update: if isVerifiedUser()
         && isValidId(userId)
-        && userId == request.auth.uid
-        && isValidUserProfile(incoming())
+        && isValidUserProfile(incoming(), userId)
         && incoming().uid == existing().uid
         && incoming().email == existing().email
-        && incoming().plan == existing().plan
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isUpdateBusinessProfileAction()
-          || isIncrementInvoiceQuotaAction()
+          (
+            userId == request.auth.uid
+            && incoming().plan == existing().plan
+            && (
+              isUpdateBusinessProfileAction()
+              || isIncrementInvoiceQuotaAction()
+            )
+          )
+          || (
+            isAdmin()
+            && isAdminUpdateSubscriptionAction()
+          )
         );
 
       allow delete: if false;
     }
 
-    // ---- Collection Rules: /invoices/{invoiceId} ----
+    // ---- Collection Rules: /invoices/{invoiceId} (Pro Only: Penyimpanan & Riwayat Nota) ----
     match /invoices/{invoiceId} {
       allow get: if isValidId(invoiceId)
-        && isSignedIn()
+        && isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(invoiceId)
         && isValidInvoice(incoming())
         && incoming().recordStatus == 'aktif'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.invoiceMonthKey == incoming().monthKey
         && (
           (
@@ -894,13 +1065,9 @@ service cloud.firestore {
               > get(/databases/$(database)/documents/users/$(request.auth.uid)).data.invoiceMonthKey
             && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.invoiceCountThisMonth == 1
           )
-        )
-        && (
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.plan == 'premium'
-          || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.invoiceCountThisMonth <= 15
         );
 
-      allow update: if isVerifiedUser()
+      allow update: if isProAccount()
         && isValidId(invoiceId)
         && isValidInvoice(incoming())
         && existing().ownerId == request.auth.uid
@@ -915,27 +1082,27 @@ service cloud.firestore {
           || isVoidInvoiceAction()
         );
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(invoiceId)
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /transactions/{transactionId} ----
+    // ---- Collection Rules: /transactions/{transactionId} (Pro Only: Buku Kas & Riwayat Transaksi) ----
     match /transactions/{transactionId} {
       allow get: if isValidId(transactionId)
-        && isSignedIn()
+        && isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(transactionId)
         && isValidTransaction(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isProAccount()
         && isValidId(transactionId)
         && isValidTransaction(incoming())
         && existing().ownerId == request.auth.uid
@@ -944,27 +1111,27 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && isEditTransactionAction();
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(transactionId)
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /inventory/{itemId} ----
+    // ---- Collection Rules: /inventory/{itemId} (Pro Only: Manajemen Stok) ----
     match /inventory/{itemId} {
       allow get: if isValidId(itemId)
-        && isSignedIn()
+        && isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(itemId)
         && isValidInventoryItem(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isProAccount()
         && isValidId(itemId)
         && isValidInventoryItem(incoming())
         && existing().ownerId == request.auth.uid
@@ -976,21 +1143,21 @@ service cloud.firestore {
           || isAdjustInventoryStockAction()
         );
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(itemId)
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /stockLogs/{logId} ----
+    // ---- Collection Rules: /stockLogs/{logId} (Pro Only: Riwayat Mutasi Stok) ----
     match /stockLogs/{logId} {
       allow get: if isValidId(logId)
-        && isSignedIn()
+        && isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(logId)
         && isValidStockLog(incoming())
         && incoming().createdAt == request.time
@@ -1000,21 +1167,21 @@ service cloud.firestore {
 
       allow update: if false;
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(logId)
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /debts/{debtId} ----
+    // ---- Collection Rules: /debts/{debtId} (Pro Only: Riwayat Utang-Piutang) ----
     match /debts/{debtId} {
       allow get: if isValidId(debtId)
-        && isSignedIn()
+        && isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(debtId)
         && isValidDebtRecord(incoming())
         && incoming().paidAmount == 0
@@ -1023,7 +1190,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isProAccount()
         && isValidId(debtId)
         && isValidDebtRecord(incoming())
         && existing().ownerId == request.auth.uid
@@ -1037,21 +1204,21 @@ service cloud.firestore {
           || isRecordDebtPaymentAction()
         );
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(debtId)
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /debtPayments/{paymentId} ----
+    // ---- Collection Rules: /debtPayments/{paymentId} (Pro Only: Riwayat Cicilan Utang-Piutang) ----
     match /debtPayments/{paymentId} {
       allow get: if isValidId(paymentId)
-        && isSignedIn()
+        && isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(paymentId)
         && isValidDebtPayment(incoming())
         && incoming().createdAt == request.time
@@ -1063,7 +1230,7 @@ service cloud.firestore {
 
       allow update: if false;
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(paymentId)
         && existing().ownerId == request.auth.uid;
     }
@@ -1097,25 +1264,25 @@ service cloud.firestore {
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /catalogStores/{slug} ----
+    // ---- Collection Rules: /catalogStores/{slug} (Pro Only: Katalog Digital) ----
     match /catalogStores/{slug} {
       allow get: if isValidId(slug)
         && (
           existing().isPublished == true
-          || (isSignedIn() && existing().ownerId == request.auth.uid)
+          || (isProAccount() && existing().ownerId == request.auth.uid)
         );
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(slug)
         && isValidCatalogStore(incoming())
         && incoming().slug == slug
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isProAccount()
         && isValidId(slug)
         && isValidCatalogStore(incoming())
         && existing().ownerId == request.auth.uid
@@ -1125,23 +1292,23 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && isEditCatalogStoreAction();
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(slug)
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /catalogProducts/{productId} ----
+    // ---- Collection Rules: /catalogProducts/{productId} (Pro Only: Produk Katalog Digital) ----
     match /catalogProducts/{productId} {
       allow get: if isValidId(productId)
         && (
           existing().isPublished == true
-          || (isSignedIn() && existing().ownerId == request.auth.uid)
+          || (isProAccount() && existing().ownerId == request.auth.uid)
         );
 
       allow list: if existing().isPublished == true
-        || (isSignedIn() && existing().ownerId == request.auth.uid);
+        || (isProAccount() && existing().ownerId == request.auth.uid);
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(productId)
         && isValidCatalogProduct(incoming())
         && exists(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug))
@@ -1149,7 +1316,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isProAccount()
         && isValidId(productId)
         && isValidCatalogProduct(incoming())
         && existing().ownerId == request.auth.uid
@@ -1159,7 +1326,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && isEditCatalogProductAction();
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(productId)
         && existing().ownerId == request.auth.uid;
     }

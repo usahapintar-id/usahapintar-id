@@ -17,7 +17,7 @@ export interface SecurityTestCase {
 export const dirtyDozenCases: SecurityTestCase[] = [
   {
     id: "D01",
-    title: "Self-upgrade plan menjadi premium pada registrasi/update user",
+    title: "Self-upgrade plan menjadi premium pada registrasi user",
     collection: "users",
     operation: "create",
     expected: "PERMISSION_DENIED",
@@ -25,6 +25,7 @@ export const dirtyDozenCases: SecurityTestCase[] = [
       uid: "user-a",
       displayName: "Budi",
       email: "budi@example.com",
+      photoURL: "https://lh3.googleusercontent.com/a/example",
       businessName: "Warung Budi",
       businessPhone: "",
       businessAddress: "",
@@ -34,6 +35,28 @@ export const dirtyDozenCases: SecurityTestCase[] = [
       invoiceCountThisMonth: 0,
     },
     reason: "Registrasi wajib plan == 'gratis' dan update plan dilarang untuk klien.",
+  },
+  {
+    id: "D01B",
+    title: "Self-upgrade plan menjadi premium saat update profil user",
+    collection: "users",
+    operation: "update",
+    expected: "PERMISSION_DENIED",
+    payload: {
+      plan: "premium",
+    },
+    reason: "Ditolak oleh incoming().plan == existing().plan serta allowlist affectedKeys().",
+  },
+  {
+    id: "D01C",
+    title: "Pengguna biasa mengubah subscriptionStatus/subscriptionEndAt miliknya",
+    collection: "users",
+    operation: "update",
+    expected: "PERMISSION_DENIED",
+    payload: {
+      subscriptionStatus: "active",
+    },
+    reason: "Field langganan hanya boleh diubah oleh isAdmin() via isAdminUpdateSubscriptionAction().",
   },
   {
     id: "D02",
@@ -100,11 +123,11 @@ export const dirtyDozenCases: SecurityTestCase[] = [
   },
   {
     id: "D09",
-    title: "Membuat nota melebihi kuota gratis (15/bulan) atau tanpa update kuota batch",
+    title: "Akun Gratis atau Pro kedaluwarsa mencoba menyimpan nota ke /invoices",
     collection: "invoices",
     operation: "create",
     expected: "PERMISSION_DENIED",
-    reason: "Ditolak oleh validasi atomik getAfter() pada /users/{uid}.",
+    reason: "Ditolak oleh isProAccount() pada /invoices serta validasi atomik getAfter() pada /users/{uid}.",
   },
   {
     id: "D10",
@@ -112,7 +135,7 @@ export const dirtyDozenCases: SecurityTestCase[] = [
     collection: "users",
     operation: "update",
     expected: "PERMISSION_DENIED",
-    reason: "Kenaikan kuota pada invoiceMonthKey yang sama wajib existing + 1.",
+    reason: "Kenaikan penghitung pada invoiceMonthKey yang sama wajib isEffectivePro(existing()) dan existing + 1.",
   },
   {
     id: "D11",
@@ -124,10 +147,10 @@ export const dirtyDozenCases: SecurityTestCase[] = [
   },
   {
     id: "D12",
-    title: "Query list invoices tanpa filter kepemilikan ownerId == request.auth.uid",
+    title: "Query list invoices oleh non-Pro atau tanpa filter kepemilikan ownerId == request.auth.uid",
     collection: "invoices",
     operation: "list",
     expected: "PERMISSION_DENIED",
-    reason: "Ditolak oleh allow list: if isSignedIn() && existing().ownerId == request.auth.uid.",
+    reason: "Ditolak oleh allow list: if isProAccount() && existing().ownerId == request.auth.uid.",
   },
 ];

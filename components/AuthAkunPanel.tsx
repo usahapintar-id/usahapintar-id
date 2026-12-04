@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { LogIn, LogOut, ShieldCheck, UserCheck } from "lucide-react";
+import { LogIn, LogOut, ShieldCheck } from "lucide-react";
 import AuthErrorAlert from "@/components/AuthErrorAlert";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
-import { hitungStatusKuotaNota } from "@/lib/paket";
-import { kuotaTerpakaiBulanBerjalan } from "@/lib/nota";
+import UserAvatar from "@/components/UserAvatar";
 
 export default function AuthAkunPanel({
   ringkas = false,
@@ -15,22 +14,18 @@ export default function AuthAkunPanel({
   const {
     user,
     profile,
+    effectivePlan,
     authReady,
     authBusy,
     loginDenganGoogle,
     logout,
   } = useFirebaseAuth();
 
-  const terpakai = kuotaTerpakaiBulanBerjalan(
-    profile?.invoiceMonthKey,
-    profile?.invoiceCountThisMonth
-  );
-  const plan = profile?.plan ?? "gratis";
-  const kuota = hitungStatusKuotaNota(plan, terpakai);
+  const plan = effectivePlan;
 
   if (!authReady) {
     return (
-      <div className="rounded-xl border border-ink/10 bg-surface px-4 py-3">
+      <div className="rounded-xl border border-ink/10 bg-surface px-4 py-3 print:hidden">
         <div className="h-4 w-44 animate-pulse rounded bg-paperDark" />
       </div>
     );
@@ -38,12 +33,12 @@ export default function AuthAkunPanel({
 
   if (!user) {
     return (
-      <div className="rounded-xl border border-ink/10 bg-surface px-4 py-3">
+      <div className="rounded-xl border border-ink/10 bg-surface px-4 py-3 print:hidden">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2 font-body text-xs text-muted">
             <ShieldCheck className="h-4 w-4 shrink-0 text-forest" />
             <span>
-              Masuk Google untuk sinkronisasi otomatis antar HP dan laptop.
+              Masuk Google untuk sinkronisasi profil usaha antar HP dan laptop.
             </span>
           </div>
           <button
@@ -62,30 +57,45 @@ export default function AuthAkunPanel({
     );
   }
 
+  const namaAkun =
+    profile?.displayName || user.displayName || "Pemilik Usaha";
+  const emailAkun = profile?.email || user.email || "";
+
   return (
-    <div className="rounded-xl border border-ink/10 bg-surface px-4 py-3">
+    <div className="rounded-xl border border-ink/10 bg-surface px-4 py-3 print:hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-body font-semibold text-ink">
-            <UserCheck className="h-3.5 w-3.5 text-forest" />
-            <span className="truncate">
-              {profile?.displayName || user.displayName || "Pemilik Usaha"}
-            </span>
-          </span>
-          <span className="text-muted">·</span>
-          <span className="font-mono font-semibold text-forest">
-            {plan === "premium" ? "Pro" : "Gratis"}
-          </span>
-          {!ringkas && (
-            <>
-              <span className="text-muted">·</span>
-              <span className="font-mono tabular-nums text-muted">
-                {kuota.batas === null
-                  ? `${kuota.terpakai} nota`
-                  : `${kuota.terpakai}/${kuota.batas} nota`}
+        <div className="flex min-w-0 items-center gap-2.5 text-xs">
+          <UserAvatar
+            photoURL={profile?.photoURL || user.photoURL}
+            nama={namaAkun}
+            size="sm"
+          />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="truncate font-body font-semibold text-ink">
+                {namaAkun}
               </span>
-            </>
-          )}
+              <span className="text-muted">·</span>
+              <span className="font-mono font-semibold text-forest">
+                {plan === "premium" ? "Pro" : "Gratis"}
+              </span>
+              {!ringkas && (
+                <>
+                  <span className="text-muted">·</span>
+                  <span className="font-body text-muted">
+                    {plan === "premium"
+                      ? "Simpan Riwayat Cloud Aktif"
+                      : "Buat, Cetak & PDF Gratis"}
+                  </span>
+                </>
+              )}
+            </div>
+            {emailAkun && (
+              <p className="truncate font-body text-[11px] text-muted">
+                {emailAkun}
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-2">

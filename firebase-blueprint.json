@@ -25,6 +25,12 @@
           "maxLength": 160,
           "description": "Alamat email akun (PII, hanya boleh dibaca pemilik)."
         },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https://.+)$",
+          "description": "URL foto profil Google (https://) atau string kosong; wajib disertakan saat pembuatan profil baru."
+        },
         "businessName": {
           "type": "string",
           "maxLength": 120,
@@ -48,7 +54,22 @@
         "plan": {
           "type": "string",
           "enum": ["gratis", "premium"],
-          "description": "Tingkat paket akun. Wajib 'gratis' saat registrasi awal dan tidak bisa diubah langsung oleh klien."
+          "description": "Tingkat paket akun. Wajib 'gratis' saat registrasi awal dan hanya dapat diubah oleh admin setelah verifikasi."
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["none", "active", "expired"],
+          "description": "Status masa berlaku langganan Pro ('none' untuk gratis, 'active' saat berlaku, 'expired' bila selesai)."
+        },
+        "subscriptionStartAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Tanggal mulai masa berlaku Pro (null jika belum berlangganan)."
+        },
+        "subscriptionEndAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Tanggal berakhir masa berlaku Pro (null jika belum berlangganan)."
         },
         "invoiceMonthKey": {
           "type": "string",
@@ -825,6 +846,105 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Daftar admin resmi CuanKit yang berwenang memverifikasi dan mengaktifkan langganan Pro secara manual.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "SubscriptionLog": {
+      "title": "SubscriptionLog",
+      "description": "Catatan audit aktivasi atau penonaktifan langganan Pro manual oleh admin setelah verifikasi pembayaran.",
+      "type": "object",
+      "properties": {
+        "targetUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["gratis", "premium"]
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["none", "active", "expired"]
+        },
+        "durationDays": {
+          "type": "integer"
+        },
+        "paymentNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "activatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "activatedByEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "subscriptionStartAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "subscriptionEndAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "targetUid",
+        "targetEmail",
+        "plan",
+        "subscriptionStatus",
+        "durationDays",
+        "paymentNote",
+        "activatedByUid",
+        "activatedByEmail",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -832,61 +952,73 @@
       "schema": {
         "$ref": "#/entities/UserProfile"
       },
-      "description": "Dokumen profil akun, identitas toko default, paket langganan, dan kuota bulanan masing-masing pengguna (PII terisolasi hanya untuk pemilik)."
+      "description": "Dokumen profil akun, identitas toko default, paket langganan, masa berlaku Pro, dan kuota bulanan masing-masing pengguna."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Dokumen penetapan role admin CuanKit untuk verifikasi dan aktivasi manual Pro."
+    },
+    "/subscriptionLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/SubscriptionLog"
+      },
+      "description": "Riwayat audit aktivasi/penonaktifan langganan Pro manual oleh admin."
     },
     "/invoices/{invoiceId}": {
       "schema": {
         "$ref": "#/entities/Invoice"
       },
-      "description": "Koleksi nota & invoice UMKM milik masing-masing pengguna terautentikasi."
+      "description": "Koleksi Pro-only untuk menyimpan riwayat nota & invoice UMKM milik akun CuanKit Pro aktif."
     },
     "/transactions/{transactionId}": {
       "schema": {
         "$ref": "#/entities/CashTransaction"
       },
-      "description": "Koleksi transaksi Buku Kas Harian (pemasukan dan pengeluaran) milik masing-masing pengguna terautentikasi."
+      "description": "Koleksi Pro-only untuk transaksi Buku Kas Harian lengkap milik akun CuanKit Pro aktif."
     },
     "/inventory/{itemId}": {
       "schema": {
         "$ref": "#/entities/InventoryItem"
       },
-      "description": "Koleksi barang, harga modal/jual, stok tersedia, dan batas peringatan stok menipis milik masing-masing pengguna."
+      "description": "Koleksi Pro-only untuk barang, harga modal/jual, stok tersedia, dan peringatan stok menipis milik akun CuanKit Pro aktif."
     },
     "/stockLogs/{logId}": {
       "schema": {
         "$ref": "#/entities/StockLog"
       },
-      "description": "Koleksi riwayat mutasi stok (masuk, keluar, koreksi, awal) yang terikat atomik dengan dokumen inventory terkait."
+      "description": "Koleksi Pro-only untuk riwayat mutasi stok (masuk, keluar, koreksi, awal) milik akun CuanKit Pro aktif."
     },
     "/debts/{debtId}": {
       "schema": {
         "$ref": "#/entities/DebtRecord"
       },
-      "description": "Koleksi catatan utang dan piutang pelanggan/supplier milik masing-masing pengguna."
+      "description": "Koleksi Pro-only untuk catatan utang dan piutang milik akun CuanKit Pro aktif."
     },
     "/debtPayments/{paymentId}": {
       "schema": {
         "$ref": "#/entities/DebtPayment"
       },
-      "description": "Koleksi riwayat cicilan/pelunasan yang terikat atomik dengan dokumen debts terkait."
+      "description": "Koleksi Pro-only untuk riwayat cicilan/pelunasan yang terikat atomik dengan dokumen debts terkait."
     },
     "/productionRecipes/{recipeId}": {
       "schema": {
         "$ref": "#/entities/ProductionRecipe"
       },
-      "description": "Koleksi resep produksi untuk Kalkulator Skala Produksi lintas perangkat."
+      "description": "Koleksi resep produksi untuk Kalkulator Skala Produksi (Gratis) lintas perangkat."
     },
     "/catalogStores/{slug}": {
       "schema": {
         "$ref": "#/entities/CatalogStore"
       },
-      "description": "Etalase publik Katalog Produk Digital UMKM berdasarkan slug URL toko."
+      "description": "Etalase Katalog Produk Digital UMKM (pengelolaan khusus akun CuanKit Pro aktif; halaman publik isPublished == true dapat diakses pelanggan)."
     },
     "/catalogProducts/{productId}": {
       "schema": {
         "$ref": "#/entities/CatalogProduct"
       },
-      "description": "Daftar produk Katalog Produk Digital yang terhubung ke etalase catalogStores."
+      "description": "Daftar produk Katalog Produk Digital yang terhubung ke catalogStores (pengelolaan khusus akun CuanKit Pro aktif)."
     }
   }
 }

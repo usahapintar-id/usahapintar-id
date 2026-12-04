@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
+import ProFeatureGate from "@/components/ProFeatureGate";
 import TombolUnduh from "@/components/TombolUnduh";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { angkaNonNegatif, formatRupiah } from "@/lib/hitung";
@@ -63,7 +64,14 @@ const FORM_KOSONG: InventoryItemInput = {
 };
 
 export default function ManajemenStok() {
-  const { user, profile, authReady } = useFirebaseAuth();
+  const { user, effectivePlan, authReady, profileLoading } = useFirebaseAuth();
+  const isProActive = Boolean(
+    authReady &&
+      !profileLoading &&
+      user &&
+      user.emailVerified &&
+      effectivePlan === "premium"
+  );
 
   const [itemsCloud, setItemsCloud] = useState<InventoryItemRecord[]>([]);
   const [logsCloud, setLogsCloud] = useState<StockLogRecord[]>([]);
@@ -111,9 +119,10 @@ export default function ManajemenStok() {
   }, []);
 
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) {
+    if (!isProActive || !user) {
       setItemsCloud([]);
       setLogsCloud([]);
+      setLoading(false);
       return;
     }
 
@@ -171,13 +180,12 @@ export default function ManajemenStok() {
       unsubItems();
       unsubLogs();
     };
-  }, [authReady, user]);
+  }, [isProActive, user]);
 
-  const isCloudReady = Boolean(user && user.emailVerified);
+  const isCloudReady = isProActive;
   const itemsAktif = isCloudReady ? itemsCloud : itemsTamu;
   const logsAktif = isCloudReady ? logsCloud : logsTamu;
-  const plan = profile?.plan ?? "gratis";
-  const fiturStokPenuh = cekAksesFitur(plan, "manajemen_stok_lengkap");
+  const fiturStokPenuh = cekAksesFitur(effectivePlan, "manajemen_stok_lengkap");
   const bolehTambahBarang =
     fiturStokPenuh || itemsAktif.length < BATAS_BARANG_STOK_GRATIS;
 
@@ -460,6 +468,16 @@ export default function ManajemenStok() {
   }
 
   const totalPeringatan = ringkasan.jumlahMenipis + ringkasan.jumlahHabis;
+
+  if (!isProActive) {
+    return (
+      <ProFeatureGate
+        icon="boxes"
+        fiturNama="Manajemen Stok Barang"
+        fiturDeskripsi="Pantau stok tersedia, catat mutasi stok masuk/keluar, terima peringatan stok menipis, serta ekspor data persediaan."
+      />
+    );
+  }
 
   return (
     <div className="space-y-8">

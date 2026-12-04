@@ -3,9 +3,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { User, UserCheck } from "lucide-react";
+import { User } from "lucide-react";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
 import NotificationBell from "@/components/NotificationBell";
+import UserAvatar from "@/components/UserAvatar";
 
 const JUDUL_HALAMAN: Array<{ prefix: string; title: string }> = [
   { prefix: "/alat", title: "Semua Tools" },
@@ -36,7 +37,7 @@ const JUDUL_HALAMAN: Array<{ prefix: string; title: string }> = [
 
 export default function Header() {
   const pathname = usePathname() || "/";
-  const { user, profile } = useFirebaseAuth();
+  const { user, profile, effectivePlan } = useFirebaseAuth();
 
   const currentTitle =
     pathname === "/"
@@ -87,9 +88,16 @@ export default function Header() {
           >
             {user ? (
               <>
-                <UserCheck className="h-4 w-4 shrink-0 text-forest" />
-                <span className="hidden max-w-[120px] truncate sm:inline">
+                <UserAvatar
+                  photoURL={profile?.photoURL || user.photoURL}
+                  nama={namaProfil}
+                  size="xs"
+                />
+                <span className="hidden max-w-[110px] truncate sm:inline">
                   {namaProfil}
+                </span>
+                <span className="hidden font-mono text-[11px] font-semibold text-forest md:inline">
+                  {effectivePlan === "premium" ? "Pro" : "Gratis"}
                 </span>
               </>
             ) : (

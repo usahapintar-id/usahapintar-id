@@ -23,7 +23,9 @@ import {
   Upload,
 } from "lucide-react";
 import AuthErrorAlert from "@/components/AuthErrorAlert";
+import AdminLanggananPanel from "@/components/AdminLanggananPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
+import UserAvatar from "@/components/UserAvatar";
 import { buatSnapshotBackupUsaha, unduhFileBackupJSON } from "@/lib/backupData";
 import { bacaTransaksiLokalKas, type CashTransactionRecord } from "@/lib/bukuKas";
 import { db } from "@/lib/firebase";
@@ -33,15 +35,14 @@ import {
   type CatalogProductRecord,
   type CatalogStoreRecord,
 } from "@/lib/katalog";
-import { kompresLogoGambar, kuotaTerpakaiBulanBerjalan, type InvoiceRecord } from "@/lib/nota";
+import { kompresLogoGambar, type InvoiceRecord } from "@/lib/nota";
 import {
-  BATAS_NOTA_GRATIS_BULANAN,
   cekAksesFitur,
   DAFTAR_FITUR_PAKET,
+  formatTanggalLanggananID,
   HARGA_PREMIUM_BULANAN,
   HARGA_PREMIUM_TAHUNAN,
   HEMAT_TAHUNAN,
-  hitungStatusKuotaNota,
   METODE_PEMBAYARAN_INDONESIA,
   type CheckoutIntentResponse,
   type MetodeBayarLangganan,
@@ -60,7 +61,11 @@ export default function PaketLanggananClient() {
   const {
     user,
     profile,
+    effectivePlan,
+    subscriptionInfo,
+    isAdmin,
     authReady,
+    profileLoading,
     authBusy,
     loginDenganGoogle,
     logout,
@@ -99,13 +104,8 @@ export default function PaketLanggananClient() {
     setBusinessLogoData(profile.businessLogoData || "");
   }, [profile]);
 
-  const plan = profile?.plan ?? "gratis";
+  const plan = effectivePlan;
   const bolehBackup = cekAksesFitur(plan, "backup_data");
-  const terpakai = kuotaTerpakaiBulanBerjalan(
-    profile?.invoiceMonthKey,
-    profile?.invoiceCountThisMonth
-  );
-  const kuota = hitungStatusKuotaNota(plan, terpakai);
 
   async function handleLogoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -347,38 +347,65 @@ export default function PaketLanggananClient() {
           <div className="space-y-6">
             <AuthErrorAlert />
             <div className="flex flex-col justify-between gap-4 border-b border-ink/10 pb-5 sm:flex-row sm:items-center">
-              <div>
-                <p className="font-mono text-xs font-semibold text-forest">
-                  {plan === "premium" ? "CuanKit Pro" : "Paket Gratis"}
-                </p>
-                <h2 className="mt-1 font-display text-xl font-bold text-ink">
-                  {profile?.displayName || user.displayName || "Pemilik Usaha"}
-                </h2>
-                <p className="font-body text-xs text-muted">{user.email}</p>
+              <div className="flex min-w-0 items-center gap-3.5">
+                <UserAvatar
+                  photoURL={profile?.photoURL || user.photoURL}
+                  nama={profile?.displayName || user.displayName || "Pemilik Usaha"}
+                  size="lg"
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="font-mono text-xs font-semibold text-forest">
+                      Status Akun: {plan === "premium" ? "Pro" : "Gratis"}
+                    </span>
+                    {profileLoading && (
+                      <span className="font-body text-[11px] text-muted">
+                        · Memuat profil...
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-0.5 truncate font-display text-xl font-bold text-ink">
+                    {profile?.displayName || user.displayName || "Pemilik Usaha"}
+                  </h2>
+                  <p className="truncate font-body text-xs text-muted">
+                    {profile?.email || user.email}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] text-muted">
+                    UID: {user.uid.slice(0, 12)}...
+                  </p>
+                  {subscriptionInfo.isProActive ? (
+                    <p className="mt-1 font-body text-[11px] text-forest">
+                      Aktif: {formatTanggalLanggananID(subscriptionInfo.startAtMs)} –{" "}
+                      {subscriptionInfo.endAtMs !== null
+                        ? `${formatTanggalLanggananID(subscriptionInfo.endAtMs)} (${subscriptionInfo.sisaHari ?? 0} hari tersisa)`
+                        : "Aktif"}
+                    </p>
+                  ) : subscriptionInfo.isExpired ? (
+                    <p className="mt-1 font-body text-[11px] text-ledger">
+                      Masa aktif Pro berakhir ({formatTanggalLanggananID(subscriptionInfo.endAtMs)}). Akses akun otomatis kembali ke Gratis.
+                    </p>
+                  ) : (
+                    <p className="mt-1 font-body text-[11px] text-muted">
+                      Status paket dikelola oleh sistem &amp; tidak berubah otomatis.
+                    </p>
+                  )}
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <div className="rounded-xl border border-ink/10 bg-paper px-4 py-2.5">
                   <p className="font-body text-[11px] text-muted">
-                    Kuota Nota Bulan Ini
+                    Hak Akses Paket
                   </p>
-                  <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-ink">
-                    {kuota.batas === null
-                      ? `${kuota.terpakai} / Tanpa Batas`
-                      : `${kuota.terpakai} / ${kuota.batas} Nota`}
+                  <p className="mt-0.5 font-mono text-sm font-bold text-ink">
+                    {plan === "premium"
+                      ? "Seluruh Fitur Pro Aktif"
+                      : "4 Fitur Gratis Aktif"}
                   </p>
-                  {kuota.batas !== null && (
-                    <div className="mt-1.5 h-1.5 w-40 overflow-hidden rounded-full bg-paperDark">
-                      <div
-                        className="h-full rounded-full bg-forest transition-all"
-                        style={{
-                          width: `${Math.min(
-                            100,
-                            Math.round((kuota.terpakai / kuota.batas) * 100)
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                  )}
+                  <p className="mt-0.5 font-body text-[11px] text-muted">
+                    {plan === "premium"
+                      ? "Buku Kas, Riwayat Nota, Stok, Katalog & Laporan"
+                      : "HPP, Analisis Usaha, Artikel & Cetak/PDF Nota"}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -610,7 +637,7 @@ export default function PaketLanggananClient() {
                 )}
               </div>
               <p className="mt-2 font-body text-sm text-muted">
-                Semua kalkulator HPP, BEP, target cuan, serta pencatatan kas dan nota dasar untuk memulai usaha.
+                Kalkulator HPP &amp; BEP, Analisis Usaha, Artikel &amp; Panduan, serta membuat, mencetak, dan mengunduh PDF nota tanpa batas.
               </p>
               <div className="mt-5 border-y border-ink/10 py-4">
                 <p className="font-mono text-3xl font-bold tabular-nums text-ink">
@@ -670,7 +697,7 @@ export default function PaketLanggananClient() {
                 </span>
               </div>
               <p className="mt-2 font-body text-sm text-muted">
-                Laporan keuangan lanjutan, riwayat transaksi penuh, ekspor CSV tanpa batas, dan backup data JSON sekali klik.
+                Buku Kas lengkap, simpan riwayat nota &amp; transaksi cloud, Manajemen Stok, Katalog Digital, Laporan Keuangan, ekspor CSV, dan backup data.
               </p>
               <div className="mt-5 border-y border-ink/10 py-4">
                 <p className="font-mono text-3xl font-bold tabular-nums text-ink">
@@ -912,8 +939,11 @@ export default function PaketLanggananClient() {
         </Link>
       </div>
 
+      {/* 5. Panel Admin Manual (khusus akun admin terverifikasi) */}
+      {isAdmin && <AdminLanggananPanel />}
+
       <p className="font-body text-xs text-muted">
-        Catatan kuota: Paket Gratis mencakup {BATAS_NOTA_GRATIS_BULANAN} nota tersimpan per bulan kalender dan diperbarui otomatis setiap tanggal 1.
+        Catatan paket: Kalkulator HPP, Analisis Usaha, Artikel, dan Generator Nota (buat, hitung total, cetak, dan unduh PDF) selalu gratis tanpa batas. Fitur Buku Kas lengkap, riwayat nota cloud, Manajemen Stok, Katalog Digital, dan Laporan Keuangan tersedia di CuanKit Pro; data lama Anda tetap tersimpan aman apabila masa aktif Pro berakhir.
       </p>
     </div>
   );

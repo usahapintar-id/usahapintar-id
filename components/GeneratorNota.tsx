@@ -18,9 +18,11 @@ import {
   Crown,
   Eye,
   FilePlus2,
+  Lock,
   MessageCircle,
   Pencil,
   Plus,
+  Printer,
   Receipt,
   RefreshCw,
   Save,
@@ -42,7 +44,6 @@ import {
   hapusNotaFirestore,
   hitungRingkasanNota,
   kompresLogoGambar,
-  kuotaTerpakaiBulanBerjalan,
   LABEL_METODE_BAYAR,
   LABEL_STATUS_BAYAR,
   perbaruiNotaFirestore,
@@ -55,13 +56,29 @@ import {
   type NotaFormInput,
   type StatusPembayaranNota,
 } from "@/lib/nota";
-import { hitungStatusKuotaNota, kunciBulanSekarang } from "@/lib/paket";
+import { kunciBulanSekarang } from "@/lib/paket";
 
 const METODE_OPSI: MetodePembayaranNota[] = ["tunai", "transfer", "qris", "tempo"];
 const STATUS_OPSI: StatusPembayaranNota[] = ["lunas", "dp", "belum_lunas"];
 
 export default function GeneratorNota() {
-  const { user, profile, authReady, simpanProfilToko } = useFirebaseAuth();
+  const {
+    user,
+    profile,
+    effectivePlan,
+    subscriptionInfo,
+    authReady,
+    profileLoading,
+    simpanProfilToko,
+  } = useFirebaseAuth();
+
+  const bolehRiwayatPro = Boolean(
+    authReady &&
+      !profileLoading &&
+      user &&
+      user.emailVerified &&
+      effectivePlan === "premium"
+  );
 
   const [form, setForm] = useState<NotaFormInput>(() => buatNotaKosong());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -116,10 +133,11 @@ export default function GeneratorNota() {
     simpanDraftNotaLokal(form);
   }, [form]);
 
-  // Langganan riwayat nota pengguna dari Firestore (filter ownerId saja agar tidak butuh index komposit)
+  // Langganan riwayat nota pengguna dari Firestore — hanya aktif jika Pro terverifikasi
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) {
+    if (!bolehRiwayatPro || !user) {
       setRiwayat([]);
+      setLoadingRiwayat(false);
       return;
     }
 
@@ -153,7 +171,7 @@ export default function GeneratorNota() {
     );
 
     return () => unsub();
-  }, [authReady, user]);
+  }, [bolehRiwayatPro, user]);
 
   const ringkasan = useMemo(
     () =>
@@ -165,13 +183,6 @@ export default function GeneratorNota() {
       ),
     [form.items, form.discountAmount, form.shippingFee, form.paidAmount]
   );
-
-  const plan = profile?.plan ?? "gratis";
-  const terpakaiBulanIni = kuotaTerpakaiBulanBerjalan(
-    profile?.invoiceMonthKey,
-    profile?.invoiceCountThisMonth
-  );
-  const kuota = hitungStatusKuotaNota(plan, terpakaiBulanIni);
 
   const waUrl = useMemo(() => buatTautanWhatsAppNota(form), [form]);
 
@@ -286,20 +297,16 @@ export default function GeneratorNota() {
     e.preventDefault();
     setFeedback(null);
 
-    if (!user || !user.emailVerified) {
+    if (!bolehRiwayatPro || !user) {
       setFeedback({
         tipe: "error",
         teks: !user
-          ? "Silakan masuk dengan Google terlebih dahulu untuk menyimpan nota ke cloud."
-          : "Email akun Anda belum terverifikasi. Gunakan akun Google terverifikasi untuk menyimpan nota ke cloud.",
-      });
-      return;
-    }
-
-    if (!editingId && !kuota.bolehBuat) {
-      setFeedback({
-        tipe: "error",
-        teks: `Kuota ${kuota.batas} nota/bulan pada Paket Gratis sudah habis. Anda tetap bisa mengedit nota lama atau melihat info Paket Pro.`,
+          ? "Penyimpanan riwayat nota ke cloud tersedia untuk akun CuanKit Pro. Anda tetap bebas membuat, mencetak, dan mengunduh PDF secara gratis."
+          : !user.emailVerified
+          ? "Email akun Anda belum terverifikasi. Gunakan akun Google terverifikasi dan paket Pro aktif untuk menyimpan riwayat nota ke cloud."
+          : subscriptionInfo.isExpired
+          ? "Masa aktif CuanKit Pro Anda telah berakhir. Data lama tetap aman; perpanjang Pro untuk menyimpan riwayat nota baru ke cloud."
+          : "Penyimpanan riwayat nota ke cloud khusus pengguna CuanKit Pro. Membuat, mencetak, dan mengunduh PDF tetap gratis tanpa batas.",
       });
       return;
     }
@@ -375,6 +382,7 @@ export default function GeneratorNota() {
   }
 
   async function handleTandaiLunas(inv: InvoiceRecord) {
+    if (!bolehRiwayatPro) return;
     setFeedback(null);
     try {
       await perbaruiPembayaranNotaFirestore(
@@ -396,7 +404,7 @@ export default function GeneratorNota() {
   }
 
   async function jalankanKonfirmasiAksi() {
-    if (!konfirmasiAksi) return;
+    if (!konfirmasiAksi || !bolehRiwayatPro) return;
     const { id, jenis } = konfirmasiAksi;
     setKonfirmasiAksi(null);
     try {
@@ -451,7 +459,7 @@ export default function GeneratorNota() {
       <div
         role="tablist"
         aria-label="Tampilan Generator Nota"
-        className="grid grid-cols-2 gap-1.5 rounded-xl border border-ink/10 bg-paperDark/80 p-1 lg:hidden"
+        className="grid grid-cols-2 gap-1.5 rounded-xl border border-ink/10 bg-paperDark/80 p-1 lg:hidden print:hidden"
       >
         <button
           type="button"
@@ -488,7 +496,7 @@ export default function GeneratorNota() {
         {/* Kolom Kiri: Form Editor */}
         <form
           onSubmit={handleSimpanNota}
-          className={`space-y-6 lg:col-span-7 ${
+          className={`space-y-6 lg:col-span-7 print:hidden ${
             tabMobile === "pratinjau" ? "hidden lg:block" : ""
           }`}
         >
@@ -1034,34 +1042,43 @@ export default function GeneratorNota() {
                 }`}
               >
                 {feedback.teks}
-                {feedback.tipe === "error" &&
-                  !kuota.bolehBuat &&
-                  !editingId && (
-                    <Link
-                      href="/paket"
-                      className="ml-1.5 font-semibold underline"
-                    >
-                      Lihat Paket Pro
-                    </Link>
-                  )}
+                {feedback.tipe === "error" && !bolehRiwayatPro && (
+                  <Link
+                    href="/paket"
+                    className="ml-1.5 font-semibold underline"
+                  >
+                    Lihat Paket Pro
+                  </Link>
+                )}
               </div>
             )}
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-2.5 font-body text-sm font-semibold text-white shadow-sm transition hover:bg-forest-light disabled:opacity-50"
-              >
-                <Save className="h-4 w-4" />
-                <span>
-                  {saving
-                    ? "Menyimpan..."
-                    : editingId
-                    ? "Simpan Perubahan Nota"
-                    : "Simpan Nota ke Cloud"}
-                </span>
-              </button>
+              {bolehRiwayatPro ? (
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-2.5 font-body text-sm font-semibold text-white shadow-sm transition hover:bg-forest-light disabled:opacity-50"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>
+                    {saving
+                      ? "Menyimpan..."
+                      : editingId
+                      ? "Simpan Perubahan Nota"
+                      : "Simpan Nota ke Cloud"}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-2.5 font-body text-sm font-semibold text-white shadow-sm transition hover:bg-forest-light"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>Cetak Nota</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1078,22 +1095,32 @@ export default function GeneratorNota() {
                 className="inline-flex items-center gap-2 rounded-xl border border-forest/30 bg-forest-soft px-4 py-2.5 font-body text-sm font-semibold text-forest lg:hidden"
               >
                 <Eye className="h-4 w-4" />
-                <span>Pratinjau &amp; Unduh</span>
+                <span>Pratinjau &amp; PDF</span>
               </button>
             </div>
+
+            {!bolehRiwayatPro && (
+              <p className="mt-3 font-body text-xs text-muted">
+                Membuat nota, menghitung total, mencetak, dan mengunduh PDF gratis tanpa batas. Simpan riwayat nota di cloud tersedia di{" "}
+                <Link href="/paket" className="font-semibold text-forest hover:underline">
+                  CuanKit Pro
+                </Link>
+                .
+              </p>
+            )}
           </div>
         </form>
 
-        {/* Kolom Kanan: Pratinjau Nota + Ekspor PDF/PNG + Bagikan WhatsApp */}
+        {/* Kolom Kanan: Pratinjau Nota + Cetak + Ekspor PDF/PNG + Bagikan WhatsApp */}
         <div
-          className={`space-y-4 lg:sticky lg:top-20 lg:col-span-5 ${
+          className={`space-y-4 lg:sticky lg:top-20 lg:col-span-5 print:block ${
             tabMobile === "editor" ? "hidden lg:block" : ""
           }`}
         >
           {/* Lembar Nota Resmi untuk Dicetak / Diunduh */}
           <div
             id="nota-pratinjau"
-            className="rounded-2xl border border-ink/15 bg-white p-6 text-ink shadow-card"
+            className="rounded-2xl border border-ink/15 bg-white p-6 text-ink shadow-card print:rounded-none print:border-0 print:p-0 print:shadow-none"
           >
             {/* Header Nota */}
             <div className="flex items-start justify-between gap-4 border-b border-ink/15 pb-4">
@@ -1258,18 +1285,12 @@ export default function GeneratorNota() {
                 Catatan: {form.notes.trim()}
               </p>
             )}
-
-            {plan === "gratis" && (
-              <p className="mt-4 text-center font-mono text-[10px] text-muted/75">
-                Dibuat dengan CuanKit.id
-              </p>
-            )}
           </div>
 
-          {/* Aksi Ekspor & Share */}
+          {/* Aksi Cetak, Ekspor & Share */}
           <div className="rounded-2xl border border-ink/10 bg-surface p-5 shadow-card print:hidden">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted">
-              Unduh &amp; Bagikan ke Pelanggan
+              Cetak, Unduh PDF &amp; Bagikan
             </p>
 
             <TombolUnduh
@@ -1277,7 +1298,16 @@ export default function GeneratorNota() {
               namaFile={namaFileEkspor}
             />
 
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-ink/15 bg-paper px-4 py-2.5 font-body text-sm font-semibold text-ink transition hover:border-forest hover:bg-forest-soft hover:text-forest"
+              >
+                <Printer className="h-4 w-4" />
+                <span>Cetak Nota</span>
+              </button>
+
               <a
                 href={waUrl}
                 target="_blank"
@@ -1285,7 +1315,7 @@ export default function GeneratorNota() {
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-4 py-2.5 font-body text-sm font-semibold text-white transition hover:bg-forest-light"
               >
                 <MessageCircle className="h-4 w-4" />
-                <span>Kirim via WhatsApp</span>
+                <span>WhatsApp</span>
               </a>
 
               <button
@@ -1301,7 +1331,7 @@ export default function GeneratorNota() {
                 ) : (
                   <>
                     <Copy className="h-4 w-4" />
-                    <span>Salin Teks Nota</span>
+                    <span>Salin Teks</span>
                   </>
                 )}
               </button>
@@ -1310,21 +1340,26 @@ export default function GeneratorNota() {
         </div>
       </div>
 
-      {/* Riwayat Nota Tersimpan (Cloud Firestore) */}
+      {/* Riwayat Nota Tersimpan (Khusus CuanKit Pro) */}
       <section className="rounded-2xl border border-ink/10 bg-surface p-5 sm:p-7 shadow-card print:hidden">
         <div className="flex flex-col justify-between gap-4 border-b border-ink/10 pb-4 md:flex-row md:items-center">
           <div>
-            <h2 className="font-display text-xl font-semibold text-ink">
-              Riwayat Nota Tersimpan
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-xl font-semibold text-ink">
+                Riwayat Nota Tersimpan
+              </h2>
+              <span className="rounded-full bg-forest-soft px-2.5 py-0.5 font-mono text-[11px] font-semibold text-forest-dark">
+                Fitur Pro
+              </span>
+            </div>
             <p className="mt-1 font-body text-xs text-muted">
-              {user
-                ? "Daftar nota yang sudah disimpan ke akun Anda dan siap dibuka dari perangkat mana saja."
-                : "Masuk dengan akun Google di atas untuk menyimpan dan mengelola riwayat nota Anda."}
+              {bolehRiwayatPro
+                ? "Daftar nota yang tersimpan ke akun Pro Anda dan siap dibuka dari perangkat mana saja."
+                : "Membuat nota, mencetak, dan mengunduh PDF selalu gratis. Penyimpanan riwayat nota ke cloud tersedia di CuanKit Pro."}
             </p>
           </div>
 
-          {user && (
+          {bolehRiwayatPro && (
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
@@ -1364,11 +1399,33 @@ export default function GeneratorNota() {
           )}
         </div>
 
-        {!user ? (
-          <div className="py-10 text-center">
-            <p className="font-body text-sm text-muted">
-              Belum ada riwayat tersinkronisasi karena Anda belum masuk akun.
-            </p>
+        {!bolehRiwayatPro ? (
+          <div className="mt-5 flex flex-col justify-between gap-4 rounded-xl border border-forest/25 bg-forest-soft/50 p-5 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-forest-dark text-white">
+                {subscriptionInfo.isExpired ? (
+                  <Lock className="h-5 w-5" />
+                ) : (
+                  <Crown className="h-5 w-5" />
+                )}
+              </div>
+              <div className="space-y-1 font-body text-xs leading-relaxed text-ink">
+                <p className="font-semibold text-forest-dark">
+                  {subscriptionInfo.isExpired
+                    ? "Masa aktif CuanKit Pro berakhir — riwayat nota Anda tetap aman tersimpan"
+                    : "Simpan & kelola riwayat nota otomatis di CuanKit Pro"}
+                </p>
+                <p className="text-muted">
+                  Dengan CuanKit Pro (Rp 19.900/bulan), seluruh nota tersimpan aman di cloud, status lunas/DP mudah dipantau, dan data tidak hilang saat ganti perangkat.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/paket"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-xl bg-forest-dark px-4 py-2 font-body text-xs font-semibold text-white transition hover:bg-forest"
+            >
+              <span>Lihat Paket Pro</span>
+            </Link>
           </div>
         ) : loadingRiwayat ? (
           <div className="grid gap-3 pt-4 sm:grid-cols-2">
@@ -1518,24 +1575,6 @@ export default function GeneratorNota() {
                 </div>
               );
             })}
-          </div>
-        )}
-
-        {plan === "gratis" && (
-          <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-forest/25 bg-forest-soft px-4 py-3 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-2 text-xs text-forest-dark">
-              <Crown className="h-4 w-4 shrink-0 text-forest" />
-              <span>
-                Butuh nota tanpa batas bulanan dan tanpa watermark? Lihat rincian{" "}
-                <strong>CuanKit Pro</strong>.
-              </span>
-            </div>
-            <Link
-              href="/paket"
-              className="shrink-0 font-body text-xs font-semibold text-forest underline"
-            >
-              Lihat Paket
-            </Link>
           </div>
         )}
       </section>

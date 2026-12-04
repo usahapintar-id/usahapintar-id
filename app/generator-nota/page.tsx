@@ -9,7 +9,7 @@ export const metadata: Metadata = denganOG({
   alternates: { canonical: "/generator-nota" },
   title: "Generator Nota & Invoice UMKM",
   description:
-    "Buat nota penjualan toko lengkap dengan logo usaha, hitung total dan diskon otomatis, unduh PDF, dan kirim langsung ke WhatsApp pelanggan.",
+    "Gratis membuat nota penjualan, menghitung total otomatis, mencetak struk, mengunduh PDF, dan mengirim ke WhatsApp pelanggan tanpa batas.",
 });
 
 export default function GeneratorNotaPage() {

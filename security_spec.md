@@ -3,17 +3,20 @@
 ## 1. Data Invariants
 
 1. **Isolasi Kepemilikan Mutlak (Zero-Trust Multi-Tenancy)**:
-   - Dokumen `users/{userId}` hanya boleh dibaca (`get`), dibuat (`create`), dan diperbarui (`update`) oleh pemilik akun (`request.auth.uid == userId`). `list` pada `users` dilarang mutlak untuk mencegah kebocoran PII (`email`, `businessPhone`, `businessAddress`).
+   - Dokumen `users/{userId}` hanya boleh dibaca (`get`) dan diperbarui (`update`) oleh pemilik akun (`request.auth.uid == userId`) atau admin terverifikasi (`isAdmin()`). `list` pada `users` hanya diizinkan untuk `isAdmin()` guna pencarian aktivasi manual, dan `delete` dilarang mutlak. `photoURL` hanya menerima string kosong atau URL `https://` maksimal 500 karakter.
+   - Dokumen `admins/{adminUid}` hanya boleh dibuat/diubah/dibaca daftarnya oleh admin terverifikasi (`isAdmin()`); pengguna hanya bisa mengecek dokumen miliknya sendiri (`isOwner(adminUid)`).
+   - Dokumen `subscriptionLogs/{logId}` hanya dapat dibuat (`create`) secara atomik bersama pembaruan `users/{targetUid}` oleh admin (`isAdmin()`), bersifat immutable (`update`/`delete` dilarang), dan hanya dapat dibaca admin atau pemilik akun target.
    - Dokumen `invoices/{invoiceId}` hanya boleh dibaca (`get`, `list`), dibuat (`create`), diperbarui (`update`), dan dihapus (`delete`) oleh pemiliknya (`ownerId == request.auth.uid`).
    - Dokumen `transactions/{transactionId}` (Buku Kas Harian) hanya boleh diakses, dibuat, diubah, dan dihapus oleh pemiliknya (`ownerId == request.auth.uid`) dengan validasi `amount > 0`, format tanggal `YYYY-MM-DD`, kategori dibatasi 1..50 karakter, serta `createdAt`/`updatedAt` berbasis `request.time`.
    - Dokumen `inventory/{itemId}` dan `stockLogs/{logId}` hanya boleh diakses pemilik (`ownerId == request.auth.uid`), dengan jaminan atomik `existsAfter`/`getAfter` agar setiap pembuatan riwayat mutasi stok selalu cocok dengan `inventory.stock` sesudah perubahan.
    - Dokumen `debts/{debtId}` dan `debtPayments/{paymentId}` terisolasi per pemilik (`ownerId == request.auth.uid`), mengunci `debts` saat berstatus terminal `lunas`, dan mewajibkan setiap cicilan pada `debtPayments` menaikkan `debts.paidAmount` secara atomik dengan sisa tagihan konsisten.
    - Dokumen `productionRecipes/{recipeId}` (Kalkulator Skala Produksi) terisolasi per pemilik (`ownerId == request.auth.uid`), membatasi array `ingredients` pada `1..40` item tervalidasi, serta mewajibkan `baseYield > 0` dan `extraCost >= 0`.
    - Dokumen `catalogStores/{slug}` dan `catalogProducts/{productId}` mengizinkan pembacaan publik (`get` untuk toko aktif, `get`/`list` untuk produk dengan `isPublished == true`) bagi halaman tautan/QR katalog pelanggan tanpa login, sementara seluruh operasi tulis (`create`, `update`, `delete`) dan pembacaan draft hanya diizinkan bagi pemilik terverifikasi dan `create` produk memverifikasi kepemilikan toko induk via `get()`.
-2. **Keamanan Paket & Kuota (Anti-Privilege Escalation)**:
-   - Pembuatan profil baru `users/{userId}` wajib memiliki `plan == 'gratis'` dan `invoiceCountThisMonth == 0`.
-   - Pengguna tidak boleh mengubah field `plan`, `uid`, `email`, atau `createdAt` miliknya sendiri.
-   - Kenaikan kuota nota bulanan (`invoiceCountThisMonth`) harus dilakukan secara berurutan (+1 pada bulan yang sama, atau reset ke 1 jika `invoiceMonthKey` berubah ke bulan baru), dan untuk pengguna `gratis` dibatasi maksimal `15` nota per bulan.
+2. **Keamanan Paket, Masa Berlaku, & Kuota (Anti-Privilege Escalation)**:
+   - Pembuatan profil baru `users/{userId}` wajib memiliki `plan == 'gratis'`, `subscriptionStatus == 'none'`, `subscriptionStartAt == null`, `subscriptionEndAt == null`, dan `invoiceCountThisMonth == 0`.
+   - Pengguna biasa tidak boleh mengubah field `plan`, `subscriptionStatus`, `subscriptionStartAt`, `subscriptionEndAt`, `uid`, `email`, atau `createdAt` miliknya sendiri. Hanya `isAdmin()` yang dapat mengaktifkan atau menonaktifkan paket Pro melalui aksi `isAdminUpdateSubscriptionAction()`.
+   - Pemeriksaan hak Pro di `firestore.rules` (`isEffectivePro()`) memastikan `plan == 'premium'`, `subscriptionStatus == 'active'`, dan `subscriptionEndAt > request.time`. Jika masa berlaku berakhir, pengguna otomatis kembali ke batas paket Gratis (`15` nota/bulan).
+   - Kenaikan kuota nota bulanan (`invoiceCountThisMonth`) harus dilakukan secara berurutan (+1 pada bulan yang sama, atau reset ke 1 jika `invoiceMonthKey` berubah ke bulan baru), dan untuk pengguna `gratis` atau Pro kedaluwarsa dibatasi maksimal `15` nota per bulan.
    - Pembuatan dokumen `invoices/{invoiceId}` wajib dilakukan dalam satu transaksi/batch atomik bersama pembaruan kuota pada `users/{ownerId}` (`getAfter`).
 3. **Integritas Skema, Anti-Shadow-Field, & Batas Ukuran (Denial of Wallet Guard)**:
    - Setiap ID dokumen (`userId`, `invoiceId`) wajib lolos `isValidId()` (`^[a-zA-Z0-9_\\-]+$`, panjang `1..128`).

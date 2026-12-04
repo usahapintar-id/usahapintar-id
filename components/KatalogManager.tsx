@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
+import ProFeatureGate from "@/components/ProFeatureGate";
 import TombolUnduh from "@/components/TombolUnduh";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { angkaNonNegatif, formatRupiah } from "@/lib/hitung";
@@ -76,7 +77,14 @@ const FORM_PRODUK_KOSONG: CatalogProductInput = {
 };
 
 export default function KatalogManager() {
-  const { user, profile, authReady } = useFirebaseAuth();
+  const { user, profile, effectivePlan, authReady, profileLoading } = useFirebaseAuth();
+  const isProActive = Boolean(
+    authReady &&
+      !profileLoading &&
+      user &&
+      user.emailVerified &&
+      effectivePlan === "premium"
+  );
 
   const [storeCloud, setStoreCloud] = useState<CatalogStoreRecord | null>(null);
   const [productsCloud, setProductsCloud] = useState<CatalogProductRecord[]>(
@@ -154,9 +162,10 @@ export default function KatalogManager() {
   }, [profile, storeCloud]);
 
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) {
+    if (!isProActive || !user) {
       setStoreCloud(null);
       setProductsCloud([]);
+      setLoading(false);
       return;
     }
 
@@ -217,17 +226,26 @@ export default function KatalogManager() {
       }
     );
 
-    return () => {
+    if (!isProActive) {
+    return (
+      <ProFeatureGate
+        icon="store"
+        fiturNama="Katalog Digital & QR Code"
+        fiturDeskripsi="Buat halaman etalase toko online, tampilkan foto & harga produk, bagikan QR Code, dan terima pesanan langsung ke WhatsApp."
+      />
+    );
+  }
+
+  return () => {
       unsubStore();
       unsubProducts();
     };
-  }, [authReady, user]);
+  }, [isProActive, user]);
 
-  const isCloudReady = Boolean(user && user.emailVerified);
+  const isCloudReady = isProActive;
   const storeAktif = isCloudReady ? storeCloud : storeTamu;
   const productsAktif = isCloudReady ? productsCloud : productsTamu;
-  const plan = profile?.plan ?? "gratis";
-  const fiturKatalogPenuh = cekAksesFitur(plan, "katalog_digital_ekstra");
+  const fiturKatalogPenuh = cekAksesFitur(effectivePlan, "katalog_digital_ekstra");
   const bolehTambahProduk =
     fiturKatalogPenuh || productsAktif.length < BATAS_PRODUK_KATALOG_GRATIS;
 

@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
+import ProFeatureGate from "@/components/ProFeatureGate";
 import TombolUnduh from "@/components/TombolUnduh";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { angkaNonNegatif, formatRupiah } from "@/lib/hitung";
@@ -62,7 +63,14 @@ function buatFormKosong(): DebtRecordInput {
 }
 
 export default function UtangPiutangManager() {
-  const { user, profile, authReady } = useFirebaseAuth();
+  const { user, profile, effectivePlan, authReady, profileLoading } = useFirebaseAuth();
+  const isProActive = Boolean(
+    authReady &&
+      !profileLoading &&
+      user &&
+      user.emailVerified &&
+      effectivePlan === "premium"
+  );
 
   const [debtsCloud, setDebtsCloud] = useState<DebtRecord[]>([]);
   const [paymentsCloud, setPaymentsCloud] = useState<DebtPaymentRecord[]>([]);
@@ -112,9 +120,10 @@ export default function UtangPiutangManager() {
   }, []);
 
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) {
+    if (!isProActive || !user) {
       setDebtsCloud([]);
       setPaymentsCloud([]);
+      setLoading(false);
       return;
     }
 
@@ -143,7 +152,17 @@ export default function UtangPiutangManager() {
           }
           const cmpDate = b.transactionDate.localeCompare(a.transactionDate);
           if (cmpDate !== 0) return cmpDate;
-          return (
+          if (!isProActive) {
+    return (
+      <ProFeatureGate
+        icon="handCoins"
+        fiturNama="Riwayat Utang & Piutang"
+        fiturDeskripsi="Catat piutang pelanggan dan utang supplier, pantau jatuh tempo, simpan riwayat cicilan pembayaran, dan kirim pengingat WhatsApp."
+      />
+    );
+  }
+
+  return (
             (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)
           );
         });
@@ -181,9 +200,9 @@ export default function UtangPiutangManager() {
       unsubDebts();
       unsubPayments();
     };
-  }, [authReady, user]);
+  }, [isProActive, user]);
 
-  const isCloudReady = Boolean(user && user.emailVerified);
+  const isCloudReady = isProActive;
   const debtsAktif = isCloudReady ? debtsCloud : debtsTamu;
   const paymentsAktif = isCloudReady ? paymentsCloud : paymentsTamu;
   const hariIni = tanggalHariIniISO();

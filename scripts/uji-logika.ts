@@ -7,7 +7,13 @@ import { getTop3, hitungKecocokan } from "../lib/matchingUsaha";
 import { readFileSync, existsSync } from "fs";
 import { denganOG } from "../lib/metadata";
 import { bacaUsahaSaya, buatEntriUsaha, simpanUsahaSaya, hrefSimulasi, hrefBEP, hrefTarget, hrefHPP } from "../lib/usahaSaya";
-import { HARGA_PREMIUM_BULANAN, HARGA_PREMIUM_TAHUNAN } from "../lib/paket";
+import {
+  cekAksesFitur,
+  evaluasiStatusLangganan,
+  HARGA_PREMIUM_BULANAN,
+  HARGA_PREMIUM_TAHUNAN,
+  hitungStatusKuotaNota,
+} from "../lib/paket";
 import { DAFTAR_PRODUK_DIGITAL } from "../lib/produkDigital";
 
 // localStorage tiruan supaya lib/usahaSaya bisa diuji di Node
@@ -187,6 +193,27 @@ ok("Backup data mencakup Katalog Digital (toko & produk)", baca("lib/backupData.
 ok("Buku Kas: bukaFormTambah mereset editingId & form", /function bukaFormTambah\(\)[\s\S]{0,160}setEditingId\(null\)/.test(baca("components/BukuKasHarian.tsx")));
 ok("Laporan Keuangan konsisten mengecek akses CSV CuanKit Pro", baca("components/LaporanUsahaClient.tsx").includes("ekspor_laporan_lanjutan"));
 ok("Login Google mencatat error console, memetakan unauthorized-domain, dan tampil di semua panel login", baca("components/FirebaseProvider.tsx").includes("auth/unauthorized-domain") && baca("components/FirebaseProvider.tsx").includes("console.error") && ["components/BerandaDashboard.tsx", "components/PaketLanggananClient.tsx", "components/AuthAkunPanel.tsx"].every((f) => baca(f).includes("AuthErrorAlert")));
+
+const blueprint = JSON.parse(baca("firebase-blueprint.json"));
+const rulesSrc = baca("firestore.rules");
+const providerSrc = baca("components/FirebaseProvider.tsx");
+ok("UserProfile blueprint memuat uid, displayName, email, photoURL, plan, dan masa berlaku langganan", ["uid", "displayName", "email", "photoURL", "plan", "subscriptionStatus", "subscriptionStartAt", "subscriptionEndAt"].every((k) => k in blueprint.entities.UserProfile.properties));
+ok("Firestore rules mengunci profil (pemilik/admin) dan melarang self-upgrade status Pro oleh pengguna", rulesSrc.includes("allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());") && rulesSrc.includes("allow list: if isAdmin();") && rulesSrc.includes("incoming().plan == 'gratis'") && rulesSrc.includes("incoming().plan == existing().plan") && rulesSrc.includes("isAdminUpdateSubscriptionAction()") && rulesSrc.includes("isEffectivePro("));
+ok("FirebaseProvider menyimpan dan menyinkronkan photoURL, nama, email, dan status Gratis awal ke Firestore UID", providerSrc.includes("sanitasiPhotoUrl") && providerSrc.includes("photoURL: safePhotoUrl") && providerSrc.includes('plan: "gratis"') && providerSrc.includes('subscriptionStatus: "none"') && providerSrc.includes('doc(db, "users", user.uid)'));
+ok("UI profil menampilkan foto Google (UserAvatar), nama, email, status Gratis/Pro, dan tombol Keluar", existsSync("components/UserAvatar.tsx") && ["components/PaketLanggananClient.tsx", "components/AuthAkunPanel.tsx", "components/Header.tsx", "components/BerandaDashboard.tsx"].every((f) => baca(f).includes("UserAvatar")) && baca("components/PaketLanggananClient.tsx").includes("Status Akun:") && baca("components/PaketLanggananClient.tsx").includes("Keluar"));
+
+// ---- Hak akses Gratis vs Pro & penurunan otomatis saat masa berlaku habis ----
+const sekarangMs = Date.UTC(2026, 11, 4, 12, 0, 0);
+const evalBaru = evaluasiStatusLangganan({ plan: "gratis", subscriptionStatus: "none", subscriptionStartAt: null, subscriptionEndAt: null }, sekarangMs);
+ok("Pengguna baru otomatis Gratis & fitur Pro terkunci", evalBaru.effectivePlan === "gratis" && !evalBaru.isProActive && cekAksesFitur(evalBaru.effectivePlan, "kalkulator_hpp") && cekAksesFitur(evalBaru.effectivePlan, "buku_kas_dasar") && !cekAksesFitur(evalBaru.effectivePlan, "backup_data") && !cekAksesFitur(evalBaru.effectivePlan, "ekspor_laporan_lanjutan"));
+
+const evalProAktif = evaluasiStatusLangganan({ plan: "premium", subscriptionStatus: "active", subscriptionStartAt: new Date(sekarangMs - 86_400_000), subscriptionEndAt: new Date(sekarangMs + 5 * 86_400_000) }, sekarangMs);
+ok("Pengguna Pro aktif dapat mengakses seluruh fitur premium tanpa batas nota", evalProAktif.effectivePlan === "premium" && evalProAktif.isProActive && evalProAktif.sisaHari === 5 && cekAksesFitur(evalProAktif.effectivePlan, "backup_data") && cekAksesFitur(evalProAktif.effectivePlan, "ekspor_laporan_lanjutan") && hitungStatusKuotaNota(evalProAktif.effectivePlan, 25).bolehBuat);
+
+const evalKedaluwarsa = evaluasiStatusLangganan({ plan: "premium", subscriptionStatus: "active", subscriptionStartAt: new Date(sekarangMs - 40 * 86_400_000), subscriptionEndAt: new Date(sekarangMs - 1000) }, sekarangMs);
+ok("Jika masa langganan berakhir, akses otomatis kembali Gratis dan fitur Pro terkunci", evalKedaluwarsa.effectivePlan === "gratis" && evalKedaluwarsa.isExpired && !evalKedaluwarsa.isProActive && !cekAksesFitur(evalKedaluwarsa.effectivePlan, "backup_data") && hitungStatusKuotaNota(evalKedaluwarsa.effectivePlan, 15).bolehBuat === false);
+
+ok("Seluruh komponen hak akses memakai effectivePlan & panel admin manual tersedia", ["components/NotificationBell.tsx", "components/Header.tsx", "components/BerandaDashboard.tsx", "components/AuthAkunPanel.tsx", "components/BukuKasHarian.tsx", "components/LaporanUsahaClient.tsx", "components/ManajemenStok.tsx", "components/GeneratorNota.tsx", "components/KatalogManager.tsx", "components/PaketLanggananClient.tsx"].every((f) => baca(f).includes("effectivePlan")) && existsSync("lib/adminLangganan.ts") && existsSync("components/AdminLanggananPanel.tsx"));
 
 console.log(gagal === 0 ? "\nSEMUA TES LULUS" : `\n${gagal} TES GAGAL`);
 process.exit(gagal ? 1 : 0);

@@ -30,17 +30,34 @@ import {
   OperationType,
   testConnection,
 } from "@/lib/firebase";
-import { kunciBulanSekarang, type PaketTier } from "@/lib/paket";
+import {
+  evaluasiStatusLangganan,
+  kunciBulanSekarang,
+  type EvaluasiLangganan,
+  type PaketTier,
+  type StatusLangganan,
+} from "@/lib/paket";
+
+export function sanitasiPhotoUrl(url?: string | null): string {
+  if (typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (!trimmed.startsWith("https://")) return "";
+  return trimmed.slice(0, 500);
+}
 
 export interface UserProfileData {
   uid: string;
   displayName: string;
   email: string;
+  photoURL?: string;
   businessName: string;
   businessPhone: string;
   businessAddress: string;
   businessLogoData: string;
   plan: PaketTier;
+  subscriptionStatus?: StatusLangganan;
+  subscriptionStartAt?: Timestamp | null;
+  subscriptionEndAt?: Timestamp | null;
   invoiceMonthKey: string;
   invoiceCountThisMonth: number;
   createdAt?: Timestamp;
@@ -58,6 +75,9 @@ export interface ProfilTokoInput {
 interface FirebaseContextValue {
   user: User | null;
   profile: UserProfileData | null;
+  effectivePlan: PaketTier;
+  subscriptionInfo: EvaluasiLangganan;
+  isAdmin: boolean;
   authReady: boolean;
   profileLoading: boolean;
   authBusy: boolean;
@@ -72,13 +92,17 @@ const FirebaseContext = createContext<FirebaseContextValue | undefined>(
   undefined
 );
 
+const EMAIL_ADMIN_UTAMA = "cuantrick@gmail.com";
+
 export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfileData | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [profileLoading, setProfileLoading] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   useEffect(() => {
     void testConnection();
@@ -87,6 +111,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       setAuthReady(true);
       if (!nextUser) {
         setProfile(null);
+        setIsAdmin(false);
         setProfileLoading(false);
       } else if (nextUser.emailVerified) {
         setAuthError(null);
@@ -115,6 +140,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       setProfileLoading(true);
       try {
         const snap = await getDoc(userRef);
+        const safePhotoUrl = sanitasiPhotoUrl(user.photoURL);
         if (!snap.exists() && !cancelled) {
           const fallbackName = (
             user.displayName ||
@@ -130,16 +156,32 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
             uid: user.uid,
             displayName: fallbackName || "Pemilik Usaha",
             email: safeEmail,
+            photoURL: safePhotoUrl,
             businessName: "",
             businessPhone: "",
             businessAddress: "",
             businessLogoData: "",
             plan: "gratis",
+            subscriptionStatus: "none",
+            subscriptionStartAt: null,
+            subscriptionEndAt: null,
             invoiceMonthKey: kunciBulanSekarang(),
             invoiceCountThisMonth: 0,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
+        } else if (snap.exists() && !cancelled) {
+          const existingData = snap.data() as Partial<UserProfileData>;
+          const needsPhotoBackfill = existingData.photoURL === undefined;
+          const hasUpdatedGooglePhoto =
+            safePhotoUrl !== "" && existingData.photoURL !== safePhotoUrl;
+
+          if (needsPhotoBackfill || hasUpdatedGooglePhoto) {
+            await updateDoc(userRef, {
+              photoURL: safePhotoUrl,
+              updatedAt: serverTimestamp(),
+            });
+          }
         }
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, userPath);
@@ -169,6 +211,52 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       if (unsubProfile) unsubProfile();
     };
   }, [authReady, user]);
+
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified) {
+      setIsAdmin(false);
+      return;
+    }
+
+    if (user.email?.toLowerCase() === EMAIL_ADMIN_UTAMA) {
+      setIsAdmin(true);
+      return;
+    }
+
+    let cancelled = false;
+    void getDoc(doc(db, "admins", user.uid))
+      .then((snap) => {
+        if (!cancelled) {
+          setIsAdmin(snap.exists() && snap.data()?.role === "admin");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setIsAdmin(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user]);
+
+  const subscriptionInfo = evaluasiStatusLangganan(profile, nowTick);
+  const effectivePlan = subscriptionInfo.effectivePlan;
+
+  useEffect(() => {
+    if (!subscriptionInfo.isProActive || subscriptionInfo.endAtMs === null) {
+      return;
+    }
+    const sisaMs = subscriptionInfo.endAtMs - Date.now();
+    if (sisaMs <= 0) {
+      setNowTick(Date.now());
+      return;
+    }
+    if (sisaMs > 2_147_483_647) return;
+    const timer = window.setTimeout(() => {
+      setNowTick(Date.now());
+    }, sisaMs + 500);
+    return () => window.clearTimeout(timer);
+  }, [subscriptionInfo.isProActive, subscriptionInfo.endAtMs]);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
 
@@ -278,6 +366,9 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         profile,
+        effectivePlan,
+        subscriptionInfo,
+        isAdmin,
         authReady,
         profileLoading,
         authBusy,
