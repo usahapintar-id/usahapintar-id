@@ -186,6 +186,7 @@ ok("CuanKit 2.0 manifest memakai tema hijau tua", manifest.theme_color === "#145
 ok("Backup data mencakup Katalog Digital (toko & produk)", baca("lib/backupData.ts").includes("katalogToko") && baca("lib/backupData.ts").includes("katalogProduk"));
 ok("Buku Kas: bukaFormTambah mereset editingId & form", /function bukaFormTambah\(\)[\s\S]{0,160}setEditingId\(null\)/.test(baca("components/BukuKasHarian.tsx")));
 ok("Laporan Keuangan konsisten mengecek akses CSV CuanKit Pro", baca("components/LaporanUsahaClient.tsx").includes("ekspor_laporan_lanjutan"));
+ok("Login Google mencatat error console, memetakan unauthorized-domain, dan tampil di semua panel login", baca("components/FirebaseProvider.tsx").includes("auth/unauthorized-domain") && baca("components/FirebaseProvider.tsx").includes("console.error") && ["components/BerandaDashboard.tsx", "components/PaketLanggananClient.tsx", "components/AuthAkunPanel.tsx"].every((f) => baca(f).includes("AuthErrorAlert")));
 
 console.log(gagal === 0 ? "\nSEMUA TES LULUS" : `\n${gagal} TES GAGAL`);
 process.exit(gagal ? 1 : 0);

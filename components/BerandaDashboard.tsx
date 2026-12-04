@@ -21,6 +21,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import AuthErrorAlert from "@/components/AuthErrorAlert";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
 import {
   bacaTransaksiLokalKas,
@@ -160,6 +161,8 @@ export default function BerandaDashboard() {
           </button>
         )}
       </div>
+
+      <AuthErrorAlert />
 
       {/* 2. Ringkasan Keuangan (Dark Green Surface) */}
       <section aria-label="Ringkasan Keuangan">

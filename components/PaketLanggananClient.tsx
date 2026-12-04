@@ -22,6 +22,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import AuthErrorAlert from "@/components/AuthErrorAlert";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
 import { buatSnapshotBackupUsaha, unduhFileBackupJSON } from "@/lib/backupData";
 import { bacaTransaksiLokalKas, type CashTransactionRecord } from "@/lib/bukuKas";
@@ -316,31 +317,35 @@ export default function PaketLanggananClient() {
         {!authReady ? (
           <div className="h-24 animate-pulse rounded-xl bg-paperDark" />
         ) : !user ? (
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
-            <div className="max-w-xl">
-              <div className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-forest">
-                <ShieldCheck className="h-4 w-4" />
-                <span>Akun &amp; Sinkronisasi Cloud</span>
+          <div className="space-y-4">
+            <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
+              <div className="max-w-xl">
+                <div className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-forest">
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>Akun &amp; Sinkronisasi Cloud</span>
+                </div>
+                <h2 className="mt-2 font-display text-2xl font-semibold text-ink">
+                  Masuk untuk menyimpan identitas toko &amp; riwayat usaha
+                </h2>
+                <p className="mt-2 font-body text-sm leading-relaxed text-muted">
+                  Semua kalkulator tetap bisa langsung dipakai tanpa login. Dengan akun Google, data nota, buku kas, stok, dan profil toko tersimpan aman di cloud.
+                </p>
               </div>
-              <h2 className="mt-2 font-display text-2xl font-semibold text-ink">
-                Masuk untuk menyimpan identitas toko &amp; riwayat usaha
-              </h2>
-              <p className="mt-2 font-body text-sm leading-relaxed text-muted">
-                Semua kalkulator tetap bisa langsung dipakai tanpa login. Dengan akun Google, data nota, buku kas, stok, dan profil toko tersimpan aman di cloud.
-              </p>
+              <button
+                type="button"
+                onClick={() => void loginDenganGoogle()}
+                disabled={authBusy}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-forest-dark px-5 py-3 font-body text-sm font-semibold text-white shadow-sm transition hover:bg-forest disabled:opacity-50"
+              >
+                <LogIn className="h-4 w-4" />
+                <span>{authBusy ? "Menghubungkan..." : "Masuk dengan Google"}</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => void loginDenganGoogle()}
-              disabled={authBusy}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-forest-dark px-5 py-3 font-body text-sm font-semibold text-white shadow-sm transition hover:bg-forest disabled:opacity-50"
-            >
-              <LogIn className="h-4 w-4" />
-              <span>{authBusy ? "Menghubungkan..." : "Masuk dengan Google"}</span>
-            </button>
+            <AuthErrorAlert />
           </div>
         ) : (
           <div className="space-y-6">
+            <AuthErrorAlert />
             <div className="flex flex-col justify-between gap-4 border-b border-ink/10 pb-5 sm:flex-row sm:items-center">
               <div>
                 <p className="font-mono text-xs font-semibold text-forest">

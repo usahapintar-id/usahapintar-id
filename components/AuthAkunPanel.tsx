@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { LogIn, LogOut, ShieldCheck, UserCheck } from "lucide-react";
+import AuthErrorAlert from "@/components/AuthErrorAlert";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
 import { hitungStatusKuotaNota } from "@/lib/paket";
 import { kuotaTerpakaiBulanBerjalan } from "@/lib/nota";
@@ -16,8 +17,6 @@ export default function AuthAkunPanel({
     profile,
     authReady,
     authBusy,
-    authError,
-    clearAuthError,
     loginDenganGoogle,
     logout,
   } = useFirebaseAuth();
@@ -58,21 +57,7 @@ export default function AuthAkunPanel({
           </button>
         </div>
 
-        {authError && (
-          <div
-            role="alert"
-            className="mt-2.5 flex items-center justify-between gap-3 rounded-lg bg-ledger/5 px-3 py-2 font-body text-xs text-ledger"
-          >
-            <span>{authError}</span>
-            <button
-              type="button"
-              onClick={clearAuthError}
-              className="font-semibold underline"
-            >
-              Tutup
-            </button>
-          </div>
-        )}
+        <AuthErrorAlert className="mt-2.5" />
       </div>
     );
   }
@@ -122,14 +107,7 @@ export default function AuthAkunPanel({
         </div>
       </div>
 
-      {authError && (
-        <div
-          role="alert"
-          className="mt-2 rounded-lg bg-ledger/5 px-3 py-1.5 font-body text-xs text-ledger"
-        >
-          {authError}
-        </div>
-      )}
+      <AuthErrorAlert className="mt-2" />
     </div>
   );
 }
