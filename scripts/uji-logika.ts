@@ -7,6 +7,8 @@ import { getTop3, hitungKecocokan } from "../lib/matchingUsaha";
 import { readFileSync, existsSync } from "fs";
 import { denganOG } from "../lib/metadata";
 import { bacaUsahaSaya, buatEntriUsaha, simpanUsahaSaya, hrefSimulasi, hrefBEP, hrefTarget, hrefHPP } from "../lib/usahaSaya";
+import { HARGA_PREMIUM_BULANAN, HARGA_PREMIUM_TAHUNAN } from "../lib/paket";
+import { DAFTAR_PRODUK_DIGITAL } from "../lib/produkDigital";
 
 // localStorage tiruan supaya lib/usahaSaya bisa diuji di Node
 const gudang: Record<string, string> = {};
@@ -130,9 +132,10 @@ const og = denganOG({ title: "Tentang Kami", description: "Deskripsi uji.", alte
 const ogx = og.openGraph as unknown as { title: string; description: string; url: string; images: { url: string; width: number }[] };
 ok("denganOG mengisi judul, deskripsi, url, dan gambar", ogx.title === "Tentang Kami | CuanKit" && ogx.description === "Deskripsi uji." && ogx.url === "/tentang" && ogx.images[0].url === "/opengraph-image.png" && ogx.images[0].width === 1200, og);
 ok("denganOG mempertahankan title/description/alternates asli", og.title === "Tentang Kami" && og.description === "Deskripsi uji." && (og.alternates as { canonical: string }).canonical === "/tentang");
-const halaman = ["alat", "analisis-usaha", "artikel", "asisten-ai", "buku-kas", "generator-nota", "kalkulator-bep", "kalkulator-gaji", "kalkulator-hpp", "kalkulator-pinjaman", "katalog", "laporan", "paket", "peta-musiman", "privasi", "simulasi", "skala-produksi", "stok", "target-cuan", "template-usaha", "tentang", "usaha-saya", "utang-piutang"];
+const halaman = ["alat", "analisis-usaha", "artikel", "buku-kas", "generator-nota", "kalkulator-bep", "kalkulator-gaji", "kalkulator-hpp", "kalkulator-pinjaman", "katalog", "laporan", "paket", "peta-musiman", "privasi", "produk-digital", "simulasi", "skala-produksi", "stok", "target-cuan", "template-usaha", "tentang", "usaha-saya", "utang-piutang"];
 const belumOG = halaman.filter((h) => !baca(`app/${h}/page.tsx`).includes("denganOG("));
 ok("semua halaman memakai denganOG (judul pratinjau link benar)", belumOG.length === 0, belumOG);
+ok("CuanKit 2.0: tanpa fitur AI & harga Pro Rp19.900/bln atau Rp199.000/thn", !existsSync("app/asisten-ai/page.tsx") && !existsSync("app/api/ai/analisis/route.ts") && HARGA_PREMIUM_BULANAN === 19900 && HARGA_PREMIUM_TAHUNAN === 199000 && DAFTAR_PRODUK_DIGITAL.length >= 3);
 ok("halaman artikel memakai denganOG tipe article", baca("app/artikel/[slug]/page.tsx").includes('"article"'));
 const presetSrc = baca("lib/presets.ts");
 ok("label overhead tidak lagi memuat kemasan/benang (biaya per produk)", !/overheadLabel: "[^"]*(kemasan|benang)/i.test(presetSrc));
@@ -178,5 +181,11 @@ ok("sitemap: tanggal pembaruan sudah Oktober 2026", baca("app/sitemap.ts").inclu
 const simSrc = baca("components/SimulasiUsaha.tsx");
 ok("Simulasi: skenario penjualan tidak dibulatkan ke angka asli untuk usaha 1 unit/hari", simSrc.includes("bulatSatuDesimal(penjualan * 0.8)") && simSrc.includes("bulatSatuDesimal(penjualan * 1.2)") && Math.round(1 * 0.8 * 10) / 10 === 0.8 && Math.round(1 * 1.2 * 10) / 10 === 1.2);
 ok("Simulasi: 'Hitung HPP Saya' memakai data template untuk semua kategori", !/kategoriId === "kuliner" && !awal\.catatan/.test(simSrc));
+
+ok("CuanKit 2.0 manifest memakai tema hijau tua", manifest.theme_color === "#14532D" && manifest.background_color === "#F8FAFC");
+ok("Backup data mencakup Katalog Digital (toko & produk)", baca("lib/backupData.ts").includes("katalogToko") && baca("lib/backupData.ts").includes("katalogProduk"));
+ok("Buku Kas: bukaFormTambah mereset editingId & form", /function bukaFormTambah\(\)[\s\S]{0,160}setEditingId\(null\)/.test(baca("components/BukuKasHarian.tsx")));
+ok("Laporan Keuangan konsisten mengecek akses CSV CuanKit Pro", baca("components/LaporanUsahaClient.tsx").includes("ekspor_laporan_lanjutan"));
+
 console.log(gagal === 0 ? "\nSEMUA TES LULUS" : `\n${gagal} TES GAGAL`);
 process.exit(gagal ? 1 : 0);

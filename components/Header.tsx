@@ -20,7 +20,7 @@ const JUDUL_HALAMAN: Array<{ prefix: string; title: string }> = [
   { prefix: "/skala-produksi", title: "Kalkulator Produksi" },
   { prefix: "/analisis-usaha", title: "Analisis Usaha" },
   { prefix: "/katalog", title: "Katalog Digital" },
-  { prefix: "/asisten-ai", title: "Asisten AI" },
+  { prefix: "/produk-digital", title: "Produk Digital" },
   { prefix: "/simulasi", title: "Simulasi Usaha" },
   { prefix: "/kalkulator-bep", title: "Kalkulator BEP" },
   { prefix: "/target-cuan", title: "Target Cuan" },

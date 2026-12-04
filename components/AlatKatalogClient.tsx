@@ -4,13 +4,14 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  BarChart3,
   BookOpen,
-  Bot,
   Boxes,
   Briefcase,
   Calculator,
   CalendarRange,
   Compass,
+  FileSpreadsheet,
   HandCoins,
   Landmark,
   LayoutGrid,
@@ -29,10 +30,11 @@ import {
 export type AlatIconKey =
   | "wallet"
   | "receipt"
+  | "barChart"
   | "boxes"
   | "handCoins"
   | "store"
-  | "bot"
+  | "fileSpreadsheet"
   | "calculator"
   | "sliders"
   | "scale"
@@ -49,10 +51,11 @@ export type AlatIconKey =
 const ICON_MAP: Record<AlatIconKey, LucideIcon> = {
   wallet: Wallet,
   receipt: Receipt,
+  barChart: BarChart3,
   boxes: Boxes,
   handCoins: HandCoins,
   store: Store,
-  bot: Bot,
+  fileSpreadsheet: FileSpreadsheet,
   calculator: Calculator,
   sliders: SlidersHorizontal,
   scale: Scale,

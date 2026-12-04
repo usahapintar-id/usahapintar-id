@@ -40,8 +40,23 @@ export default function ArtikelDetailPage({
     ? "/kalkulator-hpp?usaha=nasi-goreng#kalkulator"
     : "/kalkulator-hpp#kalkulator";
 
+  const articleSchema = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: artikel.title,
+    description: artikel.excerpt,
+    datePublished: artikel.date,
+    inLanguage: "id-ID",
+    publisher: { "@type": "Organization", name: "CuanKit", url: "https://www.cuankit.id" },
+    mainEntityOfPage: `https://www.cuankit.id/artikel/${artikel.slug}`,
+  };
+
   return (
     <main>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
+      />
       <Header />
       <article className="px-4 py-6 sm:px-6 sm:py-8">
         <div className="mx-auto max-w-4xl">

@@ -333,12 +333,28 @@ export default function HPPCalculator() {
                     id="hpp-4"
                     type="range"
                     min={0}
-                    max={200}
-                    value={margin}
+                    max={400}
+                    value={Math.min(400, margin)}
                     onChange={(e) => setMargin(angkaNonNegatif(e.target.value))}
                     className="mt-2.5 w-full accent-forest"
                   />
-                  <p className="mt-1 font-body text-[11px] text-muted">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {[25, 50, 100, 150, 200].map((nilai) => (
+                      <button
+                        key={nilai}
+                        type="button"
+                        onClick={() => setMargin(nilai)}
+                        className={`rounded-lg border px-2 py-1 font-mono text-[11px] font-semibold transition ${
+                          margin === nilai
+                            ? "border-forest bg-forest text-white"
+                            : "border-ink/10 bg-paper text-muted hover:border-forest/40 hover:text-ink"
+                        }`}
+                      >
+                        {nilai}%
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 font-body text-[11px] text-muted">
                     Margin setara {((margin / (100 + margin)) * 100).toFixed(1)}% dari harga jual
                   </p>
                 </div>

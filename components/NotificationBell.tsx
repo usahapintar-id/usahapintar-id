@@ -96,10 +96,12 @@ export default function NotificationBell() {
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [open]);
 
+  const isCloudReady = Boolean(user && user.emailVerified);
+
   const daftar = useMemo<ItemNotifikasi[]>(() => {
     const items: ItemNotifikasi[] = [];
-    const stokAktif = user ? stokCloud : stokLokal;
-    const debtAktif = user ? debtCloud : debtLokal;
+    const stokAktif = isCloudReady ? stokCloud : stokLokal;
+    const debtAktif = isCloudReady ? debtCloud : debtLokal;
 
     const stokMenipis = stokAktif.filter(
       (it) => (Number(it.stock) || 0) <= (Number(it.minStock) || 0)
@@ -145,7 +147,7 @@ export default function NotificationBell() {
       });
     }
 
-    if (user && profile) {
+    if (isCloudReady && profile) {
       const terpakai = kuotaTerpakaiBulanBerjalan(
         profile.invoiceMonthKey,
         profile.invoiceCountThisMonth
@@ -166,7 +168,7 @@ export default function NotificationBell() {
     }
 
     return items;
-  }, [user, profile, stokCloud, stokLokal, debtCloud, debtLokal]);
+  }, [isCloudReady, profile, stokCloud, stokLokal, debtCloud, debtLokal]);
 
   return (
     <div ref={containerRef} className="relative">
@@ -179,7 +181,7 @@ export default function NotificationBell() {
       >
         <Bell className="h-4 w-4" />
         {daftar.length > 0 && (
-          <span className="absolute right-1.5 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brass px-1 font-mono text-[10px] font-bold text-white">
+          <span className="absolute right-1.5 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-forest-dark px-1 font-mono text-[10px] font-bold text-white">
             {daftar.length}
           </span>
         )}

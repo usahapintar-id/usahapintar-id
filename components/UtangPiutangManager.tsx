@@ -183,8 +183,9 @@ export default function UtangPiutangManager() {
     };
   }, [authReady, user]);
 
-  const debtsAktif = user ? debtsCloud : debtsTamu;
-  const paymentsAktif = user ? paymentsCloud : paymentsTamu;
+  const isCloudReady = Boolean(user && user.emailVerified);
+  const debtsAktif = isCloudReady ? debtsCloud : debtsTamu;
+  const paymentsAktif = isCloudReady ? paymentsCloud : paymentsTamu;
   const hariIni = tanggalHariIniISO();
 
   const ringkasan = useMemo(
@@ -243,7 +244,7 @@ export default function UtangPiutangManager() {
       return;
     }
 
-    if (!user) {
+    if (!isCloudReady || !user) {
       if (editingId) {
         const updated = debtsTamu.map((d) =>
           d.id === editingId
@@ -360,7 +361,7 @@ export default function UtangPiutangManager() {
       return;
     }
 
-    if (!user) {
+    if (!isCloudReady || !user) {
       const paidAfter = bayarTarget.paidAmount + nominal;
       const remainingAfter = Math.max(0, bayarTarget.totalAmount - paidAfter);
       const statusAfter = remainingAfter === 0 ? "lunas" : "belum_lunas";
@@ -439,7 +440,7 @@ export default function UtangPiutangManager() {
 
   async function konfirmasiHapus(id: string) {
     setHapusKonfirmasiId(null);
-    if (!user) {
+    if (!isCloudReady || !user) {
       const updated = debtsTamu.filter((d) => d.id !== id);
       setDebtsTamu(updated);
       simpanUtangLokal(updated, paymentsTamu);

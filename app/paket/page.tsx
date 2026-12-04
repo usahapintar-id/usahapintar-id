@@ -7,9 +7,15 @@ import { denganOG } from "@/lib/metadata";
 
 export const metadata: Metadata = denganOG({
   alternates: { canonical: "/paket" },
-  title: "Profil Usaha & Paket CuanKit",
+  title: "Profil Usaha & Paket CuanKit Pro",
   description:
-    "Kelola akun usaha, identitas toko default untuk nota, pantau kuota bulanan, dan lihat perbandingan paket Gratis vs CuanKit Pro.",
+    "Kelola akun usaha, identitas toko untuk nota, paket Gratis Rp0 hingga CuanKit Pro Rp19.900/bulan atau Rp199.000/tahun untuk laporan lanjutan, ekspor CSV, dan backup data.",
+  keywords: [
+    "CuanKit Pro",
+    "aplikasi pembukuan UMKM",
+    "backup data usaha",
+    "nota penjualan UMKM",
+  ],
 });
 
 export default function PaketPage() {

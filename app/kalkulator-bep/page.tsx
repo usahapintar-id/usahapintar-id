@@ -7,9 +7,10 @@ import RekomendasiAlat from "@/components/RekomendasiAlat";
 
 export const metadata: Metadata = denganOG({
   alternates: { canonical: "/kalkulator-bep" },
-  title: "Kalkulator BEP (Break Even Point)",
+  title: "Kalkulator BEP (Break Even Point) & Titik Impas Usaha",
   description:
-    "Hitung berapa unit yang harus terjual setiap bulan supaya biaya tetap usaha Anda tertutup.",
+    "Hitung BEP unit dan omzet bulanan berdasarkan HPP, harga jual, dan biaya tetap agar keuntungan usaha UMKM terukur sejak hari pertama.",
+  keywords: ["BEP", "kalkulator BEP", "titik impas", "harga jual", "keuntungan usaha"],
 });
 
 export default function Page() {

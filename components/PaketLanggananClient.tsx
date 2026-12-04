@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import {
   ArrowRight,
   BookOpen,
@@ -9,27 +10,50 @@ import {
   Building2,
   Check,
   CreditCard,
+  Download,
+  FileSpreadsheet,
   Info,
+  Lock,
   LogIn,
   LogOut,
+  Mail,
   Save,
   ShieldCheck,
   Trash2,
   Upload,
 } from "lucide-react";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
+import { buatSnapshotBackupUsaha, unduhFileBackupJSON } from "@/lib/backupData";
+import { bacaTransaksiLokalKas, type CashTransactionRecord } from "@/lib/bukuKas";
+import { db } from "@/lib/firebase";
 import { formatRupiah } from "@/lib/hitung";
-import { kompresLogoGambar, kuotaTerpakaiBulanBerjalan } from "@/lib/nota";
+import {
+  bacaKatalogLokal,
+  type CatalogProductRecord,
+  type CatalogStoreRecord,
+} from "@/lib/katalog";
+import { kompresLogoGambar, kuotaTerpakaiBulanBerjalan, type InvoiceRecord } from "@/lib/nota";
 import {
   BATAS_NOTA_GRATIS_BULANAN,
+  cekAksesFitur,
   DAFTAR_FITUR_PAKET,
   HARGA_PREMIUM_BULANAN,
   HARGA_PREMIUM_TAHUNAN,
+  HEMAT_TAHUNAN,
   hitungStatusKuotaNota,
   METODE_PEMBAYARAN_INDONESIA,
+  type CheckoutIntentResponse,
+  type MetodeBayarLangganan,
   type SiklusLangganan,
 } from "@/lib/paket";
 import { mailtoKontak } from "@/lib/situs";
+import { bacaResepLokal, type ProductionRecipeRecord } from "@/lib/skalaProduksi";
+import { bacaStokLokal, type InventoryItemRecord, type StockLogRecord } from "@/lib/stok";
+import {
+  bacaUtangLokal,
+  type DebtPaymentRecord,
+  type DebtRecord,
+} from "@/lib/utangPiutang";
 
 export default function PaketLanggananClient() {
   const {
@@ -43,6 +67,17 @@ export default function PaketLanggananClient() {
   } = useFirebaseAuth();
 
   const [siklus, setSiklus] = useState<SiklusLangganan>("bulanan");
+  const [metodeBayar, setMetodeBayar] = useState<MetodeBayarLangganan>("qris");
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutInfo, setCheckoutInfo] = useState<CheckoutIntentResponse | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupStatus, setBackupStatus] = useState<{
+    tipe: "sukses" | "error";
+    teks: string;
+  } | null>(null);
+
   const [displayName, setDisplayName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [businessPhone, setBusinessPhone] = useState("");
@@ -64,6 +99,7 @@ export default function PaketLanggananClient() {
   }, [profile]);
 
   const plan = profile?.plan ?? "gratis";
+  const bolehBackup = cekAksesFitur(plan, "backup_data");
   const terpakai = kuotaTerpakaiBulanBerjalan(
     profile?.invoiceMonthKey,
     profile?.invoiceCountThisMonth
@@ -114,15 +150,169 @@ export default function PaketLanggananClient() {
     }
   }
 
+  async function handleAktifkanPro() {
+    setCheckoutBusy(true);
+    setCheckoutError(null);
+    setCheckoutInfo(null);
+    try {
+      const res = await fetch("/api/pembayaran/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itemTipe: "pro",
+          itemId: `cuankit-pro-${siklus}`,
+          siklus,
+          metode: metodeBayar,
+          email: user?.email || undefined,
+        }),
+      });
+      const data = (await res.json()) as CheckoutIntentResponse & { error?: string };
+      if (!res.ok) {
+        setCheckoutError(data.error || "Gagal memulai proses aktivasi Pro.");
+        return;
+      }
+      if (data.redirectUrl) {
+        window.location.assign(data.redirectUrl);
+        return;
+      }
+      setCheckoutInfo(data);
+    } catch {
+      setCheckoutError("Gagal terhubung ke layanan pembayaran.");
+    } finally {
+      setCheckoutBusy(false);
+    }
+  }
+
+  async function sorotDanAktifkanPro() {
+    document
+      .getElementById("checkout-pro-panel")
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    await handleAktifkanPro();
+  }
+
+  async function handleUnduhBackupData() {
+    if (!bolehBackup) return;
+    setBackupBusy(true);
+    setBackupStatus(null);
+    try {
+      if (user && user.emailVerified) {
+        const [
+          txSnap,
+          invSnap,
+          stokSnap,
+          logSnap,
+          debtSnap,
+          paySnap,
+          resepSnap,
+          storeSnap,
+          prodSnap,
+        ] = await Promise.all([
+          getDocs(query(collection(db, "transactions"), where("ownerId", "==", user.uid), limit(500))),
+          getDocs(query(collection(db, "invoices"), where("ownerId", "==", user.uid), limit(500))),
+          getDocs(query(collection(db, "inventory"), where("ownerId", "==", user.uid), limit(500))),
+          getDocs(query(collection(db, "stockLogs"), where("ownerId", "==", user.uid), limit(500))),
+          getDocs(query(collection(db, "debts"), where("ownerId", "==", user.uid), limit(500))),
+          getDocs(query(collection(db, "debtPayments"), where("ownerId", "==", user.uid), limit(500))),
+          getDocs(query(collection(db, "productionRecipes"), where("ownerId", "==", user.uid), limit(200))),
+          getDocs(query(collection(db, "catalogStores"), where("ownerId", "==", user.uid), limit(5))),
+          getDocs(query(collection(db, "catalogProducts"), where("ownerId", "==", user.uid), limit(300))),
+        ]);
+
+        const firstStore = storeSnap.docs[0];
+        const snapshot = buatSnapshotBackupUsaha({
+          sumberData: "cloud",
+          namaUsaha: profile?.businessName || profile?.displayName || "Usaha UMKM",
+          email: user.email || "",
+          transaksiKas: txSnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CashTransactionRecord, "id">),
+          })),
+          nota: invSnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<InvoiceRecord, "id">),
+          })),
+          barangStok: stokSnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<InventoryItemRecord, "id">),
+          })),
+          mutasiStok: logSnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<StockLogRecord, "id">),
+          })),
+          utangPiutang: debtSnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<DebtRecord, "id">),
+          })),
+          cicilanUtang: paySnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<DebtPaymentRecord, "id">),
+          })),
+          resepProduksi: resepSnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<ProductionRecipeRecord, "id">),
+          })),
+          katalogToko: firstStore
+            ? ({
+                id: firstStore.id,
+                ...(firstStore.data() as Omit<CatalogStoreRecord, "id">),
+              } as CatalogStoreRecord)
+            : null,
+          katalogProduk: prodSnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CatalogProductRecord, "id">),
+          })),
+        });
+        const namaFile = unduhFileBackupJSON(snapshot);
+        setBackupStatus({
+          tipe: "sukses",
+          teks: `File backup ${namaFile} berhasil diunduh (${snapshot.ringkasan.transaksiKas} kas, ${snapshot.ringkasan.nota} nota, ${snapshot.ringkasan.barangStok} stok, ${snapshot.ringkasan.katalogProduk} produk katalog).`,
+        });
+      } else {
+        const lokalStok = bacaStokLokal();
+        const lokalUtang = bacaUtangLokal();
+        const lokalKatalog = bacaKatalogLokal();
+        const snapshot = buatSnapshotBackupUsaha({
+          sumberData: "lokal",
+          namaUsaha: businessName || "Usaha UMKM",
+          email: user?.email || "",
+          transaksiKas: bacaTransaksiLokalKas(),
+          nota: [],
+          barangStok: lokalStok.items,
+          mutasiStok: lokalStok.logs,
+          utangPiutang: lokalUtang.debts,
+          cicilanUtang: lokalUtang.payments,
+          resepProduksi: bacaResepLokal(),
+          katalogToko: lokalKatalog.store,
+          katalogProduk: lokalKatalog.products,
+        });
+        const namaFile = unduhFileBackupJSON(snapshot);
+        setBackupStatus({
+          tipe: "sukses",
+          teks: `File backup lokal ${namaFile} berhasil diunduh.`,
+        });
+      }
+    } catch (err) {
+      setBackupStatus({
+        tipe: "error",
+        teks:
+          err instanceof Error
+            ? err.message
+            : "Gagal membuat file cadangan data.",
+      });
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
   const hargaTampil =
-    siklus === "bulanan"
-      ? HARGA_PREMIUM_BULANAN
-      : Math.round(HARGA_PREMIUM_TAHUNAN / 12);
+    siklus === "bulanan" ? HARGA_PREMIUM_BULANAN : HARGA_PREMIUM_TAHUNAN;
+  const labelMetode =
+    METODE_PEMBAYARAN_INDONESIA.find((m) => m.id === metodeBayar)?.label || "QRIS";
 
   return (
-    <div className="space-y-10">
-      {/* Status Akun & Profil Usaha Default */}
-      <div className="rounded-2xl border border-ink/10 bg-surface p-6 sm:p-8 shadow-card">
+    <div className="space-y-8">
+      {/* 1. Status Akun & Profil Usaha Default */}
+      <div className="rounded-2xl border border-ink/10 bg-surface p-6 shadow-card sm:p-8">
         {!authReady ? (
           <div className="h-24 animate-pulse rounded-xl bg-paperDark" />
         ) : !user ? (
@@ -136,14 +326,14 @@ export default function PaketLanggananClient() {
                 Masuk untuk menyimpan identitas toko &amp; riwayat usaha
               </h2>
               <p className="mt-2 font-body text-sm leading-relaxed text-muted">
-                Semua kalkulator tetap bisa langsung dipakai tanpa login. Dengan akun Google, data nota, buku kas, dan profil toko Anda tersimpan rapi dan dapat diakses dari perangkat mana saja.
+                Semua kalkulator tetap bisa langsung dipakai tanpa login. Dengan akun Google, data nota, buku kas, stok, dan profil toko tersimpan aman di cloud.
               </p>
             </div>
             <button
               type="button"
               onClick={() => void loginDenganGoogle()}
               disabled={authBusy}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-forest px-5 py-3 font-body text-sm font-semibold text-white shadow-sm transition hover:bg-forest-light disabled:opacity-50"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-forest-dark px-5 py-3 font-body text-sm font-semibold text-white shadow-sm transition hover:bg-forest disabled:opacity-50"
             >
               <LogIn className="h-4 w-4" />
               <span>{authBusy ? "Menghubungkan..." : "Masuk dengan Google"}</span>
@@ -201,7 +391,7 @@ export default function PaketLanggananClient() {
               <div className="flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-forest" />
                 <h3 className="font-display text-lg font-semibold text-ink">
-                  Identitas Toko Default (Otomatis Terisi di Generator Nota)
+                  Identitas Toko Default
                 </h3>
               </div>
 
@@ -338,7 +528,7 @@ export default function PaketLanggananClient() {
                 <button
                   type="submit"
                   disabled={savingProfil}
-                  className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-2.5 font-body text-sm font-semibold text-white shadow-sm transition hover:bg-forest-light disabled:opacity-50"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-forest-dark px-5 py-2.5 font-body text-sm font-semibold text-white shadow-sm transition hover:bg-forest disabled:opacity-50"
                 >
                   <Save className="h-4 w-4" />
                   <span>
@@ -347,7 +537,7 @@ export default function PaketLanggananClient() {
                 </button>
                 <Link
                   href="/generator-nota"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-ink/15 bg-paper px-4 py-2.5 font-body text-sm font-semibold text-ink transition hover:bg-paperDark"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-ink/15 bg-paper px-4 py-2.5 font-body text-sm font-semibold text-ink transition hover:bg-paperDark"
                 >
                   <span>Buka Generator Nota</span>
                   <ArrowRight className="h-4 w-4" />
@@ -358,13 +548,15 @@ export default function PaketLanggananClient() {
         )}
       </div>
 
-      {/* Perbandingan Paket Gratis vs Premium */}
-      <div>
+      {/* 2. Perbandingan Paket Gratis vs CuanKit Pro */}
+      <section aria-label="Paket CuanKit">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="section-kicker">Transparansi Paket</p>
-            <h2 className="mt-2 font-display text-2xl font-semibold text-ink sm:text-3xl">
-              Mulai gratis, kembangkan saat usaha makin ramai
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-forest">
+              CuanKit 2.0
+            </p>
+            <h2 className="mt-1 font-display text-2xl font-semibold text-ink sm:text-3xl">
+              Mulai gratis, upgrade ke Pro saat usaha berkembang
             </h2>
           </div>
 
@@ -376,9 +568,9 @@ export default function PaketLanggananClient() {
             <button
               type="button"
               onClick={() => setSiklus("bulanan")}
-              className={`rounded-lg px-3.5 py-2 font-body text-xs font-semibold transition ${
+              className={`min-h-[38px] rounded-lg px-3.5 font-body text-xs font-semibold transition ${
                 siklus === "bulanan"
-                  ? "bg-surface text-forest shadow-sm"
+                  ? "bg-surface text-forest-dark shadow-sm"
                   : "text-muted hover:text-ink"
               }`}
             >
@@ -387,20 +579,20 @@ export default function PaketLanggananClient() {
             <button
               type="button"
               onClick={() => setSiklus("tahunan")}
-              className={`rounded-lg px-3.5 py-2 font-body text-xs font-semibold transition ${
+              className={`min-h-[38px] rounded-lg px-3.5 font-body text-xs font-semibold transition ${
                 siklus === "tahunan"
-                  ? "bg-surface text-forest shadow-sm"
+                  ? "bg-surface text-forest-dark shadow-sm"
                   : "text-muted hover:text-ink"
               }`}
             >
-              Tahunan (Hemat 20%)
+              Tahunan (Hemat {formatRupiah(HEMAT_TAHUNAN)})
             </button>
           </div>
         </div>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
           {/* Paket Gratis */}
-          <div className="flex flex-col justify-between rounded-2xl border border-ink/10 bg-surface p-6 sm:p-8 shadow-card">
+          <div className="flex flex-col justify-between rounded-2xl border border-ink/10 bg-surface p-6 shadow-card sm:p-8">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-xl font-semibold text-ink">
@@ -413,7 +605,7 @@ export default function PaketLanggananClient() {
                 )}
               </div>
               <p className="mt-2 font-body text-sm text-muted">
-                Cocok untuk pemula, warung rumahan, dan usaha yang baru merapikan hitungan modal.
+                Semua kalkulator HPP, BEP, target cuan, serta pencatatan kas dan nota dasar untuk memulai usaha.
               </p>
               <div className="mt-5 border-y border-ink/10 py-4">
                 <p className="font-mono text-3xl font-bold tabular-nums text-ink">
@@ -449,8 +641,8 @@ export default function PaketLanggananClient() {
 
             <div className="mt-7 pt-4">
               <Link
-                href="/generator-nota"
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-forest bg-forest-soft px-4 py-3 font-body text-sm font-semibold text-forest transition hover:bg-forest hover:text-white"
+                href="/kalkulator-hpp#kalkulator"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-forest bg-forest-soft px-4 py-3 font-body text-sm font-semibold text-forest transition hover:bg-forest hover:text-white"
               >
                 <span>Gunakan Fitur Gratis Sekarang</span>
                 <ArrowRight className="h-4 w-4" />
@@ -459,34 +651,40 @@ export default function PaketLanggananClient() {
           </div>
 
           {/* Paket Pro */}
-          <div className="flex flex-col justify-between rounded-2xl border border-brass/40 bg-surface p-6 sm:p-8 shadow-card">
+          <div
+            id="checkout-pro-panel"
+            className="flex flex-col justify-between rounded-2xl border border-forest/40 bg-surface p-6 shadow-card sm:p-8"
+          >
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-xl font-semibold text-ink">
                   CuanKit Pro
                 </h3>
-                {plan === "premium" && (
-                  <span className="font-mono text-xs font-semibold text-forest">
-                    Paket Aktif
-                  </span>
-                )}
+                <span className="font-mono text-xs font-semibold text-forest">
+                  {plan === "premium" ? "Paket Aktif" : "Rekomendasi UMKM"}
+                </span>
               </div>
               <p className="mt-2 font-body text-sm text-muted">
-                Untuk usaha dengan transaksi harian rutin yang butuh laporan lengkap, stok tak terbatas, dan analisis AI.
+                Laporan keuangan lanjutan, riwayat transaksi penuh, ekspor CSV tanpa batas, dan backup data JSON sekali klik.
               </p>
               <div className="mt-5 border-y border-ink/10 py-4">
                 <p className="font-mono text-3xl font-bold tabular-nums text-ink">
                   {formatRupiah(hargaTampil)}
                   <span className="ml-1.5 font-body text-xs font-normal text-muted">
-                    / bulan {siklus === "tahunan" ? `(${formatRupiah(HARGA_PREMIUM_TAHUNAN)}/thn)` : ""}
+                    / {siklus === "bulanan" ? "bulan" : "tahun"}
                   </span>
                 </p>
+                {siklus === "tahunan" && (
+                  <p className="mt-1 font-mono text-xs text-forest">
+                    Setara {formatRupiah(Math.round(HARGA_PREMIUM_TAHUNAN / 12))} / bulan · Hemat 2 bulan
+                  </p>
+                )}
               </div>
 
               <ul className="mt-5 space-y-3">
                 {DAFTAR_FITUR_PAKET.map((f) => (
                   <li key={f.id} className="flex items-start gap-2.5 text-sm">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-brass" />
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
                     <div>
                       <span className="font-body font-medium text-ink">
                         {f.nama}
@@ -499,52 +697,175 @@ export default function PaketLanggananClient() {
             </div>
 
             <div className="mt-7 space-y-3 border-t border-ink/10 pt-5">
-              <div className="rounded-xl border border-brass/30 bg-brass-soft p-4">
-                <div className="flex items-start gap-2.5">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-brass" />
-                  <div className="space-y-1 font-body text-xs leading-relaxed text-ink">
-                    <p className="font-semibold">
-                      Pembayaran Otomatis Sedang Dalam Tahap Integrasi
-                    </p>
-                    <p className="text-muted">
-                      CuanKit menyiapkan kanal pembayaran lokal Indonesia (QRIS, Virtual Account, &amp; Dompet Digital) agar aktivasi paket Pro aman dan otomatis tanpa konfirmasi manual.
-                    </p>
-                  </div>
+              <div>
+                <p className="font-body text-xs font-semibold text-ink">
+                  Pilih Metode Pembayaran
+                </p>
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {METODE_PEMBAYARAN_INDONESIA.map((m) => {
+                    const aktif = metodeBayar === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setMetodeBayar(m.id)}
+                        className={`rounded-xl border px-3 py-2.5 text-left transition ${
+                          aktif
+                            ? "border-forest bg-forest-soft"
+                            : "border-ink/10 bg-paper hover:border-forest/30"
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 font-body text-xs font-semibold text-ink">
+                          <CreditCard className="h-3.5 w-3.5 text-forest" />
+                          <span>{m.label}</span>
+                        </div>
+                        <p className="mt-0.5 font-body text-[11px] text-muted">
+                          {m.contoh}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {METODE_PEMBAYARAN_INDONESIA.map((m) => (
-                  <div
-                    key={m.id}
-                    className="rounded-xl border border-ink/10 bg-paper px-3 py-2.5"
-                  >
-                    <div className="flex items-center gap-1.5 font-body text-xs font-semibold text-ink">
-                      <CreditCard className="h-3.5 w-3.5 text-forest" />
-                      <span>{m.label}</span>
-                    </div>
-                    <p className="mt-0.5 font-body text-[11px] text-muted">
-                      {m.contoh}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <a
-                href={mailtoKontak(
-                  `Pendaftaran Akses Awal CuanKit Pro (${siklus}) - ${user?.email || "UMKM"}`
-                )}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-4 py-3 font-body text-sm font-semibold text-white transition hover:bg-forest"
+              <button
+                type="button"
+                disabled={checkoutBusy}
+                onClick={() => void handleAktifkanPro()}
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-forest-dark px-4 py-3 font-body text-sm font-semibold text-white transition hover:bg-forest disabled:opacity-50"
               >
-                <span>Ajukan Akses Awal CuanKit Pro</span>
+                <span>
+                  {checkoutBusy
+                    ? "Memeriksa Jalur Pembayaran..."
+                    : `Aktifkan CuanKit Pro (${labelMetode})`}
+                </span>
                 <ArrowRight className="h-4 w-4" />
-              </a>
+              </button>
+
+              {checkoutError && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-ledger/20 bg-ledger/5 px-3.5 py-2.5 font-body text-xs text-ledger"
+                >
+                  {checkoutError}
+                </p>
+              )}
+
+              {checkoutInfo && (
+                <div
+                  role="status"
+                  className="space-y-2.5 rounded-xl border border-forest/25 bg-forest-soft p-4"
+                >
+                  <div className="flex items-start gap-2">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
+                    <div className="font-body text-xs leading-relaxed text-ink">
+                      <p className="font-semibold">
+                        {checkoutInfo.itemNama} ·{" "}
+                        <span className="font-mono tabular-nums">
+                          {formatRupiah(checkoutInfo.nominal)}
+                        </span>
+                      </p>
+                      <p className="mt-0.5 text-muted">{checkoutInfo.pesan}</p>
+                    </div>
+                  </div>
+                  <a
+                    href={mailtoKontak(
+                      `Aktivasi CuanKit Pro (${siklus}, ${labelMetode}) - ${user?.email || "UMKM"}`
+                    )}
+                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-forest px-4 py-2 font-body text-xs font-semibold text-white transition hover:bg-forest-dark"
+                  >
+                    <Mail className="h-3.5 w-3.5" />
+                    <span>Kirim Permintaan Aktivasi Resmi</span>
+                  </a>
+                </div>
+              )}
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/* 3. Fitur Pro: Backup Data Usaha (.JSON) */}
+      <section
+        aria-label="Backup Data Usaha"
+        className="rounded-2xl border border-ink/10 bg-surface p-6 shadow-card"
+      >
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="max-w-xl">
+            <div className="flex items-center gap-2 font-mono text-xs font-semibold text-forest">
+              {bolehBackup ? (
+                <Download className="h-4 w-4" />
+              ) : (
+                <Lock className="h-4 w-4" />
+              )}
+              <span>Fitur CuanKit Pro · Cadangan Data</span>
+            </div>
+            <h3 className="mt-1 font-display text-lg font-semibold text-ink">
+              Backup Seluruh Data Usaha (.JSON)
+            </h3>
+            <p className="mt-1 font-body text-xs leading-relaxed text-muted">
+              Simpan salinan lengkap buku kas, nota, daftar stok, mutasi, utang-piutang, resep produksi, dan catatan usaha ke perangkat Anda.
+            </p>
+          </div>
+
+          {bolehBackup ? (
+            <button
+              type="button"
+              disabled={backupBusy}
+              onClick={() => void handleUnduhBackupData()}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-forest px-5 py-2.5 font-body text-xs font-semibold text-white transition hover:bg-forest-dark disabled:opacity-50"
+            >
+              <Download className="h-4 w-4" />
+              <span>{backupBusy ? "Menyiapkan..." : "Unduh Backup (.JSON)"}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={checkoutBusy}
+              onClick={() => void sorotDanAktifkanPro()}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-forest bg-forest-soft px-4 py-2.5 font-body text-xs font-semibold text-forest transition hover:bg-forest hover:text-white"
+            >
+              <Lock className="h-4 w-4" />
+              <span>Tersedia di CuanKit Pro</span>
+            </button>
+          )}
+        </div>
+
+        {backupStatus && (
+          <p
+            role={backupStatus.tipe === "error" ? "alert" : "status"}
+            className={`mt-4 rounded-xl px-4 py-2.5 font-body text-xs font-medium ${
+              backupStatus.tipe === "error"
+                ? "border border-ledger/20 bg-ledger/5 text-ledger"
+                : "border border-forest/20 bg-forest-soft text-forest"
+            }`}
+          >
+            {backupStatus.teks}
+          </p>
+        )}
+      </section>
+
+      {/* 4. Pintasan Produk Digital & Halaman Terkait */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Link
+          href="/produk-digital"
+          className="flex items-center justify-between rounded-2xl border border-forest/30 bg-forest-soft/50 p-4 transition hover:border-forest"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest text-white">
+              <FileSpreadsheet className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="font-body text-sm font-semibold text-ink">
+                Produk Digital
+              </p>
+              <p className="font-body text-xs text-muted">
+                Template HPP &amp; pembukuan
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 text-forest" />
+        </Link>
+
         <Link
           href="/usaha-saya"
           className="flex items-center justify-between rounded-2xl border border-ink/10 bg-surface p-4 transition hover:border-forest/30"
@@ -554,8 +875,12 @@ export default function PaketLanggananClient() {
               <Briefcase className="h-4 w-4" />
             </div>
             <div>
-              <p className="font-body text-sm font-semibold text-ink">Usaha Saya</p>
-              <p className="font-body text-xs text-muted">Catatan HPP &amp; target tersimpan</p>
+              <p className="font-body text-sm font-semibold text-ink">
+                Usaha Saya
+              </p>
+              <p className="font-body text-xs text-muted">
+                Catatan HPP &amp; target tersimpan
+              </p>
             </div>
           </div>
           <ArrowRight className="h-4 w-4 text-muted" />
@@ -570,8 +895,12 @@ export default function PaketLanggananClient() {
               <BookOpen className="h-4 w-4" />
             </div>
             <div>
-              <p className="font-body text-sm font-semibold text-ink">Edukasi UMKM</p>
-              <p className="font-body text-xs text-muted">Panduan HPP, harga jual &amp; usaha</p>
+              <p className="font-body text-sm font-semibold text-ink">
+                Edukasi UMKM
+              </p>
+              <p className="font-body text-xs text-muted">
+                Panduan HPP, harga jual &amp; usaha
+              </p>
             </div>
           </div>
           <ArrowRight className="h-4 w-4 text-muted" />

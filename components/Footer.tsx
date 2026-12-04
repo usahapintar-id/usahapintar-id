@@ -18,6 +18,12 @@ export default function Footer() {
           aria-label="Tautan footer"
           className="flex flex-wrap items-center gap-x-5 gap-y-2 font-body text-xs font-medium text-muted"
         >
+          <Link href="/produk-digital" className="transition hover:text-forest">
+            Produk Digital
+          </Link>
+          <Link href="/paket" className="transition hover:text-forest">
+            Paket Pro
+          </Link>
           <Link href="/artikel" className="transition hover:text-forest">
             Edukasi
           </Link>

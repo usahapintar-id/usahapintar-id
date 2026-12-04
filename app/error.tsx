@@ -12,7 +12,7 @@ export default function HalamanError({ error, reset }: { error: Error & { digest
   return (
     <main className="px-6 py-20">
       <div className="mx-auto max-w-xl text-center">
-        <span className="font-mono text-xs uppercase tracking-widest text-brass">Terjadi kesalahan</span>
+        <span className="font-mono text-xs uppercase tracking-widest text-forest">Terjadi kesalahan</span>
         <h1 className="mt-3 font-display text-3xl font-semibold text-ink sm:text-4xl">Halaman ini gagal dimuat</h1>
         <p className="mt-3 font-body text-sm text-muted">
           Ada masalah di sisi kami. Data yang sudah kamu simpan di Usaha Saya tetap aman di perangkat ini. Coba muat ulang halamannya.

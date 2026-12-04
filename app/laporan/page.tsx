@@ -7,9 +7,10 @@ import { denganOG } from "@/lib/metadata";
 
 export const metadata: Metadata = denganOG({
   alternates: { canonical: "/laporan" },
-  title: "Laporan Usaha",
+  title: "Laporan Keuangan & Pembukuan UMKM",
   description:
-    "Pantau pemasukan, pengeluaran, saldo, grafik arus kas, nilai stok, serta piutang dan utang usaha.",
+    "Pantau pemasukan, pengeluaran, rasio biaya, margin keuntungan usaha, nilai modal stok, serta piutang dan utang dalam satu laporan pembukuan UMKM.",
+  keywords: ["pembukuan UMKM", "laporan keuangan UMKM", "keuntungan usaha", "arus kas"],
 });
 
 export default function LaporanPage() {

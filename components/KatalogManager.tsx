@@ -223,8 +223,9 @@ export default function KatalogManager() {
     };
   }, [authReady, user]);
 
-  const storeAktif = user ? storeCloud : storeTamu;
-  const productsAktif = user ? productsCloud : productsTamu;
+  const isCloudReady = Boolean(user && user.emailVerified);
+  const storeAktif = isCloudReady ? storeCloud : storeTamu;
+  const productsAktif = isCloudReady ? productsCloud : productsTamu;
   const plan = profile?.plan ?? "gratis";
   const fiturKatalogPenuh = cekAksesFitur(plan, "katalog_digital_ekstra");
   const bolehTambahProduk =
@@ -318,7 +319,7 @@ export default function KatalogManager() {
       ? storeAktif.slug
       : buatSlugDariNama(storeForm.slug || storeForm.storeName);
 
-    if (!user) {
+    if (!isCloudReady || !user) {
       const tokoLokal: CatalogStoreRecord = {
         id: slugBersih,
         ownerId: "tamu",
@@ -395,7 +396,7 @@ export default function KatalogManager() {
       return;
     }
 
-    if (!user) {
+    if (!isCloudReady || !user) {
       if (editingProductId) {
         const updated = productsTamu.map((p) =>
           p.id === editingProductId ? { ...p, ...productForm } : p
@@ -461,7 +462,7 @@ export default function KatalogManager() {
 
   async function konfirmasiHapusProduk(id: string) {
     setHapusKonfirmasiId(null);
-    if (!user) {
+    if (!isCloudReady || !user) {
       const updated = productsTamu.filter((p) => p.id !== id);
       setProductsTamu(updated);
       simpanKatalogLokal(storeAktif, updated);
@@ -731,7 +732,7 @@ export default function KatalogManager() {
               </h2>
             </div>
             <span className="font-mono text-[11px] font-semibold text-forest">
-              {storeAktif && user ? "Aktif" : "Pratinjau"}
+              {storeAktif && isCloudReady ? "Aktif" : "Pratinjau"}
             </span>
           </div>
 
@@ -1269,12 +1270,12 @@ export default function KatalogManager() {
           </div>
 
           {!fiturKatalogPenuh && (
-            <div className="flex flex-col justify-between gap-3 rounded-xl border border-brass/30 bg-brass-soft px-4 py-3 sm:flex-row sm:items-center">
-              <div className="flex items-center gap-2 text-xs text-ink">
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-forest/25 bg-forest-soft px-4 py-3 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-2 text-xs text-forest-dark">
                 {bolehTambahProduk ? (
-                  <Crown className="h-4 w-4 shrink-0 text-brass" />
+                  <Crown className="h-4 w-4 shrink-0 text-forest" />
                 ) : (
-                  <Lock className="h-4 w-4 shrink-0 text-brass" />
+                  <Lock className="h-4 w-4 shrink-0 text-forest" />
                 )}
                 <span>
                   Etalase Gratis mencakup hingga {BATAS_PRODUK_KATALOG_GRATIS}{" "}

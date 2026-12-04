@@ -19,7 +19,7 @@ export default function NotFound() {
       <Header />
       <section className="px-6 py-20">
         <div className="mx-auto max-w-xl text-center">
-          <span className="font-mono text-xs uppercase tracking-widest text-brass">Error 404</span>
+          <span className="font-mono text-xs uppercase tracking-widest text-forest">Error 404</span>
           <h1 className="mt-3 font-display text-3xl font-semibold text-ink sm:text-4xl">Halaman ini tidak ditemukan</h1>
           <p className="mt-3 font-body text-sm text-muted">
             Alamatnya mungkin salah ketik, atau halamannya sudah dipindahkan. Coba salah satu jalan pintas ini:

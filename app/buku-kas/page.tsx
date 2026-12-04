@@ -7,9 +7,10 @@ import { denganOG } from "@/lib/metadata";
 
 export const metadata: Metadata = denganOG({
   alternates: { canonical: "/buku-kas" },
-  title: "Buku Kas Harian UMKM",
+  title: "Buku Kas Harian & Pembukuan UMKM",
   description:
-    "Catat pemasukan dan pengeluaran usaha setiap hari, pantau saldo otomatis, lihat laporan harian hingga bulanan, dan ekspor laporan keuangan UMKM.",
+    "Pembukuan UMKM praktis: catat pemasukan dan pengeluaran harian, pantau saldo bersih dan keuntungan usaha otomatis, serta ekspor laporan kas.",
+  keywords: ["pembukuan UMKM", "buku kas harian", "keuntungan usaha", "arus kas UMKM"],
 });
 
 export default function BukuKasPage() {

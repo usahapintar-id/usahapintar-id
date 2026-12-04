@@ -173,8 +173,9 @@ export default function ManajemenStok() {
     };
   }, [authReady, user]);
 
-  const itemsAktif = user ? itemsCloud : itemsTamu;
-  const logsAktif = user ? logsCloud : logsTamu;
+  const isCloudReady = Boolean(user && user.emailVerified);
+  const itemsAktif = isCloudReady ? itemsCloud : itemsTamu;
+  const logsAktif = isCloudReady ? logsCloud : logsTamu;
   const plan = profile?.plan ?? "gratis";
   const fiturStokPenuh = cekAksesFitur(plan, "manajemen_stok_lengkap");
   const bolehTambahBarang =
@@ -232,7 +233,7 @@ export default function ManajemenStok() {
       return;
     }
 
-    if (!user) {
+    if (!isCloudReady || !user) {
       if (editingId) {
         const updated = itemsTamu.map((item) =>
           item.id === editingId
@@ -343,7 +344,7 @@ export default function ManajemenStok() {
     if (!mutasiTarget) return;
     setFeedback(null);
 
-    if (!user) {
+    if (!isCloudReady || !user) {
       const before = mutasiTarget.stock;
       let after = before;
       if (mutasiJenis === "masuk") {
@@ -433,7 +434,7 @@ export default function ManajemenStok() {
 
   async function konfirmasiHapusBarang(id: string) {
     setHapusKonfirmasiId(null);
-    if (!user) {
+    if (!isCloudReady || !user) {
       const updated = itemsTamu.filter((i) => i.id !== id);
       setItemsTamu(updated);
       simpanStokLokal(updated, logsTamu);
@@ -1302,9 +1303,9 @@ export default function ManajemenStok() {
               ) : (
                 <Link
                   href="/paket"
-                  className="inline-flex items-center gap-2 rounded-xl border border-brass/40 bg-brass-soft px-4 py-2.5 font-body text-xs font-semibold text-ink transition hover:border-brass"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-forest/30 bg-forest-soft px-4 py-2.5 font-body text-xs font-semibold text-forest-dark transition hover:border-forest"
                 >
-                  <Lock className="h-3.5 w-3.5 text-brass" />
+                  <Lock className="h-3.5 w-3.5 text-forest" />
                   <span>Barang Tak Terbatas &amp; CSV (Pro)</span>
                 </Link>
               )}
@@ -1312,9 +1313,9 @@ export default function ManajemenStok() {
           </div>
 
           {!fiturStokPenuh && (
-            <div className="flex flex-col justify-between gap-3 rounded-xl border border-brass/30 bg-brass-soft px-4 py-3 sm:flex-row sm:items-center">
-              <div className="flex items-center gap-2 text-xs text-ink">
-                <Crown className="h-4 w-4 shrink-0 text-brass" />
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-forest/25 bg-forest-soft px-4 py-3 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-2 text-xs text-forest-dark">
+                <Crown className="h-4 w-4 shrink-0 text-forest" />
                 <span>
                   Paket Gratis mencakup hingga {BATAS_BARANG_STOK_GRATIS} jenis barang. Upgrade ke{" "}
                   <strong>CuanKit Pro</strong> untuk item tak terbatas &amp; ekspor CSV.

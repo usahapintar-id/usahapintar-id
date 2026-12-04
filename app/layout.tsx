@@ -18,11 +18,20 @@ export const metadata: Metadata = {
     template: "%s | CuanKit",
   },
   description:
-    "Platform digital UMKM: catat buku kas, buat nota, kelola stok, utang piutang, kalkulator HPP, dan analisis usaha.",
+    "Platform digital UMKM: kalkulator HPP, penentu harga jual, titik impas BEP, hitung keuntungan usaha, pembukuan UMKM harian, dan generator nota.",
+  keywords: [
+    "kalkulator HPP",
+    "harga jual",
+    "BEP",
+    "keuntungan usaha",
+    "pembukuan UMKM",
+    "buku kas harian",
+    "generator nota",
+  ],
   openGraph: {
     title: "CuanKit — Tools Cerdas, Usaha Makin Cuan",
     description:
-      "Aplikasi bisnis praktis untuk UMKM: buku kas, nota penjualan, stok barang, HPP, dan analisis usaha.",
+      "Platform bisnis UMKM untuk hitung HPP, tentukan harga jual, pantau BEP, keuntungan usaha, dan pembukuan UMKM harian.",
     siteName: "CuanKit",
     locale: "id_ID",
     type: "website",

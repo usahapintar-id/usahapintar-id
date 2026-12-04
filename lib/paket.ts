@@ -1,12 +1,13 @@
-// Arsitektur paket langganan & kesiapan integrasi payment gateway Indonesia (CuanKit.id).
-// Tidak ada pembayaran palsu; modul ini memisahkan hak akses Gratis vs Premium
+// Arsitektur paket langganan & kesiapan integrasi payment gateway Indonesia (CuanKit 2.0).
+// Tidak ada pembayaran palsu; modul ini memisahkan hak akses Gratis vs Pro
 // serta menyediakan kontrak integrasi untuk payment gateway (Midtrans / Xendit / Duitku).
 
 export type PaketTier = "gratis" | "premium";
 
 export const BATAS_NOTA_GRATIS_BULANAN = 15;
-export const HARGA_PREMIUM_BULANAN = 49000;
-export const HARGA_PREMIUM_TAHUNAN = 468000;
+export const HARGA_PREMIUM_BULANAN = 19900;
+export const HARGA_PREMIUM_TAHUNAN = 199000;
+export const HEMAT_TAHUNAN = HARGA_PREMIUM_BULANAN * 12 - HARGA_PREMIUM_TAHUNAN;
 
 export type FiturCuanKit =
   | "kalkulator_hpp"
@@ -18,8 +19,8 @@ export type FiturCuanKit =
   | "buku_kas_laporan_lanjutan"
   | "manajemen_stok_lengkap"
   | "katalog_digital_ekstra"
-  | "asisten_ai"
-  | "ekspor_laporan_lanjutan";
+  | "ekspor_laporan_lanjutan"
+  | "backup_data";
 
 export interface RingkasanFiturPaket {
   id: FiturCuanKit;
@@ -33,8 +34,8 @@ export interface RingkasanFiturPaket {
 export const DAFTAR_FITUR_PAKET: RingkasanFiturPaket[] = [
   {
     id: "kalkulator_hpp",
-    nama: "Kalkulator HPP, BEP, Target Cuan & Simulasi",
-    deskripsi: "Semua alat hitung modal, biaya produksi, titik impas, gaji, dan pinjaman.",
+    nama: "Kalkulator HPP, BEP, Target Cuan & Analisis Usaha",
+    deskripsi: "Semua alat hitung modal, biaya produksi, titik impas, gaji, pinjaman, dan analisis kelayakan usaha.",
     gratis: "Tanpa batas",
     premium: "Tanpa batas",
     tersediaGratis: true,
@@ -49,34 +50,42 @@ export const DAFTAR_FITUR_PAKET: RingkasanFiturPaket[] = [
   },
   {
     id: "buku_kas_dasar",
-    nama: "Buku Kas Harian & Saldo Otomatis",
-    deskripsi: "Catat pemasukan dan pengeluaran harian beserta laporan periode.",
-    gratis: "Fitur pencatatan dasar",
-    premium: "Laporan lanjutan & ekspor penuh",
+    nama: "Buku Kas & Laporan Keuangan",
+    deskripsi: "Catat pemasukan dan pengeluaran harian serta pantau grafik dan rasio keuntungan usaha.",
+    gratis: "Pencatatan kas dasar",
+    premium: "Laporan lanjutan & riwayat lengkap",
     tersediaGratis: true,
   },
   {
     id: "manajemen_stok_lengkap",
-    nama: "Manajemen Stok & Peringatan Menipis",
-    deskripsi: "Kelola stok masuk/keluar, harga modal/jual, dan riwayat mutasi barang.",
+    nama: "Manajemen Stok & Utang-Piutang",
+    deskripsi: "Kelola stok masuk/keluar, peringatan stok menipis, serta catatan kasbon dan cicilan.",
     gratis: "Maksimal 25 jenis barang",
     premium: "Barang tak terbatas + ekspor CSV",
     tersediaGratis: true,
+  },
+  {
+    id: "ekspor_laporan_lanjutan",
+    nama: "Ekspor CSV & Laporan Siap Rekap",
+    deskripsi: "Unduh data buku kas, daftar stok, dan rekap transaksi ke format CSV untuk pembukuan lanjutan.",
+    gratis: "Belum termasuk",
+    premium: "Ekspor CSV tanpa batas",
+    tersediaGratis: false,
+  },
+  {
+    id: "backup_data",
+    nama: "Backup Data Usaha Lengkap",
+    deskripsi: "Cadangkan seluruh data kas, nota, stok, utang-piutang, dan resep ke file JSON kapan saja.",
+    gratis: "Belum termasuk",
+    premium: "Backup penuh sekali klik",
+    tersediaGratis: false,
   },
   {
     id: "katalog_digital_ekstra",
     nama: "Katalog Produk Digital & QR Code",
     deskripsi: "Halaman etalase online toko dengan tombol order langsung ke WhatsApp.",
     gratis: "Etalase dasar",
-    premium: "Produk ekstra & kustomisasi toko",
-    tersediaGratis: false,
-  },
-  {
-    id: "asisten_ai",
-    nama: "Asisten Analisis Usaha AI",
-    deskripsi: "Analisis otomatis arus kas, produk paling untung, dan rekomendasi efisiensi.",
-    gratis: "Belum termasuk",
-    premium: "Tersedia penuh",
+    premium: "Produk tanpa batas & kustomisasi toko",
     tersediaGratis: false,
   },
 ];
@@ -141,17 +150,19 @@ export type MetodeBayarLangganan = "qris" | "virtual_account" | "ewallet";
 export type SiklusLangganan = "bulanan" | "tahunan";
 
 export interface CheckoutIntentPayload {
-  uid: string;
-  email: string;
-  siklus: SiklusLangganan;
+  itemTipe: "pro" | "produk";
+  itemId: string;
+  siklus?: SiklusLangganan;
   metode: MetodeBayarLangganan;
-  provider: PaymentGatewayProvider;
+  email?: string;
 }
 
 export interface CheckoutIntentResponse {
   tersedia: boolean;
-  provider: PaymentGatewayProvider;
+  provider: PaymentGatewayProvider | null;
+  itemNama: string;
   nominal: number;
+  metode: MetodeBayarLangganan;
   pesan: string;
   redirectUrl?: string;
 }

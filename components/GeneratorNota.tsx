@@ -286,10 +286,12 @@ export default function GeneratorNota() {
     e.preventDefault();
     setFeedback(null);
 
-    if (!user) {
+    if (!user || !user.emailVerified) {
       setFeedback({
         tipe: "error",
-        teks: "Silakan masuk dengan Google terlebih dahulu untuk menyimpan nota ke cloud.",
+        teks: !user
+          ? "Silakan masuk dengan Google terlebih dahulu untuk menyimpan nota ke cloud."
+          : "Email akun Anda belum terverifikasi. Gunakan akun Google terverifikasi untuk menyimpan nota ke cloud.",
       });
       return;
     }
@@ -1520,9 +1522,9 @@ export default function GeneratorNota() {
         )}
 
         {plan === "gratis" && (
-          <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-brass/30 bg-brass-soft px-4 py-3 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-2 text-xs text-ink">
-              <Crown className="h-4 w-4 shrink-0 text-brass" />
+          <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-forest/25 bg-forest-soft px-4 py-3 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2 text-xs text-forest-dark">
+              <Crown className="h-4 w-4 shrink-0 text-forest" />
               <span>
                 Butuh nota tanpa batas bulanan dan tanpa watermark? Lihat rincian{" "}
                 <strong>CuanKit Pro</strong>.

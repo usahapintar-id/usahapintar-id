@@ -6,15 +6,14 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   BookOpen,
-  Bot,
   Boxes,
   Calculator,
   Compass,
+  FileSpreadsheet,
   HandCoins,
   Home,
   LayoutGrid,
   Receipt,
-  SlidersHorizontal,
   Store,
   User,
   Wallet,
@@ -42,16 +41,18 @@ const navUtama = [
   },
 ];
 
-const alatCepat = [
-  { href: "/kalkulator-hpp#kalkulator", label: "Kalkulator HPP", icon: Calculator },
+const fiturUtama = [
+  { href: "/kalkulator-hpp#kalkulator", label: "Hitung HPP", icon: Calculator },
   { href: "/buku-kas", label: "Buku Kas", icon: Wallet },
   { href: "/generator-nota", label: "Buat Nota", icon: Receipt },
+  { href: "/analisis-usaha", label: "Analisis Usaha", icon: Compass },
+];
+
+const menuTambahan = [
   { href: "/stok", label: "Stok Barang", icon: Boxes },
   { href: "/utang-piutang", label: "Utang Piutang", icon: HandCoins },
-  { href: "/analisis-usaha", label: "Analisis Usaha", icon: Compass },
-  { href: "/skala-produksi", label: "Kalkulator Produksi", icon: SlidersHorizontal },
   { href: "/katalog", label: "Katalog Digital", icon: Store },
-  { href: "/asisten-ai", label: "Asisten AI", icon: Bot },
+  { href: "/produk-digital", label: "Produk Digital", icon: FileSpreadsheet },
 ];
 
 export default function AppSidebar() {
@@ -90,7 +91,7 @@ export default function AppSidebar() {
                 href={item.href}
                 className={`flex items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm font-medium transition-colors ${
                   active
-                    ? "bg-forest-soft font-semibold text-forest"
+                    ? "bg-forest-soft font-semibold text-forest-dark"
                     : "text-muted hover:bg-paperDark hover:text-ink"
                 }`}
               >
@@ -103,12 +104,13 @@ export default function AppSidebar() {
 
         <div className="mt-6 border-t border-ink/10 pt-4">
           <p className="px-3 font-body text-xs font-semibold text-muted">
-            Menu Tools
+            Fitur Utama
           </p>
           <div className="mt-2 space-y-0.5">
-            {alatCepat.map((item) => {
+            {fiturUtama.map((item) => {
               const baseHref = item.href.split("#")[0];
-              const active = pathname === baseHref || pathname.startsWith(`${baseHref}/`);
+              const active =
+                pathname === baseHref || pathname.startsWith(`${baseHref}/`);
               const Icon = item.icon;
               return (
                 <Link
@@ -116,7 +118,35 @@ export default function AppSidebar() {
                   href={item.href}
                   className={`flex items-center gap-2.5 rounded-xl px-3 py-2 font-body text-xs font-medium transition-colors ${
                     active
-                      ? "bg-forest-soft font-semibold text-forest"
+                      ? "bg-forest-soft font-semibold text-forest-dark"
+                      : "text-muted hover:bg-paperDark hover:text-ink"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-5 border-t border-ink/10 pt-4">
+          <p className="px-3 font-body text-xs font-semibold text-muted">
+            Menu Tambahan
+          </p>
+          <div className="mt-2 space-y-0.5">
+            {menuTambahan.map((item) => {
+              const baseHref = item.href.split("#")[0];
+              const active =
+                pathname === baseHref || pathname.startsWith(`${baseHref}/`);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 font-body text-xs font-medium transition-colors ${
+                    active
+                      ? "bg-forest-soft font-semibold text-forest-dark"
                       : "text-muted hover:bg-paperDark hover:text-ink"
                   }`}
                 >
@@ -135,7 +165,7 @@ export default function AppSidebar() {
           href="/artikel"
           className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-body text-xs font-medium transition-colors ${
             pathname.startsWith("/artikel")
-              ? "bg-forest-soft font-semibold text-forest"
+              ? "bg-forest-soft font-semibold text-forest-dark"
               : "text-muted hover:bg-paperDark hover:text-ink"
           }`}
         >

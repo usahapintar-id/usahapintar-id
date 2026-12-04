@@ -3,7 +3,16 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { collection, limit, onSnapshot, query, where } from "firebase/firestore";
-import { Bot, Download, Wallet } from "lucide-react";
+import {
+  Activity,
+  Calculator,
+  Compass,
+  Crown,
+  Download,
+  Lock,
+  Wallet,
+} from "lucide-react";
+import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
 import GrafikBukuKas from "@/components/GrafikBukuKas";
 import {
@@ -17,18 +26,117 @@ import {
 } from "@/lib/bukuKas";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { formatRupiah } from "@/lib/hitung";
-import { tanggalHariIniISO } from "@/lib/paket";
+import { cekAksesFitur, tanggalHariIniISO } from "@/lib/paket";
 import { bacaStokLokal, type InventoryItemRecord } from "@/lib/stok";
 import { bacaUtangLokal, type DebtRecord } from "@/lib/utangPiutang";
 
+interface EvaluasiKesehatanKas {
+  statusLabel: "Belum Ada Data" | "Surplus Sehat" | "Margin Tipis" | "Defisit";
+  statusWarna: string;
+  rasioBiayaPersen: number | null;
+  marginKasPersen: number | null;
+  rekomendasi: string[];
+}
+
+function evaluasiKesehatanUsaha(params: {
+  totalMasuk: number;
+  totalKeluar: number;
+  saldoBersih: number;
+  totalPiutang: number;
+  totalUtang: number;
+  nilaiModalStok: number;
+  jumlahTransaksi: number;
+}): EvaluasiKesehatanKas {
+  const {
+    totalMasuk,
+    totalKeluar,
+    saldoBersih,
+    totalPiutang,
+    totalUtang,
+    nilaiModalStok,
+    jumlahTransaksi,
+  } = params;
+
+  if (jumlahTransaksi === 0 || (totalMasuk === 0 && totalKeluar === 0)) {
+    return {
+      statusLabel: "Belum Ada Data",
+      statusWarna: "text-muted",
+      rasioBiayaPersen: null,
+      marginKasPersen: null,
+      rekomendasi: [
+        "Catat transaksi pemasukan dan pengeluaran harian pada periode ini agar rasio biaya dan margin kas dapat dihitung otomatis.",
+      ],
+    };
+  }
+
+  const rasioBiayaPersen =
+    totalMasuk > 0 ? Math.round((totalKeluar / totalMasuk) * 1000) / 10 : null;
+  const marginKasPersen =
+    totalMasuk > 0 ? Math.round((saldoBersih / totalMasuk) * 1000) / 10 : null;
+
+  let statusLabel: EvaluasiKesehatanKas["statusLabel"] = "Margin Tipis";
+  let statusWarna = "text-ink";
+
+  if (saldoBersih < 0 || (marginKasPersen !== null && marginKasPersen < 0)) {
+    statusLabel = "Defisit";
+    statusWarna = "text-ledger";
+  } else if (marginKasPersen !== null && marginKasPersen >= 20) {
+    statusLabel = "Surplus Sehat";
+    statusWarna = "text-forest";
+  }
+
+  const rekomendasi: string[] = [];
+
+  if (statusLabel === "Defisit") {
+    rekomendasi.push(
+      "Pengeluaran melebihi pemasukan pada periode ini. Tinjau ulang harga jual di Kalkulator HPP dan tahan belanja stok yang perputarannya lambat."
+    );
+  } else if (statusLabel === "Surplus Sehat") {
+    rekomendasi.push(
+      `Margin kas bersih terjaga di ${marginKasPersen}% (>= 20%). Pertimbangkan menyisihkan sebagian surplus untuk dana cadangan operasional atau stok barang laris.`
+    );
+  } else {
+    rekomendasi.push(
+      marginKasPersen !== null
+        ? `Margin kas bersih saat ini ${marginKasPersen}% (di bawah target sehat 20%). Evaluasi pos pengeluaran terbesar atau naikkan margin jual produk utama.`
+        : "Tercatat pengeluaran tanpa pemasukan pada periode ini. Pastikan seluruh penjualan harian ikut dicatat di Buku Kas."
+    );
+  }
+
+  if (totalPiutang > totalUtang && totalPiutang > 0) {
+    rekomendasi.push(
+      `Terdapat piutang pelanggan sebesar ${formatRupiah(totalPiutang)} yang belum tertagih. Kirim pengingat jatuh tempo agar perputaran kas tetap lancar.`
+    );
+  } else if (totalUtang > saldoBersih && totalUtang > 0) {
+    rekomendasi.push(
+      `Kewajiban utang belum lunas (${formatRupiah(totalUtang)}) lebih besar daripada saldo kas periode ini. Prioritaskan pembayaran utang terdekat.`
+    );
+  }
+
+  if (nilaiModalStok > 0 && totalMasuk > 0 && nilaiModalStok > totalMasuk * 1.5) {
+    rekomendasi.push(
+      "Modal yang tertahan di stok barang lebih dari 1,5x pemasukan periode ini. Fokus habiskan stok lama sebelum menambah varian baru."
+    );
+  }
+
+  return {
+    statusLabel,
+    statusWarna,
+    rasioBiayaPersen,
+    marginKasPersen,
+    rekomendasi,
+  };
+}
+
 export default function LaporanUsahaClient() {
-  const { user, authReady } = useFirebaseAuth();
+  const { user, profile, authReady } = useFirebaseAuth();
   const [periode, setPeriode] = useState<PeriodeLaporanKas>("bulanan");
   const [tanggalAcuan, setTanggalAcuan] = useState<string>(tanggalHariIniISO);
 
   const [txCloud, setTxCloud] = useState<CashTransactionRecord[]>([]);
   const [stokCloud, setStokCloud] = useState<InventoryItemRecord[]>([]);
   const [debtCloud, setDebtCloud] = useState<DebtRecord[]>([]);
+  const [loadingCloud, setLoadingCloud] = useState(false);
 
   const [txLokal, setTxLokal] = useState<CashTransactionRecord[]>([]);
   const [stokLokal, setStokLokal] = useState<InventoryItemRecord[]>([]);
@@ -45,8 +153,19 @@ export default function LaporanUsahaClient() {
       setTxCloud([]);
       setStokCloud([]);
       setDebtCloud([]);
+      setLoadingCloud(false);
       return;
     }
+
+    setLoadingCloud(true);
+    let txLoaded = false;
+    let stokLoaded = false;
+    let debtLoaded = false;
+    const cekSelesai = () => {
+      if (txLoaded && stokLoaded && debtLoaded) {
+        setLoadingCloud(false);
+      }
+    };
 
     const unsubTx = onSnapshot(
       query(
@@ -55,14 +174,24 @@ export default function LaporanUsahaClient() {
         limit(300)
       ),
       (snap) => {
-        setTxCloud(
-          snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<CashTransactionRecord, "id">),
-          }))
-        );
+        const rows = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<CashTransactionRecord, "id">),
+        }));
+        rows.sort((a, b) => {
+          const cmpDate = b.date.localeCompare(a.date);
+          if (cmpDate !== 0) return cmpDate;
+          return (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0);
+        });
+        setTxCloud(rows);
+        txLoaded = true;
+        cekSelesai();
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, "transactions")
+      (err) => {
+        txLoaded = true;
+        cekSelesai();
+        handleFirestoreError(err, OperationType.LIST, "transactions");
+      }
     );
 
     const unsubStok = onSnapshot(
@@ -78,8 +207,14 @@ export default function LaporanUsahaClient() {
             ...(d.data() as Omit<InventoryItemRecord, "id">),
           }))
         );
+        stokLoaded = true;
+        cekSelesai();
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, "inventory")
+      (err) => {
+        stokLoaded = true;
+        cekSelesai();
+        handleFirestoreError(err, OperationType.LIST, "inventory");
+      }
     );
 
     const unsubDebt = onSnapshot(
@@ -95,8 +230,14 @@ export default function LaporanUsahaClient() {
             ...(d.data() as Omit<DebtRecord, "id">),
           }))
         );
+        debtLoaded = true;
+        cekSelesai();
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, "debts")
+      (err) => {
+        debtLoaded = true;
+        cekSelesai();
+        handleFirestoreError(err, OperationType.LIST, "debts");
+      }
     );
 
     return () => {
@@ -106,9 +247,13 @@ export default function LaporanUsahaClient() {
     };
   }, [authReady, user]);
 
-  const txAktif = user ? txCloud : txLokal;
-  const stokAktif = user ? stokCloud : stokLokal;
-  const debtAktif = user ? debtCloud : debtLokal;
+  const isCloudReady = Boolean(user && user.emailVerified);
+  const plan = profile?.plan ?? "gratis";
+  const bolehEksporCSV = cekAksesFitur(plan, "ekspor_laporan_lanjutan");
+
+  const txAktif = isCloudReady ? txCloud : txLokal;
+  const stokAktif = isCloudReady ? stokCloud : stokLokal;
+  const debtAktif = isCloudReady ? debtCloud : debtLokal;
 
   const txTerfilter = useMemo(
     () => filterTransaksiByPeriode(txAktif, periode, tanggalAcuan),
@@ -150,8 +295,32 @@ export default function LaporanUsahaClient() {
     [stokAktif]
   );
 
+  const evaluasi = useMemo(
+    () =>
+      evaluasiKesehatanUsaha({
+        totalMasuk: ringkasan.totalMasuk,
+        totalKeluar: ringkasan.totalKeluar,
+        saldoBersih: ringkasan.saldoBersih,
+        totalPiutang,
+        totalUtang,
+        nilaiModalStok,
+        jumlahTransaksi: txTerfilter.length,
+      }),
+    [
+      ringkasan.totalMasuk,
+      ringkasan.totalKeluar,
+      ringkasan.saldoBersih,
+      totalPiutang,
+      totalUtang,
+      nilaiModalStok,
+      txTerfilter.length,
+    ]
+  );
+
   return (
     <div className="space-y-6">
+      <AuthAkunPanel ringkas />
+
       {/* Kontrol Periode & Ekspor */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-surface p-4">
         <div className="flex items-center gap-1 rounded-xl bg-paper p-1">
@@ -168,7 +337,7 @@ export default function LaporanUsahaClient() {
               onClick={() => setPeriode(p.id)}
               className={`min-h-[36px] rounded-lg px-3 font-body text-xs font-semibold transition ${
                 periode === p.id
-                  ? "bg-surface text-forest shadow-card"
+                  ? "bg-surface text-forest-dark shadow-card"
                   : "text-muted hover:text-ink"
               }`}
             >
@@ -189,20 +358,30 @@ export default function LaporanUsahaClient() {
             className="h-10 rounded-xl border border-ink/15 bg-paper px-3 font-mono text-xs text-ink focus:border-forest focus:outline-none"
           />
 
-          <button
-            type="button"
-            disabled={txTerfilter.length === 0}
-            onClick={() =>
-              eksporCSVBukuKas(
-                txTerfilter,
-                `Laporan-CuanKit-${periode}-${tanggalAcuan}`
-              )
-            }
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-ink/15 bg-surface px-3.5 font-body text-xs font-semibold text-ink transition hover:border-forest hover:text-forest disabled:opacity-40"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Ekspor CSV</span>
-          </button>
+          {bolehEksporCSV ? (
+            <button
+              type="button"
+              disabled={txTerfilter.length === 0}
+              onClick={() =>
+                eksporCSVBukuKas(
+                  txTerfilter,
+                  `Laporan-CuanKit-${periode}-${tanggalAcuan}`
+                )
+              }
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-forest px-3.5 font-body text-xs font-semibold text-white transition hover:bg-forest-dark disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Ekspor CSV</span>
+            </button>
+          ) : (
+            <Link
+              href="/paket"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-forest/30 bg-forest-soft px-3.5 font-body text-xs font-semibold text-forest-dark transition hover:border-forest"
+            >
+              <Lock className="h-3.5 w-3.5 text-forest" />
+              <span>Ekspor CSV (Pro)</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -210,32 +389,112 @@ export default function LaporanUsahaClient() {
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-ink/10 bg-surface p-4">
           <p className="font-body text-xs text-muted">Pemasukan</p>
-          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-forest">
-            {formatRupiah(ringkasan.totalMasuk)}
-          </p>
+          {loadingCloud ? (
+            <div className="mt-2 h-7 w-28 animate-pulse rounded bg-paperDark" />
+          ) : (
+            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-forest">
+              {formatRupiah(ringkasan.totalMasuk)}
+            </p>
+          )}
         </div>
         <div className="rounded-2xl border border-ink/10 bg-surface p-4">
           <p className="font-body text-xs text-muted">Pengeluaran</p>
-          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-ledger">
-            {formatRupiah(ringkasan.totalKeluar)}
-          </p>
+          {loadingCloud ? (
+            <div className="mt-2 h-7 w-28 animate-pulse rounded bg-paperDark" />
+          ) : (
+            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-ledger">
+              {formatRupiah(ringkasan.totalKeluar)}
+            </p>
+          )}
         </div>
         <div className="rounded-2xl border border-ink/10 bg-surface p-4">
           <p className="font-body text-xs text-muted">Saldo Periode</p>
-          <p
-            className={`mt-1 font-mono text-xl font-bold tabular-nums ${
-              ringkasan.saldoBersih >= 0 ? "text-ink" : "text-ledger"
-            }`}
-          >
-            {formatRupiah(ringkasan.saldoBersih)}
-          </p>
+          {loadingCloud ? (
+            <div className="mt-2 h-7 w-28 animate-pulse rounded bg-paperDark" />
+          ) : (
+            <p
+              className={`mt-1 font-mono text-xl font-bold tabular-nums ${
+                ringkasan.saldoBersih >= 0 ? "text-ink" : "text-ledger"
+              }`}
+            >
+              {formatRupiah(ringkasan.saldoBersih)}
+            </p>
+          )}
         </div>
       </div>
+
+      {/* Analisis Kesehatan Usaha (Rumus & Logika) */}
+      <section
+        aria-label="Analisis Kesehatan Usaha"
+        className="rounded-2xl border border-ink/10 bg-surface p-5 shadow-card sm:p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/10 pb-4">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-forest" />
+            <h2 className="font-display text-lg font-semibold text-ink">
+              Analisis Kesehatan Usaha
+            </h2>
+          </div>
+          <span className={`font-mono text-xs font-bold ${evaluasi.statusWarna}`}>
+            {evaluasi.statusLabel}
+          </span>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-paper p-3.5">
+            <p className="font-body text-xs text-muted">Rasio Biaya / Pemasukan</p>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-ink">
+              {evaluasi.rasioBiayaPersen !== null
+                ? `${evaluasi.rasioBiayaPersen}%`
+                : "—"}
+            </p>
+          </div>
+          <div className="rounded-xl bg-paper p-3.5">
+            <p className="font-body text-xs text-muted">Margin Kas Bersih</p>
+            <p
+              className={`mt-1 font-mono text-lg font-bold tabular-nums ${
+                evaluasi.marginKasPersen === null
+                  ? "text-muted"
+                  : evaluasi.marginKasPersen >= 0
+                  ? "text-forest"
+                  : "text-ledger"
+              }`}
+            >
+              {evaluasi.marginKasPersen !== null
+                ? `${evaluasi.marginKasPersen}%`
+                : "—"}
+            </p>
+          </div>
+          <div className="rounded-xl bg-paper p-3.5">
+            <p className="font-body text-xs text-muted">Posisi Piutang vs Utang</p>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-ink">
+              {formatRupiah(totalPiutang - totalUtang)}
+            </p>
+          </div>
+        </div>
+
+        <ul className="mt-4 space-y-2">
+          {evaluasi.rekomendasi.map((teks) => (
+            <li
+              key={teks}
+              className="font-body text-xs leading-relaxed text-ink/90 sm:text-sm"
+            >
+              • {teks}
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {/* Grafik Arus Kas */}
       <GrafikBukuKas
         data={titikGrafik}
-        judul={`Periode ${periode === "harian" ? "Harian" : periode === "mingguan" ? "Mingguan" : "Bulanan"}`}
+        judul={`Periode ${
+          periode === "harian"
+            ? "Harian"
+            : periode === "mingguan"
+            ? "Mingguan"
+            : "Bulanan"
+        }`}
       />
 
       {/* Posisi Aset & Kewajiban */}
@@ -279,11 +538,25 @@ export default function LaporanUsahaClient() {
           <span>Kelola Buku Kas</span>
         </Link>
         <Link
-          href="/asisten-ai"
-          className="inline-flex h-11 items-center gap-2 rounded-xl bg-forest px-4 font-body text-xs font-semibold text-white transition hover:bg-forest-light"
+          href="/kalkulator-hpp#kalkulator"
+          className="inline-flex h-11 items-center gap-2 rounded-xl border border-ink/15 bg-surface px-4 font-body text-xs font-semibold text-ink transition hover:border-forest hover:text-forest"
         >
-          <Bot className="h-4 w-4" />
-          <span>Analisis dengan Asisten AI</span>
+          <Calculator className="h-4 w-4 text-forest" />
+          <span>Hitung Ulang HPP</span>
+        </Link>
+        <Link
+          href="/analisis-usaha"
+          className="inline-flex h-11 items-center gap-2 rounded-xl bg-forest px-4 font-body text-xs font-semibold text-white transition hover:bg-forest-dark"
+        >
+          <Compass className="h-4 w-4" />
+          <span>Analisis Kelayakan Usaha</span>
+        </Link>
+        <Link
+          href="/paket"
+          className="inline-flex h-11 items-center gap-2 rounded-xl border border-forest/30 bg-forest-soft px-4 font-body text-xs font-semibold text-forest-dark transition hover:bg-forest hover:text-white"
+        >
+          <Crown className="h-4 w-4" />
+          <span>Backup Data &amp; Pro</span>
         </Link>
       </div>
     </div>

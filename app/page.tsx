@@ -4,22 +4,27 @@ import Footer from "@/components/Footer";
 import BerandaDashboard from "@/components/BerandaDashboard";
 
 export const metadata: Metadata = {
-  title: { absolute: "CuanKit — Tools Cerdas, Usaha Makin Cuan" },
+  title: {
+    absolute:
+      "CuanKit — Kalkulator HPP, Pembukuan UMKM & Pengukur Keuntungan Usaha",
+  },
   description:
-    "Platform digital UMKM: buku kas harian, nota penjualan, stok barang, utang piutang, kalkulator HPP, dan asisten analisis usaha.",
+    "Platform digital UMKM untuk menghitung HPP, menentukan harga jual dan BEP, memantau keuntungan usaha, mencatat pembukuan UMKM harian, dan membuat nota penjualan.",
   keywords: [
+    "kalkulator HPP",
+    "harga jual",
+    "BEP",
+    "keuntungan usaha",
+    "pembukuan UMKM",
     "aplikasi UMKM",
     "buku kas harian",
-    "kalkulator HPP",
     "generator nota",
-    "manajemen stok",
-    "analisis usaha",
   ],
   alternates: { canonical: "https://www.cuankit.id" },
   openGraph: {
     title: "CuanKit — Tools Cerdas, Usaha Makin Cuan",
     description:
-      "Kelola keuangan, stok, nota penjualan, HPP, dan analisis usaha UMKM dalam satu aplikasi praktis.",
+      "Kalkulator HPP, penentu harga jual, BEP, pembukuan UMKM harian, nota penjualan, dan analisis keuntungan usaha dalam satu aplikasi praktis.",
     url: "https://www.cuankit.id",
     siteName: "CuanKit",
     locale: "id_ID",
@@ -29,7 +34,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "CuanKit — Tools Cerdas, Usaha Makin Cuan",
     description:
-      "Kelola keuangan, stok, nota penjualan, HPP, dan analisis usaha UMKM dalam satu aplikasi.",
+      "Hitung HPP, harga jual, BEP, keuntungan usaha, dan pembukuan UMKM harian secara praktis.",
   },
 };
 
@@ -39,7 +44,7 @@ const websiteSchema = {
   name: "CuanKit",
   url: "https://www.cuankit.id",
   description:
-    "Platform digital UMKM untuk mengelola keuangan, stok, nota penjualan, HPP, dan analisis usaha.",
+    "Platform digital UMKM untuk kalkulator HPP, penentuan harga jual, BEP, keuntungan usaha, dan pembukuan UMKM harian.",
   inLanguage: "id-ID",
 };
 
@@ -50,7 +55,10 @@ const softwareSchema = {
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web",
   url: "https://www.cuankit.id",
-  offers: { "@type": "Offer", price: "0", priceCurrency: "IDR" },
+  offers: [
+    { "@type": "Offer", name: "Gratis", price: "0", priceCurrency: "IDR" },
+    { "@type": "Offer", name: "CuanKit Pro Bulanan", price: "19900", priceCurrency: "IDR" },
+  ],
 };
 
 export default function Home() {

@@ -110,7 +110,8 @@ export default function KalkulatorSkalaProduksi() {
     return () => unsub();
   }, [authReady, user]);
 
-  const recipesAktif = user ? recipesCloud : recipesTamu;
+  const isCloudReady = Boolean(user && user.emailVerified);
+  const recipesAktif = isCloudReady ? recipesCloud : recipesTamu;
 
   const hasil = useMemo(
     () =>
@@ -204,7 +205,7 @@ export default function KalkulatorSkalaProduksi() {
       return;
     }
 
-    if (!user) {
+    if (!isCloudReady || !user) {
       if (editingId) {
         const updated = recipesTamu.map((r) =>
           r.id === editingId ? { ...r, ...payload, ingredients: bahanValid } : r
@@ -270,7 +271,7 @@ export default function KalkulatorSkalaProduksi() {
 
   async function konfirmasiHapusResep(id: string) {
     setHapusKonfirmasiId(null);
-    if (!user) {
+    if (!isCloudReady || !user) {
       const updated = recipesTamu.filter((r) => r.id !== id);
       setRecipesTamu(updated);
       simpanResepLokal(updated);
