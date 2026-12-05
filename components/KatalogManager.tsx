@@ -226,17 +226,7 @@ export default function KatalogManager() {
       }
     );
 
-    if (!isProActive) {
-    return (
-      <ProFeatureGate
-        icon="store"
-        fiturNama="Katalog Digital & QR Code"
-        fiturDeskripsi="Buat halaman etalase toko online, tampilkan foto & harga produk, bagikan QR Code, dan terima pesanan langsung ke WhatsApp."
-      />
-    );
-  }
-
-  return () => {
+    return () => {
       unsubStore();
       unsubProducts();
     };
@@ -505,6 +495,16 @@ export default function KatalogManager() {
     } catch {
       // Abaikan jika clipboard diblokir browser
     }
+  }
+
+  if (!isProActive) {
+    return (
+      <ProFeatureGate
+        icon="store"
+        fiturNama="Katalog Digital & QR Code"
+        fiturDeskripsi="Buat halaman etalase toko online, tampilkan foto & harga produk, bagikan QR Code, dan terima pesanan langsung ke WhatsApp."
+      />
+    );
   }
 
   return (

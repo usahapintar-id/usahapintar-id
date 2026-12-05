@@ -205,15 +205,75 @@ ok("UI profil menampilkan foto Google (UserAvatar), nama, email, status Gratis/P
 // ---- Hak akses Gratis vs Pro & penurunan otomatis saat masa berlaku habis ----
 const sekarangMs = Date.UTC(2026, 11, 4, 12, 0, 0);
 const evalBaru = evaluasiStatusLangganan({ plan: "gratis", subscriptionStatus: "none", subscriptionStartAt: null, subscriptionEndAt: null }, sekarangMs);
-ok("Pengguna baru otomatis Gratis & fitur Pro terkunci", evalBaru.effectivePlan === "gratis" && !evalBaru.isProActive && cekAksesFitur(evalBaru.effectivePlan, "kalkulator_hpp") && cekAksesFitur(evalBaru.effectivePlan, "buku_kas_dasar") && !cekAksesFitur(evalBaru.effectivePlan, "backup_data") && !cekAksesFitur(evalBaru.effectivePlan, "ekspor_laporan_lanjutan"));
+ok(
+  "Pengguna baru otomatis Gratis: fitur Gratis terbuka & seluruh fitur Pro terkunci",
+  evalBaru.effectivePlan === "gratis" &&
+    !evalBaru.isProActive &&
+    cekAksesFitur(evalBaru.effectivePlan, "kalkulator_hpp") &&
+    cekAksesFitur(evalBaru.effectivePlan, "kalkulator_bep") &&
+    cekAksesFitur(evalBaru.effectivePlan, "simulasi_usaha") &&
+    cekAksesFitur(evalBaru.effectivePlan, "artikel_panduan") &&
+    cekAksesFitur(evalBaru.effectivePlan, "generator_nota_buat") &&
+    !cekAksesFitur(evalBaru.effectivePlan, "buku_kas_dasar") &&
+    !cekAksesFitur(evalBaru.effectivePlan, "generator_nota_tanpa_batas") &&
+    !cekAksesFitur(evalBaru.effectivePlan, "utang_piutang_dasar") &&
+    !cekAksesFitur(evalBaru.effectivePlan, "manajemen_stok_lengkap") &&
+    !cekAksesFitur(evalBaru.effectivePlan, "katalog_digital_ekstra") &&
+    !cekAksesFitur(evalBaru.effectivePlan, "ekspor_laporan_lanjutan") &&
+    !cekAksesFitur(evalBaru.effectivePlan, "backup_data") &&
+    hitungStatusKuotaNota(evalBaru.effectivePlan, 0).bolehBuat === false
+);
 
 const evalProAktif = evaluasiStatusLangganan({ plan: "premium", subscriptionStatus: "active", subscriptionStartAt: new Date(sekarangMs - 86_400_000), subscriptionEndAt: new Date(sekarangMs + 5 * 86_400_000) }, sekarangMs);
-ok("Pengguna Pro aktif dapat mengakses seluruh fitur premium tanpa batas nota", evalProAktif.effectivePlan === "premium" && evalProAktif.isProActive && evalProAktif.sisaHari === 5 && cekAksesFitur(evalProAktif.effectivePlan, "backup_data") && cekAksesFitur(evalProAktif.effectivePlan, "ekspor_laporan_lanjutan") && hitungStatusKuotaNota(evalProAktif.effectivePlan, 25).bolehBuat);
+ok(
+  "Pengguna Pro aktif dapat mengakses seluruh fitur premium & simpan riwayat nota tanpa batas",
+  evalProAktif.effectivePlan === "premium" &&
+    evalProAktif.isProActive &&
+    evalProAktif.sisaHari === 5 &&
+    cekAksesFitur(evalProAktif.effectivePlan, "buku_kas_dasar") &&
+    cekAksesFitur(evalProAktif.effectivePlan, "generator_nota_tanpa_batas") &&
+    cekAksesFitur(evalProAktif.effectivePlan, "manajemen_stok_lengkap") &&
+    cekAksesFitur(evalProAktif.effectivePlan, "katalog_digital_ekstra") &&
+    cekAksesFitur(evalProAktif.effectivePlan, "ekspor_laporan_lanjutan") &&
+    cekAksesFitur(evalProAktif.effectivePlan, "backup_data") &&
+    hitungStatusKuotaNota(evalProAktif.effectivePlan, 25).bolehBuat
+);
 
 const evalKedaluwarsa = evaluasiStatusLangganan({ plan: "premium", subscriptionStatus: "active", subscriptionStartAt: new Date(sekarangMs - 40 * 86_400_000), subscriptionEndAt: new Date(sekarangMs - 1000) }, sekarangMs);
-ok("Jika masa langganan berakhir, akses otomatis kembali Gratis dan fitur Pro terkunci", evalKedaluwarsa.effectivePlan === "gratis" && evalKedaluwarsa.isExpired && !evalKedaluwarsa.isProActive && !cekAksesFitur(evalKedaluwarsa.effectivePlan, "backup_data") && hitungStatusKuotaNota(evalKedaluwarsa.effectivePlan, 15).bolehBuat === false);
+ok(
+  "Jika masa langganan berakhir, akses otomatis kembali Gratis dan fitur Pro terkunci",
+  evalKedaluwarsa.effectivePlan === "gratis" &&
+    evalKedaluwarsa.isExpired &&
+    !evalKedaluwarsa.isProActive &&
+    cekAksesFitur(evalKedaluwarsa.effectivePlan, "kalkulator_hpp") &&
+    cekAksesFitur(evalKedaluwarsa.effectivePlan, "generator_nota_buat") &&
+    !cekAksesFitur(evalKedaluwarsa.effectivePlan, "buku_kas_dasar") &&
+    !cekAksesFitur(evalKedaluwarsa.effectivePlan, "manajemen_stok_lengkap") &&
+    !cekAksesFitur(evalKedaluwarsa.effectivePlan, "katalog_digital_ekstra") &&
+    !cekAksesFitur(evalKedaluwarsa.effectivePlan, "backup_data") &&
+    hitungStatusKuotaNota(evalKedaluwarsa.effectivePlan, 15).bolehBuat === false
+);
 
-ok("Seluruh komponen hak akses memakai effectivePlan & panel admin manual tersedia", ["components/NotificationBell.tsx", "components/Header.tsx", "components/BerandaDashboard.tsx", "components/AuthAkunPanel.tsx", "components/BukuKasHarian.tsx", "components/LaporanUsahaClient.tsx", "components/ManajemenStok.tsx", "components/GeneratorNota.tsx", "components/KatalogManager.tsx", "components/PaketLanggananClient.tsx"].every((f) => baca(f).includes("effectivePlan")) && existsSync("lib/adminLangganan.ts") && existsSync("components/AdminLanggananPanel.tsx"));
+ok(
+  "Firestore rules mengunci semua koleksi Pro dengan isProAccount()",
+  rulesSrc.includes("function isProAccount()") &&
+    rulesSrc.includes("match /invoices/{invoiceId}") &&
+    rulesSrc.includes("match /transactions/{transactionId}") &&
+    rulesSrc.includes("match /inventory/{itemId}") &&
+    rulesSrc.includes("match /debts/{debtId}") &&
+    rulesSrc.includes("match /catalogStores/{slug}") &&
+    (rulesSrc.match(/isProAccount\(\)/g) ?? []).length >= 20
+);
+
+ok(
+  "Seluruh halaman Pro memakai ProFeatureGate & listener terlindungi isProActive",
+  ["components/BukuKasHarian.tsx", "components/ManajemenStok.tsx", "components/KatalogManager.tsx", "components/LaporanUsahaClient.tsx", "components/UtangPiutangManager.tsx"].every(
+    (f) => baca(f).includes("ProFeatureGate") && baca(f).includes("isProActive") && baca(f).includes("effectivePlan")
+  ) &&
+    ["components/NotificationBell.tsx", "components/Header.tsx", "components/BerandaDashboard.tsx", "components/AuthAkunPanel.tsx", "components/GeneratorNota.tsx", "components/PaketLanggananClient.tsx"].every((f) => baca(f).includes("effectivePlan")) &&
+    existsSync("lib/adminLangganan.ts") &&
+    existsSync("components/AdminLanggananPanel.tsx")
+);
 
 console.log(gagal === 0 ? "\nSEMUA TES LULUS" : `\n${gagal} TES GAGAL`);
 process.exit(gagal ? 1 : 0);

@@ -189,17 +189,7 @@ export default function LaporanUsahaClient() {
         rows.sort((a, b) => {
           const cmpDate = b.date.localeCompare(a.date);
           if (cmpDate !== 0) return cmpDate;
-          if (!isProActive) {
-    return (
-      <ProFeatureGate
-        icon="barChart"
-        fiturNama="Laporan Keuangan & Fitur Lanjutan"
-        fiturDeskripsi="Lihat grafik pemasukan vs pengeluaran, rasio biaya, margin kas bersih, nilai modal stok, evaluasi kesehatan usaha, dan ekspor CSV."
-      />
-    );
-  }
-
-  return (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0);
+          return (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0);
         });
         setTxCloud(rows);
         txLoaded = true;
@@ -333,6 +323,16 @@ export default function LaporanUsahaClient() {
       txTerfilter.length,
     ]
   );
+
+  if (!isProActive) {
+    return (
+      <ProFeatureGate
+        icon="barChart"
+        fiturNama="Laporan Keuangan & Fitur Lanjutan"
+        fiturDeskripsi="Lihat grafik pemasukan vs pengeluaran, rasio biaya, margin kas bersih, nilai modal stok, evaluasi kesehatan usaha, dan ekspor CSV."
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

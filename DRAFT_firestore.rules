@@ -47,6 +47,12 @@ service cloud.firestore {
         && (!('subscriptionEndAt' in userData) || userData.subscriptionEndAt == null || userData.subscriptionEndAt > request.time);
     }
 
+    function isProAccount() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && isEffectivePro(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
+    }
+
     // ---- Validation Blueprint: AdminUser & SubscriptionLog ----
     function isValidAdminDoc(data, adminUid) {
       return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
@@ -215,22 +221,22 @@ service cloud.firestore {
     }
 
     function isIncrementInvoiceQuotaAction() {
-      return incoming().diff(existing()).affectedKeys().hasOnly([
-        'invoiceMonthKey',
-        'invoiceCountThisMonth',
-        'updatedAt'
-      ])
-      && (
-        (
-          incoming().invoiceMonthKey == existing().invoiceMonthKey
-          && incoming().invoiceCountThisMonth == existing().invoiceCountThisMonth + 1
-          && (isEffectivePro(existing()) || incoming().invoiceCountThisMonth <= 15)
-        )
-        || (
-          incoming().invoiceMonthKey > existing().invoiceMonthKey
-          && incoming().invoiceCountThisMonth == 1
-        )
-      );
+      return isEffectivePro(existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'invoiceMonthKey',
+          'invoiceCountThisMonth',
+          'updatedAt'
+        ])
+        && (
+          (
+            incoming().invoiceMonthKey == existing().invoiceMonthKey
+            && incoming().invoiceCountThisMonth == existing().invoiceCountThisMonth + 1
+          )
+          || (
+            incoming().invoiceMonthKey > existing().invoiceMonthKey
+            && incoming().invoiceCountThisMonth == 1
+          )
+        );
     }
 
     // ---- Validation Blueprint: Invoice ----
@@ -1031,22 +1037,21 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ---- Collection Rules: /invoices/{invoiceId} ----
+    // ---- Collection Rules: /invoices/{invoiceId} (Pro Only: Penyimpanan & Riwayat Nota) ----
     match /invoices/{invoiceId} {
       allow get: if isValidId(invoiceId)
-        && isSignedIn()
+        && isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(invoiceId)
         && isValidInvoice(incoming())
         && incoming().recordStatus == 'aktif'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.invoiceMonthKey == incoming().monthKey
         && (
           (
@@ -1060,13 +1065,9 @@ service cloud.firestore {
               > get(/databases/$(database)/documents/users/$(request.auth.uid)).data.invoiceMonthKey
             && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.invoiceCountThisMonth == 1
           )
-        )
-        && (
-          isEffectivePro(get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-          || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.invoiceCountThisMonth <= 15
         );
 
-      allow update: if isVerifiedUser()
+      allow update: if isProAccount()
         && isValidId(invoiceId)
         && isValidInvoice(incoming())
         && existing().ownerId == request.auth.uid
@@ -1081,27 +1082,27 @@ service cloud.firestore {
           || isVoidInvoiceAction()
         );
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(invoiceId)
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /transactions/{transactionId} ----
+    // ---- Collection Rules: /transactions/{transactionId} (Pro Only: Buku Kas & Riwayat Transaksi) ----
     match /transactions/{transactionId} {
       allow get: if isValidId(transactionId)
-        && isSignedIn()
+        && isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(transactionId)
         && isValidTransaction(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isProAccount()
         && isValidId(transactionId)
         && isValidTransaction(incoming())
         && existing().ownerId == request.auth.uid
@@ -1110,27 +1111,27 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && isEditTransactionAction();
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(transactionId)
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /inventory/{itemId} ----
+    // ---- Collection Rules: /inventory/{itemId} (Pro Only: Manajemen Stok) ----
     match /inventory/{itemId} {
       allow get: if isValidId(itemId)
-        && isSignedIn()
+        && isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(itemId)
         && isValidInventoryItem(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isProAccount()
         && isValidId(itemId)
         && isValidInventoryItem(incoming())
         && existing().ownerId == request.auth.uid
@@ -1142,21 +1143,21 @@ service cloud.firestore {
           || isAdjustInventoryStockAction()
         );
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(itemId)
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /stockLogs/{logId} ----
+    // ---- Collection Rules: /stockLogs/{logId} (Pro Only: Riwayat Mutasi Stok) ----
     match /stockLogs/{logId} {
       allow get: if isValidId(logId)
-        && isSignedIn()
+        && isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(logId)
         && isValidStockLog(incoming())
         && incoming().createdAt == request.time
@@ -1166,21 +1167,21 @@ service cloud.firestore {
 
       allow update: if false;
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(logId)
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /debts/{debtId} ----
+    // ---- Collection Rules: /debts/{debtId} (Pro Only: Riwayat Utang-Piutang) ----
     match /debts/{debtId} {
       allow get: if isValidId(debtId)
-        && isSignedIn()
+        && isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(debtId)
         && isValidDebtRecord(incoming())
         && incoming().paidAmount == 0
@@ -1189,7 +1190,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isProAccount()
         && isValidId(debtId)
         && isValidDebtRecord(incoming())
         && existing().ownerId == request.auth.uid
@@ -1203,21 +1204,21 @@ service cloud.firestore {
           || isRecordDebtPaymentAction()
         );
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(debtId)
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /debtPayments/{paymentId} ----
+    // ---- Collection Rules: /debtPayments/{paymentId} (Pro Only: Riwayat Cicilan Utang-Piutang) ----
     match /debtPayments/{paymentId} {
       allow get: if isValidId(paymentId)
-        && isSignedIn()
+        && isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(paymentId)
         && isValidDebtPayment(incoming())
         && incoming().createdAt == request.time
@@ -1229,7 +1230,7 @@ service cloud.firestore {
 
       allow update: if false;
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(paymentId)
         && existing().ownerId == request.auth.uid;
     }
@@ -1263,25 +1264,25 @@ service cloud.firestore {
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /catalogStores/{slug} ----
+    // ---- Collection Rules: /catalogStores/{slug} (Pro Only: Katalog Digital) ----
     match /catalogStores/{slug} {
       allow get: if isValidId(slug)
         && (
           existing().isPublished == true
-          || (isSignedIn() && existing().ownerId == request.auth.uid)
+          || (isProAccount() && existing().ownerId == request.auth.uid)
         );
 
-      allow list: if isSignedIn()
+      allow list: if isProAccount()
         && existing().ownerId == request.auth.uid;
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(slug)
         && isValidCatalogStore(incoming())
         && incoming().slug == slug
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isProAccount()
         && isValidId(slug)
         && isValidCatalogStore(incoming())
         && existing().ownerId == request.auth.uid
@@ -1291,23 +1292,23 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && isEditCatalogStoreAction();
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(slug)
         && existing().ownerId == request.auth.uid;
     }
 
-    // ---- Collection Rules: /catalogProducts/{productId} ----
+    // ---- Collection Rules: /catalogProducts/{productId} (Pro Only: Produk Katalog Digital) ----
     match /catalogProducts/{productId} {
       allow get: if isValidId(productId)
         && (
           existing().isPublished == true
-          || (isSignedIn() && existing().ownerId == request.auth.uid)
+          || (isProAccount() && existing().ownerId == request.auth.uid)
         );
 
       allow list: if existing().isPublished == true
-        || (isSignedIn() && existing().ownerId == request.auth.uid);
+        || (isProAccount() && existing().ownerId == request.auth.uid);
 
-      allow create: if isVerifiedUser()
+      allow create: if isProAccount()
         && isValidId(productId)
         && isValidCatalogProduct(incoming())
         && exists(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug))
@@ -1315,7 +1316,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isProAccount()
         && isValidId(productId)
         && isValidCatalogProduct(incoming())
         && existing().ownerId == request.auth.uid
@@ -1325,7 +1326,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && isEditCatalogProductAction();
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isProAccount()
         && isValidId(productId)
         && existing().ownerId == request.auth.uid;
     }

@@ -152,17 +152,7 @@ export default function UtangPiutangManager() {
           }
           const cmpDate = b.transactionDate.localeCompare(a.transactionDate);
           if (cmpDate !== 0) return cmpDate;
-          if (!isProActive) {
-    return (
-      <ProFeatureGate
-        icon="handCoins"
-        fiturNama="Riwayat Utang & Piutang"
-        fiturDeskripsi="Catat piutang pelanggan dan utang supplier, pantau jatuh tempo, simpan riwayat cicilan pembayaran, dan kirim pengingat WhatsApp."
-      />
-    );
-  }
-
-  return (
+          return (
             (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)
           );
         });
@@ -482,6 +472,16 @@ export default function UtangPiutangManager() {
         teks: "Gagal menghapus catatan.",
       });
     }
+  }
+
+  if (!isProActive) {
+    return (
+      <ProFeatureGate
+        icon="handCoins"
+        fiturNama="Riwayat Utang & Piutang"
+        fiturDeskripsi="Catat piutang pelanggan dan utang supplier, pantau jatuh tempo, simpan riwayat cicilan pembayaran, dan kirim pengingat WhatsApp."
+      />
+    );
   }
 
   return (
