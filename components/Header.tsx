@@ -13,6 +13,8 @@ const JUDUL_HALAMAN: Array<{ prefix: string; title: string }> = [
   { prefix: "/admin/academy", title: "Admin Academy" },
   { prefix: "/alat", title: "Semua Tools" },
   { prefix: "/laporan", title: "Laporan Usaha" },
+  { prefix: "/profil-usaha", title: "Profil Usaha" },
+  { prefix: "/produk", title: "Data Produk" },
   { prefix: "/paket", title: "Profil & Paket" },
   { prefix: "/profil", title: "Profil & Paket" },
   { prefix: "/buku-kas", title: "Buku Kas Harian" },
@@ -39,7 +41,7 @@ const JUDUL_HALAMAN: Array<{ prefix: string; title: string }> = [
 
 export default function Header() {
   const pathname = usePathname() || "/";
-  const { user, profile, effectivePlan } = useFirebaseAuth();
+  const { user, profile, activeBusiness, effectivePlan } = useFirebaseAuth();
 
   const currentTitle =
     pathname === "/"
@@ -48,6 +50,7 @@ export default function Header() {
         "CuanKit";
 
   const namaProfil =
+    activeBusiness?.name ||
     profile?.businessName ||
     profile?.displayName ||
     user?.displayName ||

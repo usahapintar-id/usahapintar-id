@@ -15,6 +15,7 @@ import {
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
 import GrafikBukuKas from "@/components/GrafikBukuKas";
+import PemilihUsahaAktif from "@/components/PemilihUsahaAktif";
 import ProFeatureGate from "@/components/ProFeatureGate";
 import {
   bacaTransaksiLokalKas,
@@ -130,7 +131,8 @@ function evaluasiKesehatanUsaha(params: {
 }
 
 export default function LaporanUsahaClient() {
-  const { user, effectivePlan, authReady, profileLoading } = useFirebaseAuth();
+  const { user, activeBusiness, effectivePlan, authReady, profileLoading } =
+    useFirebaseAuth();
   const isProActive = Boolean(
     authReady &&
       !profileLoading &&
@@ -157,7 +159,7 @@ export default function LaporanUsahaClient() {
   }, []);
 
   useEffect(() => {
-    if (!isProActive || !user) {
+    if (!isProActive || !user || !activeBusiness?.id) {
       setTxCloud([]);
       setStokCloud([]);
       setDebtCloud([]);
@@ -165,6 +167,7 @@ export default function LaporanUsahaClient() {
       return;
     }
 
+    const activeBizId = activeBusiness.id;
     setLoadingCloud(true);
     let txLoaded = false;
     let stokLoaded = false;
@@ -179,13 +182,16 @@ export default function LaporanUsahaClient() {
       query(
         collection(db, "transactions"),
         where("ownerId", "==", user.uid),
+        where("businessId", "==", activeBizId),
         limit(300)
       ),
       (snap) => {
-        const rows = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<CashTransactionRecord, "id">),
-        }));
+        const rows = snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CashTransactionRecord, "id">),
+          }))
+          .filter((r) => r.businessId === activeBizId);
         rows.sort((a, b) => {
           const cmpDate = b.date.localeCompare(a.date);
           if (cmpDate !== 0) return cmpDate;
@@ -206,14 +212,17 @@ export default function LaporanUsahaClient() {
       query(
         collection(db, "inventory"),
         where("ownerId", "==", user.uid),
+        where("businessId", "==", activeBizId),
         limit(200)
       ),
       (snap) => {
         setStokCloud(
-          snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<InventoryItemRecord, "id">),
-          }))
+          snap.docs
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<InventoryItemRecord, "id">),
+            }))
+            .filter((r) => r.businessId === activeBizId)
         );
         stokLoaded = true;
         cekSelesai();
@@ -229,14 +238,17 @@ export default function LaporanUsahaClient() {
       query(
         collection(db, "debts"),
         where("ownerId", "==", user.uid),
+        where("businessId", "==", activeBizId),
         limit(200)
       ),
       (snap) => {
         setDebtCloud(
-          snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<DebtRecord, "id">),
-          }))
+          snap.docs
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<DebtRecord, "id">),
+            }))
+            .filter((r) => r.businessId === activeBizId)
         );
         debtLoaded = true;
         cekSelesai();
@@ -253,7 +265,7 @@ export default function LaporanUsahaClient() {
       unsubStok();
       unsubDebt();
     };
-  }, [isProActive, user]);
+  }, [isProActive, user, activeBusiness?.id]);
 
   const isCloudReady = isProActive;
   const bolehEksporCSV = cekAksesFitur(effectivePlan, "ekspor_laporan_lanjutan");
@@ -338,6 +350,8 @@ export default function LaporanUsahaClient() {
     <div className="space-y-6">
       <AuthAkunPanel ringkas />
 
+      <PemilihUsahaAktif variant="banner" />
+
       {/* Kontrol Periode & Ekspor */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-surface p-4">
         <div className="flex items-center gap-1 rounded-xl bg-paper p-1">
@@ -382,7 +396,7 @@ export default function LaporanUsahaClient() {
               onClick={() =>
                 eksporCSVBukuKas(
                   txTerfilter,
-                  `Laporan-CuanKit-${periode}-${tanggalAcuan}`
+                  `Laporan-${(activeBusiness?.name || "CuanKit").replace(/[^a-zA-Z0-9_-]+/g, "-")}-${periode}-${tanggalAcuan}`
                 )
               }
               className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-forest px-3.5 font-body text-xs font-semibold text-white transition hover:bg-forest-dark disabled:opacity-40"

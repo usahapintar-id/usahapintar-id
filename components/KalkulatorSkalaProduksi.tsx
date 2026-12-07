@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
+import PemilihUsahaAktif from "@/components/PemilihUsahaAktif";
 import TombolUnduh from "@/components/TombolUnduh";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { angkaNonNegatif, formatRupiah } from "@/lib/hitung";
@@ -31,6 +32,7 @@ import {
   bacaResepLokal,
   buatTautanWhatsAppBelanjaProduksi,
   CONTOH_RESEP_UMKM,
+  filterResepByUsaha,
   formatAngkaTakaran,
   hapusResepFirestore,
   hitungSkalaProduksi,
@@ -47,7 +49,7 @@ import {
 const PENGALI_CEPAT = [0.5, 2, 3, 5, 10];
 
 export default function KalkulatorSkalaProduksi() {
-  const { user, authReady } = useFirebaseAuth();
+  const { user, activeBusiness, authReady } = useFirebaseAuth();
 
   // Resep tersimpan (Cloud atau Lokal)
   const [recipesCloud, setRecipesCloud] = useState<ProductionRecipeRecord[]>([]);
@@ -81,24 +83,34 @@ export default function KalkulatorSkalaProduksi() {
   }, []);
 
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) {
+    setEditingId(null);
+    setHapusKonfirmasiId(null);
+  }, [activeBusiness?.id]);
+
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified || !activeBusiness?.id) {
       setRecipesCloud([]);
       return;
     }
 
+    const activeBizId = activeBusiness.id;
     const q = query(
       collection(db, "productionRecipes"),
       where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
       limit(100)
     );
 
     const unsub = onSnapshot(
       q,
       (snap) => {
-        const rows = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<ProductionRecipeRecord, "id">),
-        }));
+        const rows = filterResepByUsaha(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<ProductionRecipeRecord, "id">),
+          })),
+          activeBizId
+        );
         rows.sort((a, b) => a.name.localeCompare(b.name, "id"));
         setRecipesCloud(rows);
       },
@@ -108,7 +120,7 @@ export default function KalkulatorSkalaProduksi() {
     );
 
     return () => unsub();
-  }, [authReady, user]);
+  }, [authReady, user, activeBusiness?.id]);
 
   const isCloudReady = Boolean(user && user.emailVerified);
   const recipesAktif = isCloudReady ? recipesCloud : recipesTamu;
@@ -236,6 +248,14 @@ export default function KalkulatorSkalaProduksi() {
       return;
     }
 
+    if (!activeBusiness?.id) {
+      setFeedback({
+        tipe: "error",
+        teks: "Buat atau pilih Profil Usaha aktif terlebih dahulu di menu Profil Usaha sebelum menyimpan resep ke akun.",
+      });
+      return;
+    }
+
     setSaving(true);
     try {
       if (editingId) {
@@ -248,14 +268,14 @@ export default function KalkulatorSkalaProduksi() {
           teks: `Resep "${payload.name.trim()}" berhasil diperbarui di akun Anda.`,
         });
       } else {
-        const idBaru = await simpanResepFirestore(user.uid, {
+        const idBaru = await simpanResepFirestore(user.uid, activeBusiness.id, {
           ...payload,
           ingredients: bahanValid,
         });
         setEditingId(idBaru);
         setFeedback({
           tipe: "sukses",
-          teks: `Resep "${payload.name.trim()}" tersimpan di akun Anda dan siap dipakai kapan saja.`,
+          teks: `Resep "${payload.name.trim()}" tersimpan di ${activeBusiness.name} dan siap dipakai kapan saja.`,
         });
       }
     } catch (err) {
@@ -297,6 +317,8 @@ export default function KalkulatorSkalaProduksi() {
   return (
     <div className="space-y-8">
       <AuthAkunPanel ringkas />
+
+      <PemilihUsahaAktif variant="banner" />
 
       {/* Pilihan Contoh Resep Cepat */}
       <div className="rounded-2xl border border-ink/10 bg-surface p-4 sm:p-5 shadow-card">

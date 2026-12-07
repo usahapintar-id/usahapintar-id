@@ -8,6 +8,7 @@ import {
   BookOpen,
   Boxes,
   Briefcase,
+  Building2,
   Calculator,
   CalendarRange,
   Compass,
@@ -16,6 +17,7 @@ import {
   Landmark,
   LayoutGrid,
   LineChart,
+  Package,
   Receipt,
   Scale,
   Search,
@@ -46,7 +48,9 @@ export type AlatIconKey =
   | "layoutGrid"
   | "calendarRange"
   | "briefcase"
-  | "bookOpen";
+  | "bookOpen"
+  | "building2"
+  | "package";
 
 const ICON_MAP: Record<AlatIconKey, LucideIcon> = {
   wallet: Wallet,
@@ -68,6 +72,8 @@ const ICON_MAP: Record<AlatIconKey, LucideIcon> = {
   calendarRange: CalendarRange,
   briefcase: Briefcase,
   bookOpen: BookOpen,
+  building2: Building2,
+  package: Package,
 };
 
 export type AlatKatalogItem = {

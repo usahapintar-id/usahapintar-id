@@ -29,6 +29,7 @@ export interface ProductionRecipeInput {
 export interface ProductionRecipeRecord extends ProductionRecipeInput {
   id: string;
   ownerId: string;
+  businessId?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -270,16 +271,30 @@ function sanitasiResepInput(input: ProductionRecipeInput): ProductionRecipeInput
   };
 }
 
+export function filterResepByUsaha<T extends { businessId?: string }>(
+  daftar: T[],
+  businessId: string | null | undefined
+): T[] {
+  if (!businessId) return [];
+  return daftar.filter((item) => item.businessId === businessId);
+}
+
 export async function simpanResepFirestore(
   uid: string,
+  businessId: string,
   input: ProductionRecipeInput
 ): Promise<string> {
+  const cleanBusinessId = (businessId || "").trim();
+  if (!cleanBusinessId) {
+    throw new Error("Pilih atau buat profil usaha aktif terlebih dahulu sebelum menyimpan resep produksi.");
+  }
   const clean = sanitasiResepInput(input);
   const ref = doc(collection(db, "productionRecipes"));
   const batch = writeBatch(db);
 
   batch.set(ref, {
     ownerId: uid,
+    businessId: cleanBusinessId,
     ...clean,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),

@@ -24,11 +24,13 @@ export interface InventoryItemInput {
   sellPrice: number;
   stock: number;
   minStock: number;
+  masterProductId?: string;
 }
 
 export interface InventoryItemRecord extends InventoryItemInput {
   id: string;
   ownerId: string;
+  businessId?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -36,6 +38,9 @@ export interface InventoryItemRecord extends InventoryItemInput {
 export interface StockLogRecord {
   id: string;
   ownerId: string;
+  businessId?: string;
+  sourceType?: "manual" | "invoice";
+  sourceId?: string;
   itemId: string;
   itemName: string;
   type: JenisMutasiStok;
@@ -113,10 +118,24 @@ export function hitungRingkasanStok(items: InventoryItemRecord[]) {
   };
 }
 
+function sanitasiMasterId(raw?: string): string {
+  const clean = (raw || "").trim().slice(0, 128);
+  return /^[a-zA-Z0-9_-]+$/.test(clean) ? clean : "";
+}
+
+export function filterStokByUsaha<T extends { businessId?: string }>(
+  daftar: T[],
+  businessId: string | null | undefined
+): T[] {
+  if (!businessId) return [];
+  return daftar.filter((item) => item.businessId === businessId);
+}
+
 function sanitasiInventoryInput(input: InventoryItemInput) {
   const name = input.name.trim().slice(0, 120);
   if (!name) throw new Error("Nama barang wajib diisi.");
   const unit = input.unit.trim().slice(0, 20) || "pcs";
+  const masterProductId = sanitasiMasterId(input.masterProductId);
   return {
     name,
     sku: input.sku.trim().slice(0, 40),
@@ -126,19 +145,26 @@ function sanitasiInventoryInput(input: InventoryItemInput) {
     sellPrice: Math.min(1000000000, Math.max(0, Number(input.sellPrice) || 0)),
     stock: Math.min(10000000, Math.max(0, Number(input.stock) || 0)),
     minStock: Math.min(1000000, Math.max(0, Number(input.minStock) || 0)),
+    ...(masterProductId ? { masterProductId } : {}),
   };
 }
 
 export async function tambahBarangFirestore(
   uid: string,
+  businessId: string,
   input: InventoryItemInput
 ): Promise<string> {
+  const cleanBusinessId = (businessId || "").trim();
+  if (!cleanBusinessId) {
+    throw new Error("Pilih atau buat profil usaha aktif terlebih dahulu sebelum menambah barang stok.");
+  }
   const clean = sanitasiInventoryInput(input);
   const itemRef = doc(collection(db, "inventory"));
   const batch = writeBatch(db);
 
   batch.set(itemRef, {
     ownerId: uid,
+    businessId: cleanBusinessId,
     ...clean,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -148,6 +174,8 @@ export async function tambahBarangFirestore(
     const logRef = doc(collection(db, "stockLogs"));
     batch.set(logRef, {
       ownerId: uid,
+      businessId: cleanBusinessId,
+      sourceType: "manual",
       itemId: itemRef.id,
       itemName: clean.name,
       type: "awal",
@@ -184,6 +212,7 @@ export async function ubahDetailBarangFirestore(
       costPrice: clean.costPrice,
       sellPrice: clean.sellPrice,
       minStock: clean.minStock,
+      ...(clean.masterProductId ? { masterProductId: clean.masterProductId } : {}),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -193,13 +222,18 @@ export async function ubahDetailBarangFirestore(
 
 export async function catatMutasiStokFirestore(params: {
   uid: string;
+  businessId?: string;
   item: InventoryItemRecord;
   type: "masuk" | "keluar" | "koreksi";
   jumlah: number;
   note: string;
   date: string;
 }): Promise<number> {
-  const { uid, item, type, jumlah, note, date } = params;
+  const { uid, businessId, item, type, jumlah, note, date } = params;
+  const cleanBusinessId = (item.businessId || businessId || "").trim();
+  if (!cleanBusinessId) {
+    throw new Error("Mutasi stok membutuhkan profil usaha aktif yang valid.");
+  }
   const stockBefore = Math.max(0, Number(item.stock) || 0);
   const angka = Math.max(0, Number(jumlah) || 0);
 
@@ -235,6 +269,8 @@ export async function catatMutasiStokFirestore(params: {
 
   batch.set(logRef, {
     ownerId: uid,
+    businessId: cleanBusinessId,
+    sourceType: "manual",
     itemId: item.id,
     itemName: item.name.slice(0, 120),
     type,

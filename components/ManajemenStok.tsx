@@ -28,17 +28,24 @@ import {
 } from "lucide-react";
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
+import PemilihUsahaAktif from "@/components/PemilihUsahaAktif";
 import ProFeatureGate from "@/components/ProFeatureGate";
 import TombolUnduh from "@/components/TombolUnduh";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { angkaNonNegatif, formatRupiah } from "@/lib/hitung";
+import { dariProdukKeStokInput } from "@/lib/integrasiUsaha";
 import { cekAksesFitur, tanggalHariIniISO } from "@/lib/paket";
+import {
+  filterProdukUntukUsaha,
+  type BusinessProductRecord,
+} from "@/lib/produkUsaha";
 import {
   bacaStokLokal,
   BATAS_BARANG_STOK_GRATIS,
   catatMutasiStokFirestore,
   cekStatusStok,
   eksporCSVStok,
+  filterStokByUsaha,
   hapusBarangFirestore,
   hitungRingkasanStok,
   KATEGORI_STOK_UMUM,
@@ -64,7 +71,8 @@ const FORM_KOSONG: InventoryItemInput = {
 };
 
 export default function ManajemenStok() {
-  const { user, effectivePlan, authReady, profileLoading } = useFirebaseAuth();
+  const { user, activeBusiness, effectivePlan, authReady, profileLoading } =
+    useFirebaseAuth();
   const isProActive = Boolean(
     authReady &&
       !profileLoading &&
@@ -75,6 +83,9 @@ export default function ManajemenStok() {
 
   const [itemsCloud, setItemsCloud] = useState<InventoryItemRecord[]>([]);
   const [logsCloud, setLogsCloud] = useState<StockLogRecord[]>([]);
+  const [masterProducts, setMasterProducts] = useState<BusinessProductRecord[]>(
+    []
+  );
   const [itemsTamu, setItemsTamu] = useState<InventoryItemRecord[]>([]);
   const [logsTamu, setLogsTamu] = useState<StockLogRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -82,6 +93,7 @@ export default function ManajemenStok() {
   // Form Barang
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<InventoryItemInput>(FORM_KOSONG);
+  const [masterProdukPilihan, setMasterProdukPilihan] = useState<string>("");
   const [savingItem, setSavingItem] = useState(false);
 
   // Form Mutasi Stok Cepat
@@ -119,32 +131,54 @@ export default function ManajemenStok() {
   }, []);
 
   useEffect(() => {
-    if (!isProActive || !user) {
+    setEditingId(null);
+    setForm(FORM_KOSONG);
+    setMasterProdukPilihan("");
+    setMutasiTarget(null);
+    setHapusKonfirmasiId(null);
+    setFeedback(null);
+  }, [activeBusiness?.id]);
+
+  useEffect(() => {
+    if (!isProActive || !user || !activeBusiness?.id) {
       setItemsCloud([]);
       setLogsCloud([]);
+      setMasterProducts([]);
       setLoading(false);
       return;
     }
 
+    const activeBizId = activeBusiness.id;
     setLoading(true);
     const qItems = query(
       collection(db, "inventory"),
       where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
       limit(300)
     );
     const qLogs = query(
       collection(db, "stockLogs"),
       where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
       limit(300)
+    );
+    const qMaster = query(
+      collection(db, "businessProducts"),
+      where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
+      limit(150)
     );
 
     const unsubItems = onSnapshot(
       qItems,
       (snap) => {
-        const rows = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<InventoryItemRecord, "id">),
-        }));
+        const rows = filterStokByUsaha(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<InventoryItemRecord, "id">),
+          })),
+          activeBizId
+        );
         rows.sort((a, b) => a.name.localeCompare(b.name, "id"));
         setItemsCloud(rows);
         setLoading(false);
@@ -158,10 +192,13 @@ export default function ManajemenStok() {
     const unsubLogs = onSnapshot(
       qLogs,
       (snap) => {
-        const rows = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<StockLogRecord, "id">),
-        }));
+        const rows = filterStokByUsaha(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<StockLogRecord, "id">),
+          })),
+          activeBizId
+        );
         rows.sort((a, b) => {
           const cmpDate = b.date.localeCompare(a.date);
           if (cmpDate !== 0) return cmpDate;
@@ -176,11 +213,30 @@ export default function ManajemenStok() {
       }
     );
 
+    const unsubMaster = onSnapshot(
+      qMaster,
+      (snap) => {
+        const rows = filterProdukUntukUsaha(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<BusinessProductRecord, "id">),
+          })),
+          activeBizId
+        );
+        rows.sort((a, b) => a.name.localeCompare(b.name, "id"));
+        setMasterProducts(rows);
+      },
+      () => {
+        setMasterProducts([]);
+      }
+    );
+
     return () => {
       unsubItems();
       unsubLogs();
+      unsubMaster();
     };
-  }, [isProActive, user]);
+  }, [isProActive, user, activeBusiness?.id]);
 
   const isCloudReady = isProActive;
   const itemsAktif = isCloudReady ? itemsCloud : itemsTamu;
@@ -221,7 +277,23 @@ export default function ManajemenStok() {
 
   function resetForm() {
     setEditingId(null);
+    setMasterProdukPilihan("");
     setForm(FORM_KOSONG);
+  }
+
+  function pilihDariMasterProduk(productId: string) {
+    setMasterProdukPilihan(productId);
+    if (!productId) {
+      setForm((prev) => {
+        const { masterProductId: _removed, ...rest } = prev;
+        void _removed;
+        return rest;
+      });
+      return;
+    }
+    const found = masterProducts.find((p) => p.id === productId);
+    if (!found) return;
+    setForm(dariProdukKeStokInput(found, form.stock, form.minStock || 5));
   }
 
   async function handleSimpanBarang(e: React.FormEvent) {
@@ -305,6 +377,14 @@ export default function ManajemenStok() {
       return;
     }
 
+    if (!activeBusiness?.id) {
+      setFeedback({
+        tipe: "error",
+        teks: "Pilih atau buat profil usaha aktif terlebih dahulu di bagian atas sebelum menambah atau mengubah data stok.",
+      });
+      return;
+    }
+
     setSavingItem(true);
     try {
       if (editingId) {
@@ -314,10 +394,10 @@ export default function ManajemenStok() {
           teks: `Detail barang "${form.name.trim()}" berhasil diperbarui.`,
         });
       } else {
-        await tambahBarangFirestore(user.uid, form);
+        await tambahBarangFirestore(user.uid, activeBusiness.id, form);
         setFeedback({
           tipe: "sukses",
-          teks: `Barang "${form.name.trim()}" berhasil ditambahkan ke daftar stok.`,
+          teks: `Barang "${form.name.trim()}" berhasil ditambahkan ke stok ${activeBusiness.name}.`,
         });
       }
       resetForm();
@@ -412,10 +492,19 @@ export default function ManajemenStok() {
       return;
     }
 
+    if (!activeBusiness?.id) {
+      setFeedback({
+        tipe: "error",
+        teks: "Pilih atau buat profil usaha aktif sebelum mencatat mutasi stok.",
+      });
+      return;
+    }
+
     setSavingMutasi(true);
     try {
       const stokAkhir = await catatMutasiStokFirestore({
         uid: user.uid,
+        businessId: activeBusiness.id,
         item: mutasiTarget,
         type: mutasiJenis,
         jumlah: mutasiJumlah,
@@ -479,9 +568,16 @@ export default function ManajemenStok() {
     );
   }
 
+  const slugUsahaFile =
+    (activeBusiness?.name || "usaha")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "usaha";
+
   return (
     <div className="space-y-8">
       <AuthAkunPanel ringkas />
+      <PemilihUsahaAktif variant="banner" />
 
       {/* Ringkasan KPI Stok */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -728,6 +824,44 @@ export default function ManajemenStok() {
             </div>
 
             <div className="mt-4 space-y-3.5">
+              {!editingId && masterProducts.length > 0 && (
+                <div className="rounded-xl border border-forest/20 bg-forest-soft/50 p-3">
+                  <label
+                    htmlFor="stok-ambil-produk"
+                    className="block font-body text-[11px] font-semibold text-forest-dark"
+                  >
+                    Isi Otomatis dari Pusat Data Produk
+                  </label>
+                  <select
+                    id="stok-ambil-produk"
+                    value={masterProdukPilihan}
+                    onChange={(e) => pilihDariMasterProduk(e.target.value)}
+                    className="mt-1.5 w-full rounded-lg border border-ink/15 bg-surface px-3 py-2 font-body text-xs text-ink focus:border-forest focus:outline-none"
+                  >
+                    <option value="">-- Input manual atau pilih produk usaha --</option>
+                    {masterProducts.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.unit}) — Modal {formatRupiah(p.hpp)} / Jual{" "}
+                        {formatRupiah(p.sellPrice)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {form.masterProductId && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-forest/20 bg-forest-soft px-3 py-1.5 font-body text-[11px] text-forest-dark">
+                  <span>Tertaut ke Pusat Data Produk usaha ini</span>
+                  <button
+                    type="button"
+                    onClick={() => pilihDariMasterProduk("")}
+                    className="font-semibold underline"
+                  >
+                    Lepas tautan
+                  </button>
+                </div>
+              )}
+
               <div>
                 <label
                   htmlFor="stok-nama"
@@ -1067,6 +1201,11 @@ export default function ManajemenStok() {
                               <h3 className="font-display text-base font-semibold text-ink">
                                 {item.name}
                               </h3>
+                              {item.masterProductId && (
+                                <span className="rounded-md bg-forest-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-forest-dark">
+                                  Data Produk
+                                </span>
+                              )}
                               {item.sku && (
                                 <span className="font-mono text-[11px] text-muted">
                                   #{item.sku}
@@ -1200,6 +1339,7 @@ export default function ManajemenStok() {
                               type="button"
                               onClick={() => {
                                 setEditingId(item.id);
+                                setMasterProdukPilihan(item.masterProductId || "");
                                 setForm({
                                   name: item.name,
                                   sku: item.sku,
@@ -1209,6 +1349,9 @@ export default function ManajemenStok() {
                                   sellPrice: item.sellPrice,
                                   stock: item.stock,
                                   minStock: item.minStock,
+                                  ...(item.masterProductId
+                                    ? { masterProductId: item.masterProductId }
+                                    : {}),
                                 });
                                 setMutasiTarget(null);
                                 window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1254,6 +1397,11 @@ export default function ManajemenStok() {
                           <span className="font-body text-sm font-semibold text-ink">
                             {log.itemName}
                           </span>
+                          {log.sourceType === "invoice" && (
+                            <span className="rounded-md bg-forest-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-forest-dark">
+                              Penjualan Nota
+                            </span>
+                          )}
                           <span className="text-muted">·</span>
                           <span className="font-mono text-[11px] font-semibold text-muted">
                             {LABEL_MUTASI_STOK[log.type]}
@@ -1300,7 +1448,7 @@ export default function ManajemenStok() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <TombolUnduh
                 elementId="laporan-stok-barang"
-                namaFile={`Stok-Barang-${tanggalHariIniISO()}`}
+                namaFile={`Stok-Barang-${slugUsahaFile}-${tanggalHariIniISO()}`}
               />
 
               {fiturStokPenuh ? (
@@ -1309,7 +1457,7 @@ export default function ManajemenStok() {
                   onClick={() =>
                     eksporCSVStok(
                       itemsAktif,
-                      `Stok-Barang-${tanggalHariIniISO()}`
+                      `Stok-Barang-${slugUsahaFile}-${tanggalHariIniISO()}`
                     )
                   }
                   disabled={itemsAktif.length === 0}

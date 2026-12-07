@@ -1,6 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Package } from "lucide-react";
+import { useFirebaseAuth } from "@/components/FirebaseProvider";
+import { dariHppKeProdukInput } from "@/lib/integrasiUsaha";
+import {
+  KATEGORI_PRODUK_UMUM,
+  SATUAN_PRODUK_UMUM,
+  tambahProdukUsahaFirestore,
+} from "@/lib/produkUsaha";
 import { jenisUsahaList, type JenisUsaha } from "@/lib/presets";
 import { getUsahaById } from "@/lib/databaseUsaha";
 import { RINGKASAN_HPP_KEY } from "@/lib/simulasi";
@@ -49,8 +57,23 @@ export default function HPPCalculator() {
   const [jumlahProduksi, setJumlahProduksi] = useState<number>(
     jenisUsaha.jumlahProduksi
   );
+  const { user, activeBusiness, authReady } = useFirebaseAuth();
   const [margin, setMargin] = useState<number>(40);
   const [sudahMuatData, setSudahMuatData] = useState(false);
+
+  // State simpan cepat hasil HPP ke Pusat Data Produk
+  const [namaProdukSimpan, setNamaProdukSimpan] = useState("");
+  const [kategoriProdukSimpan, setKategoriProdukSimpan] = useState<string>(
+    KATEGORI_PRODUK_UMUM[0]
+  );
+  const [satuanProdukSimpan, setSatuanProdukSimpan] = useState<string>("pcs");
+  const [skuProdukSimpan, setSkuProdukSimpan] = useState("");
+  const [hargaJualCustom, setHargaJualCustom] = useState<number | null>(null);
+  const [savingProduk, setSavingProduk] = useState(false);
+  const [produkFeedback, setProdukFeedback] = useState<{
+    tipe: "sukses" | "error";
+    teks: string;
+  } | null>(null);
 
   // Muat data tersimpan (kalau ada) saat komponen pertama kali dibuka
   useEffect(() => {
@@ -172,6 +195,62 @@ export default function HPPCalculator() {
 
   function hapusBahan(id: string) {
     setBahan((prev) => prev.filter((b) => b.id !== id));
+  }
+
+  async function handleSimpanKePusatProduk(e: React.FormEvent) {
+    e.preventDefault();
+    setProdukFeedback(null);
+    if (!user || !user.emailVerified || !activeBusiness) {
+      setProdukFeedback({
+        tipe: "error",
+        teks: "Buat atau pilih Profil Usaha aktif terlebih dahulu di halaman Profil Usaha.",
+      });
+      return;
+    }
+    if (!namaProdukSimpan.trim()) {
+      setProdukFeedback({
+        tipe: "error",
+        teks: "Isi nama produk terlebih dahulu sebelum menyimpan ke Pusat Data Produk.",
+      });
+      return;
+    }
+
+    setSavingProduk(true);
+    try {
+      const hargaJualFinal =
+        hargaJualCustom !== null ? hargaJualCustom : hargaJualDibulatkan;
+      const input = dariHppKeProdukInput({
+        name: namaProdukSimpan,
+        category: kategoriProdukSimpan,
+        unit: satuanProdukSimpan,
+        sku: skuProdukSimpan,
+        hppPerUnit,
+        sellPrice: hargaJualFinal,
+        description: `Dihitung dari Kalkulator HPP (${jenisUsaha.label})`,
+      });
+      await tambahProdukUsahaFirestore({
+        uid: user.uid,
+        businessId: activeBusiness.id,
+        input,
+      });
+      setProdukFeedback({
+        tipe: "sukses",
+        teks: `Produk "${input.name}" berhasil disimpan ke Pusat Data Produk (${activeBusiness.name}).`,
+      });
+      setNamaProdukSimpan("");
+      setSkuProdukSimpan("");
+      setHargaJualCustom(null);
+    } catch (err) {
+      setProdukFeedback({
+        tipe: "error",
+        teks:
+          err instanceof Error
+            ? err.message
+            : "Gagal menyimpan produk ke Pusat Data Produk.",
+      });
+    } finally {
+      setSavingProduk(false);
+    }
   }
 
   return (
@@ -462,6 +541,174 @@ export default function HPPCalculator() {
                 Simpan Usaha
               </Link>
             </div>
+
+            {authReady && user && user.emailVerified && (
+              <div className="rounded-2xl border border-forest/25 bg-surface p-4 sm:p-5 print:hidden">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Package className="h-4 w-4 text-forest" />
+                    <h3 className="font-display text-sm font-semibold text-ink">
+                      Simpan ke Pusat Data Produk
+                    </h3>
+                  </div>
+                  {activeBusiness && (
+                    <span className="truncate font-mono text-[11px] font-semibold text-forest">
+                      {activeBusiness.name}
+                    </span>
+                  )}
+                </div>
+
+                {!activeBusiness ? (
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink/10 bg-paper p-3">
+                    <p className="font-body text-xs text-muted">
+                      Buat profil usaha aktif terlebih dahulu agar produk tersimpan rapi per bisnis.
+                    </p>
+                    <Link
+                      href="/profil-usaha"
+                      className="inline-flex h-9 items-center rounded-lg bg-forest-dark px-3 font-body text-xs font-semibold text-white"
+                    >
+                      Buat Profil Usaha
+                    </Link>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSimpanKePusatProduk} className="mt-3 space-y-2.5">
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="hpp-produk-nama"
+                          className="block font-body text-[11px] font-semibold text-ink"
+                        >
+                          Nama Produk *
+                        </label>
+                        <input
+                          id="hpp-produk-nama"
+                          type="text"
+                          maxLength={120}
+                          value={namaProdukSimpan}
+                          onChange={(e) => setNamaProdukSimpan(e.target.value)}
+                          placeholder={`Misal: ${jenisUsaha.label} Spesial`}
+                          className="mt-1 h-10 w-full rounded-xl border border-ink/15 bg-paper px-3 font-body text-xs text-ink focus:border-forest focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="hpp-produk-kategori"
+                          className="block font-body text-[11px] font-semibold text-ink"
+                        >
+                          Kategori
+                        </label>
+                        <select
+                          id="hpp-produk-kategori"
+                          value={kategoriProdukSimpan}
+                          onChange={(e) => setKategoriProdukSimpan(e.target.value)}
+                          className="mt-1 h-10 w-full rounded-xl border border-ink/15 bg-paper px-2.5 font-body text-xs text-ink focus:border-forest focus:outline-none"
+                        >
+                          {KATEGORI_PRODUK_UMUM.map((k) => (
+                            <option key={k} value={k}>
+                              {k}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="hpp-produk-satuan"
+                          className="block font-body text-[11px] font-semibold text-ink"
+                        >
+                          Satuan
+                        </label>
+                        <select
+                          id="hpp-produk-satuan"
+                          value={satuanProdukSimpan}
+                          onChange={(e) => setSatuanProdukSimpan(e.target.value)}
+                          className="mt-1 h-10 w-full rounded-xl border border-ink/15 bg-paper px-2.5 font-body text-xs text-ink focus:border-forest focus:outline-none"
+                        >
+                          {SATUAN_PRODUK_UMUM.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="hpp-produk-harga"
+                          className="block font-body text-[11px] font-semibold text-ink"
+                        >
+                          Harga Jual Simpan (Rp)
+                        </label>
+                        <input
+                          id="hpp-produk-harga"
+                          type="number"
+                          min={0}
+                          value={
+                            hargaJualCustom !== null
+                              ? hargaJualCustom
+                              : hargaJualDibulatkan
+                          }
+                          onChange={(e) =>
+                            setHargaJualCustom(angkaNonNegatif(e.target.value))
+                          }
+                          className="mt-1 h-10 w-full rounded-xl border border-ink/15 bg-paper px-3 font-mono text-xs tabular-nums text-ink focus:border-forest focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="hpp-produk-sku"
+                          className="block font-body text-[11px] font-semibold text-ink"
+                        >
+                          Kode SKU (Opsional)
+                        </label>
+                        <input
+                          id="hpp-produk-sku"
+                          type="text"
+                          maxLength={40}
+                          value={skuProdukSimpan}
+                          onChange={(e) => setSkuProdukSimpan(e.target.value)}
+                          placeholder="Misal: KOP-01"
+                          className="mt-1 h-10 w-full rounded-xl border border-ink/15 bg-paper px-3 font-mono text-xs text-ink focus:border-forest focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {produkFeedback && (
+                      <p
+                        role={produkFeedback.tipe === "error" ? "alert" : "status"}
+                        className={`rounded-xl px-3 py-2 font-body text-[11px] ${
+                          produkFeedback.tipe === "error"
+                            ? "border border-ledger/20 bg-ledger/5 text-ledger"
+                            : "border border-forest/25 bg-forest-soft text-forest-dark"
+                        }`}
+                      >
+                        {produkFeedback.teks}{" "}
+                        {produkFeedback.tipe === "sukses" && (
+                          <Link href="/produk" className="font-semibold underline">
+                            Lihat di Data Produk
+                          </Link>
+                        )}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={savingProduk}
+                      className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-forest-dark px-4 font-body text-xs font-semibold text-white transition hover:bg-forest disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>
+                        {savingProduk
+                          ? "Menyimpan Produk..."
+                          : `Simpan Produk (HPP ${rupiah(Math.round(hppPerUnit))})`}
+                      </span>
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

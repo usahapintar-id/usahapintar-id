@@ -27,6 +27,7 @@ import {
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
 import GrafikBukuKas from "@/components/GrafikBukuKas";
+import PemilihUsahaAktif from "@/components/PemilihUsahaAktif";
 import ProFeatureGate from "@/components/ProFeatureGate";
 import TombolUnduh from "@/components/TombolUnduh";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
@@ -35,6 +36,7 @@ import {
   bacaTransaksiLokalKas,
   buatDataGrafikKas,
   eksporCSVBukuKas,
+  filterKasByUsaha,
   filterTransaksiByPeriode,
   hapusTransaksiKasFirestore,
   hitungRingkasanKas,
@@ -55,7 +57,8 @@ import { cekAksesFitur, tanggalHariIniISO } from "@/lib/paket";
 const METODE_OPTIONS: MetodeKas[] = ["tunai", "transfer", "qris", "lainnya"];
 
 export default function BukuKasHarian() {
-  const { user, effectivePlan, authReady, profileLoading } = useFirebaseAuth();
+  const { user, activeBusiness, effectivePlan, authReady, profileLoading } =
+    useFirebaseAuth();
   const isProActive = Boolean(
     authReady &&
       !profileLoading &&
@@ -97,28 +100,41 @@ export default function BukuKasHarian() {
     setTransaksiTamu(bacaTransaksiLokalKas());
   }, []);
 
-  // Langganan Firestore saat user login & Pro aktif
+  // Reset form edit saat berpindah usaha aktif
   useEffect(() => {
-    if (!isProActive || !user) {
+    setEditingId(null);
+    setAmount(0);
+    setDescription("");
+    setHapusKonfirmasiId(null);
+  }, [activeBusiness?.id]);
+
+  // Langganan Firestore saat user login, Pro aktif, dan ada usaha aktif
+  useEffect(() => {
+    if (!isProActive || !user || !activeBusiness?.id) {
       setTransaksiCloud([]);
       setLoading(false);
       return;
     }
 
+    const activeBizId = activeBusiness.id;
     setLoading(true);
     const q = query(
       collection(db, "transactions"),
       where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
       limit(500)
     );
 
     const unsub = onSnapshot(
       q,
       (snapshot) => {
-        const rows = snapshot.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<CashTransactionRecord, "id">),
-        }));
+        const rows = filterKasByUsaha(
+          snapshot.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CashTransactionRecord, "id">),
+          })),
+          activeBizId
+        );
         rows.sort((a, b) => {
           const cmpDate = b.date.localeCompare(a.date);
           if (cmpDate !== 0) return cmpDate;
@@ -134,7 +150,7 @@ export default function BukuKasHarian() {
     );
 
     return () => unsub();
-  }, [isProActive, user]);
+  }, [isProActive, user, activeBusiness?.id]);
 
   const isCloudReady = isProActive;
   const sumberData = isCloudReady ? transaksiCloud : transaksiTamu;
@@ -251,6 +267,14 @@ export default function BukuKasHarian() {
       return;
     }
 
+    if (!activeBusiness?.id) {
+      setFeedback({
+        tipe: "error",
+        teks: "Buat atau pilih Profil Usaha aktif terlebih dahulu sebelum mencatat transaksi kas.",
+      });
+      return;
+    }
+
     setSaving(true);
     try {
       if (editingId) {
@@ -260,12 +284,12 @@ export default function BukuKasHarian() {
           teks: "Perubahan transaksi kas berhasil disimpan.",
         });
       } else {
-        await tambahTransaksiKasFirestore(user.uid, input);
+        await tambahTransaksiKasFirestore(user.uid, activeBusiness.id, input);
         setFeedback({
           tipe: "sukses",
           teks: `${
             type === "masuk" ? "Pemasukan" : "Pengeluaran"
-          } sebesar ${formatRupiah(amount)} berhasil dicatat.`,
+          } sebesar ${formatRupiah(amount)} berhasil dicatat untuk ${activeBusiness.name}.`,
         });
       }
       resetForm();
@@ -366,6 +390,8 @@ export default function BukuKasHarian() {
   return (
     <div className="space-y-6">
       <AuthAkunPanel ringkas />
+
+      <PemilihUsahaAktif variant="banner" />
 
       {/* Ringkasan Keuangan Ringkas + CTA Tambah Transaksi */}
       <div className="rounded-2xl bg-forest-dark p-4 text-white shadow-card sm:p-6">
@@ -626,7 +652,7 @@ export default function BukuKasHarian() {
 
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || !activeBusiness?.id}
               className={`flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 font-body text-sm font-semibold text-white shadow-sm transition disabled:opacity-50 ${
                 type === "masuk"
                   ? "bg-forest hover:bg-forest-light"
@@ -756,7 +782,7 @@ export default function BukuKasHarian() {
                   onClick={() =>
                     eksporCSVBukuKas(
                       daftarTampil,
-                      `Buku-Kas-${periode}-${tanggalAcuan}`
+                      `Buku-Kas-${(activeBusiness?.name || "Usaha").replace(/[^a-zA-Z0-9_-]+/g, "-")}-${periode}-${tanggalAcuan}`
                     )
                   }
                   disabled={daftarTampil.length === 0}
@@ -868,9 +894,21 @@ export default function BukuKasHarian() {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-body text-sm font-semibold text-ink">
-                        {tx.description || tx.category}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate font-body text-sm font-semibold text-ink">
+                          {tx.description || tx.category}
+                        </p>
+                        {tx.sourceType === "invoice" && (
+                          <span className="rounded-md bg-forest-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-forest-dark">
+                            Dari Nota
+                          </span>
+                        )}
+                        {tx.sourceType === "debt_payment" && (
+                          <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800">
+                            Dari Utang-Piutang
+                          </span>
+                        )}
+                      </div>
                       <p className="truncate font-body text-[11px] text-muted">
                         {tx.category} · {tx.date} ·{" "}
                         {LABEL_METODE_KAS[tx.paymentMethod]}

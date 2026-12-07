@@ -51,6 +51,12 @@
           "maxLength": 120000,
           "description": "Data URL gambar logo toko terkompresi (kosong jika belum diatur)."
         },
+        "activeBusinessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID profil usaha aktif terakhir yang dipilih pengguna (opsional/kosong jika belum memilih)."
+        },
         "plan": {
           "type": "string",
           "enum": ["gratis", "premium"],
@@ -119,6 +125,29 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "UID pemilik nota."
+        },
+        "businessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID profil usaha aktif pemilik nota (wajib untuk semua nota baru dan hasil migrasi)."
+        },
+        "linkedTransactionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID transaksi Buku Kas yang otomatis dibuat dari nota ini (mencegah pencatatan ganda)."
+        },
+        "linkedDebtId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID catatan piutang yang otomatis dibuat dari nota DP/belum lunas ini."
+        },
+        "stockDeducted": {
+          "type": "boolean",
+          "description": "Penanda apakah pengurangan stok otomatis dari item nota ini sudah dieksekusi."
         },
         "invoiceNumber": {
           "type": "string",
@@ -264,6 +293,24 @@
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "UID pemilik transaksi."
         },
+        "businessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID profil usaha aktif tempat transaksi kas dicatat."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["manual", "invoice", "debt_payment"],
+          "description": "Sumber pencatatan transaksi kas (manual, otomatis dari Generator Nota, atau cicilan Utang-Piutang)."
+        },
+        "sourceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID dokumen nota atau pembayaran utang sumber transaksi."
+        },
         "type": {
           "type": "string",
           "enum": ["masuk", "keluar"],
@@ -330,6 +377,19 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "UID pemilik barang."
+        },
+        "businessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID profil usaha aktif pemilik item stok."
+        },
+        "masterProductId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID opsional produk di Pusat Data Produk (businessProducts) yang terhubung dengan stok ini."
         },
         "name": {
           "type": "string",
@@ -405,6 +465,24 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "UID pemilik riwayat stok."
+        },
+        "businessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID profil usaha aktif dari mutasi stok ini."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["manual", "invoice"],
+          "description": "Asal mutasi stok (manual di Manajemen Stok atau otomatis dari Generator Nota)."
+        },
+        "sourceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID nota sumber bila mutasi berasal dari Generator Nota."
         },
         "itemId": {
           "type": "string",
@@ -485,6 +563,24 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "UID pemilik catatan utang/piutang."
+        },
+        "businessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID profil usaha aktif pemilik catatan utang/piutang."
+        },
+        "invoiceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID dokumen nota apabila piutang dibuat otomatis dari Generator Nota."
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Nomor nota terkait apabila piutang berasal dari Generator Nota."
         },
         "type": {
           "type": "string",
@@ -575,6 +671,19 @@
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "UID pemilik pembayaran."
         },
+        "businessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID profil usaha aktif tempat cicilan dicatat."
+        },
+        "linkedTransactionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID transaksi Buku Kas yang otomatis dibuat dari pembayaran cicilan ini."
+        },
         "debtId": {
           "type": "string",
           "minLength": 1,
@@ -637,6 +746,13 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "UID pemilik resep produksi."
+        },
+        "businessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID profil usaha aktif tempat resep produksi disimpan."
         },
         "name": {
           "type": "string",
@@ -701,6 +817,13 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "UID pemilik etalase toko."
+        },
+        "businessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID profil usaha aktif yang memiliki etalase katalog digital ini."
         },
         "slug": {
           "type": "string",
@@ -775,6 +898,19 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "UID pemilik produk."
+        },
+        "businessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID profil usaha aktif pemilik produk katalog."
+        },
+        "masterProductId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID opsional produk di Pusat Data Produk (businessProducts). Tidak pernah menyimpan atau mengekspos HPP."
         },
         "storeSlug": {
           "type": "string",
@@ -1119,6 +1255,255 @@
         "issuedBy": { "type": "string", "enum": ["system", "admin"] }
       },
       "required": ["certNumber", "ownerId", "recipientName", "recipientEmail", "programType", "programId", "programTitle", "trackTitle", "issuedAt", "isRevoked", "disclaimerText", "issuedBy"]
+    },
+    "BusinessProfile": {
+      "title": "BusinessProfile",
+      "description": "Profil usaha UMKM yang dimiliki pengguna (satu akun dapat memiliki satu atau lebih profil usaha).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID unik dokumen profil usaha."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik profil usaha."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nama usaha."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Jenis atau kategori usaha."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Deskripsi singkat usaha."
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Alamat usaha."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Nomor telepon atau WhatsApp usaha."
+        },
+        "logoData": {
+          "type": "string",
+          "maxLength": 120000,
+          "description": "Data URL logo usaha terkompresi (kosong jika belum diatur)."
+        },
+        "startedAt": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+          "description": "Tanggal mulai usaha format YYYY-MM-DD (atau kosong)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Status apakah usaha sedang aktif atau nonaktif."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat profil usaha dibuat (request.time)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat profil usaha terakhir diperbarui (request.time)."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "category",
+        "description",
+        "address",
+        "phone",
+        "logoData",
+        "startedAt",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BusinessProduct": {
+      "title": "BusinessProduct",
+      "description": "Master data produk bersama yang terisolasi per profil usaha (businessId) untuk integrasi lintas fitur CuanKit.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID unik produk usaha."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik produk."
+        },
+        "businessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID profil usaha tempat produk ini terdaftar."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nama produk atau jasa."
+        },
+        "sku": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Kode SKU produk (opsional)."
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Kategori produk."
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Satuan jual produk."
+        },
+        "hpp": {
+          "type": "number",
+          "description": "Harga Pokok Produksi (HPP) per satuan (>= 0)."
+        },
+        "sellPrice": {
+          "type": "number",
+          "description": "Harga jual per satuan (>= 0)."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Deskripsi singkat produk."
+        },
+        "imageData": {
+          "type": "string",
+          "maxLength": 160000,
+          "description": "Data URL foto produk terkompresi (opsional, maksimal 160KB)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Status aktif atau tidak aktif produk."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat produk dibuat (request.time)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat produk terakhir diperbarui (request.time)."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "businessId",
+        "name",
+        "sku",
+        "category",
+        "unit",
+        "hpp",
+        "sellPrice",
+        "description",
+        "imageData",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MigrationLog": {
+      "title": "MigrationLog",
+      "description": "Catatan audit proses migrasi bertahap data operasional lama agar terhubung dengan profil usaha (businessId) tanpa duplikasi atau penghapusan data.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetBusinessId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetBusinessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["auto_single", "manual_multi"]
+        },
+        "collectionsMigrated": {
+          "type": "array"
+        },
+        "totalUpdated": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "partial", "skipped"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "targetBusinessId",
+        "targetBusinessName",
+        "mode",
+        "collectionsMigrated",
+        "totalUpdated",
+        "status",
+        "note",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -1229,6 +1614,18 @@
     "/academyCertificates/{certNumber}": {
       "schema": { "$ref": "#/entities/AcademyCertificate" },
       "description": "Sertifikat penyelesaian pembelajaran internal CuanKit Academy beserta status verifikasi."
+    },
+    "/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/BusinessProfile" },
+      "description": "Koleksi profil usaha milik pengguna untuk mendukung multi-usaha per akun dengan isolasi kepemilikan."
+    },
+    "/businessProducts/{productId}": {
+      "schema": { "$ref": "#/entities/BusinessProduct" },
+      "description": "Pusat data produk bersama yang terisolasi ketat per profil usaha (businessId) dan pemilik."
+    },
+    "/migrationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/MigrationLog" },
+      "description": "Log audit non-destruktif untuk migrasi bertahap data lama tanpa businessId."
     }
   }
 }

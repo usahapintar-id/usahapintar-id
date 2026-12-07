@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import AuthErrorAlert from "@/components/AuthErrorAlert";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
+import PemilihUsahaAktif from "@/components/PemilihUsahaAktif";
 import UserAvatar from "@/components/UserAvatar";
 import {
   formatTanggalPendekID,
@@ -87,6 +88,7 @@ export default function BerandaDashboard() {
   const {
     user,
     profile,
+    activeBusiness,
     effectivePlan,
     subscriptionInfo,
     authReady,
@@ -110,25 +112,29 @@ export default function BerandaDashboard() {
     !authReady || Boolean(user && user.emailVerified && profileLoading);
 
   useEffect(() => {
-    if (!isProActive || !user) {
+    if (!isProActive || !user || !activeBusiness?.id) {
       setTxCloud([]);
       setLoadingCloud(false);
       return;
     }
 
+    const activeBizId = activeBusiness.id;
     setLoadingCloud(true);
     const unsub = onSnapshot(
       query(
         collection(db, "transactions"),
         where("ownerId", "==", user.uid),
+        where("businessId", "==", activeBizId),
         limit(200)
       ),
       (snap) => {
         setTxCloud(
-          snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<CashTransactionRecord, "id">),
-          }))
+          snap.docs
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<CashTransactionRecord, "id">),
+            }))
+            .filter((t) => t.businessId === activeBizId)
         );
         setLoadingCloud(false);
       },
@@ -139,7 +145,7 @@ export default function BerandaDashboard() {
     );
 
     return () => unsub();
-  }, [isProActive, user]);
+  }, [isProActive, user, activeBusiness?.id]);
 
   const txAktif = useMemo(() => {
     if (!isProActive) return [];
@@ -154,6 +160,7 @@ export default function BerandaDashboard() {
   const aktivitasTerbaru = useMemo(() => txAktif.slice(0, 4), [txAktif]);
 
   const namaSapaan =
+    activeBusiness?.name ||
     profile?.businessName ||
     profile?.displayName ||
     user?.displayName ||
@@ -210,6 +217,8 @@ export default function BerandaDashboard() {
 
       <AuthErrorAlert />
 
+      <PemilihUsahaAktif variant="banner" />
+
       {/* 2. Ringkasan Keuangan (Dark Green Surface) */}
       <section aria-label="Ringkasan Keuangan">
         <div className="rounded-2xl bg-forest-dark p-5 text-white shadow-card sm:p-6">
@@ -222,12 +231,33 @@ export default function BerandaDashboard() {
                 <div className="h-16 animate-pulse rounded-xl bg-white/10" />
               </div>
             </div>
+          ) : isProActive && !activeBusiness ? (
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <p className="font-body text-xs font-medium text-white/75">
+                  Saldo Usaha
+                </p>
+                <h2 className="mt-1 font-display text-lg font-bold text-white sm:text-xl">
+                  Buat atau pilih Profil Usaha aktif
+                </h2>
+                <p className="mt-1 font-body text-xs text-white/80">
+                  Saldo kas, buku kas, stok, nota, dan laporan kini terpisah rapi untuk setiap usaha.
+                </p>
+              </div>
+              <Link
+                href="/profil-usaha"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-white px-4 font-body text-xs font-semibold text-forest-dark transition hover:bg-forest-soft"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Kelola Profil Usaha</span>
+              </Link>
+            </div>
           ) : isProActive ? (
             <>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="font-body text-xs font-medium text-white/75">
-                    Saldo Usaha
+                    Saldo Usaha · {activeBusiness?.name}
                   </p>
                   {loadingCloud ? (
                     <div className="mt-2 h-8 w-44 animate-pulse rounded-lg bg-white/15" />

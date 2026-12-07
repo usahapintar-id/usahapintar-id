@@ -23,6 +23,8 @@ export interface ItemNota {
   nama: string;
   qty: number;
   harga: number;
+  masterProductId?: string;
+  inventoryItemId?: string;
 }
 
 export interface NotaFormInput {
@@ -46,6 +48,10 @@ export interface NotaFormInput {
 export interface InvoiceRecord extends NotaFormInput {
   id: string;
   ownerId: string;
+  businessId?: string;
+  linkedTransactionId?: string;
+  linkedDebtId?: string;
+  stockDeducted?: boolean;
   monthKey: string;
   subtotalAmount: number;
   totalAmount: number;
@@ -110,13 +116,24 @@ export function buatNomorNotaOtomatis(tanggal = new Date()): string {
   return `INV-${iso}-${acak}`;
 }
 
+function sanitasiIdOpsional(raw?: string): string {
+  const clean = (raw || "").trim().slice(0, 128);
+  return /^[a-zA-Z0-9_-]+$/.test(clean) ? clean : "";
+}
+
 function sanitasiItems(items: ItemNota[]): ItemNota[] {
   const valid = items
-    .map((item) => ({
-      nama: item.nama.trim().slice(0, 120),
-      qty: Math.min(1000000, Math.max(0.01, Number(item.qty) || 0)),
-      harga: Math.min(1000000000, Math.max(0, Number(item.harga) || 0)),
-    }))
+    .map((item) => {
+      const masterProductId = sanitasiIdOpsional(item.masterProductId);
+      const inventoryItemId = sanitasiIdOpsional(item.inventoryItemId);
+      return {
+        nama: item.nama.trim().slice(0, 120),
+        qty: Math.min(1000000, Math.max(0.01, Number(item.qty) || 0)),
+        harga: Math.min(1000000000, Math.max(0, Number(item.harga) || 0)),
+        ...(masterProductId ? { masterProductId } : {}),
+        ...(inventoryItemId ? { inventoryItemId } : {}),
+      };
+    })
     .filter((item) => item.nama.length > 0 && item.qty > 0)
     .slice(0, 25);
 
@@ -179,13 +196,26 @@ export function sanitasiNotaPayload(
   };
 }
 
+export function filterNotaByUsaha<T extends { businessId?: string }>(
+  daftar: T[],
+  businessId: string | null | undefined
+): T[] {
+  if (!businessId) return [];
+  return daftar.filter((inv) => inv.businessId === businessId);
+}
+
 export async function simpanNotaBaruFirestore(params: {
   uid: string;
+  businessId: string;
   currentMonthKey: string;
   currentCountThisMonth: number;
   input: NotaFormInput;
 }): Promise<string> {
-  const { uid, currentMonthKey, currentCountThisMonth, input } = params;
+  const { uid, businessId, currentMonthKey, currentCountThisMonth, input } = params;
+  const cleanBusinessId = (businessId || "").trim();
+  if (!cleanBusinessId) {
+    throw new Error("Pilih atau buat profil usaha aktif terlebih dahulu sebelum menyimpan nota.");
+  }
   const payload = sanitasiNotaPayload(input, uid);
   const targetMonthKey = payload.monthKey;
 
@@ -203,6 +233,7 @@ export async function simpanNotaBaruFirestore(params: {
 
   batch.set(invoiceRef, {
     ...payload,
+    businessId: cleanBusinessId,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });

@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
+import PemilihUsahaAktif from "@/components/PemilihUsahaAktif";
 import ProFeatureGate from "@/components/ProFeatureGate";
 import TombolUnduh from "@/components/TombolUnduh";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
@@ -36,6 +37,7 @@ import {
   buatTautanWhatsAppTagihan,
   catatCicilanUtangFirestore,
   cekLewatJatuhTempo,
+  filterUtangByUsaha,
   hapusCatatanUtangFirestore,
   hitungRingkasanUtangPiutang,
   LABEL_JENIS_UTANG,
@@ -63,7 +65,14 @@ function buatFormKosong(): DebtRecordInput {
 }
 
 export default function UtangPiutangManager() {
-  const { user, profile, effectivePlan, authReady, profileLoading } = useFirebaseAuth();
+  const {
+    user,
+    profile,
+    activeBusiness,
+    effectivePlan,
+    authReady,
+    profileLoading,
+  } = useFirebaseAuth();
   const isProActive = Boolean(
     authReady &&
       !profileLoading &&
@@ -91,6 +100,7 @@ export default function UtangPiutangManager() {
   );
   const [bayarMetode, setBayarMetode] = useState<MetodeBayarCicilan>("tunai");
   const [bayarCatatan, setBayarCatatan] = useState<string>("");
+  const [bayarCatatKas, setBayarCatatKas] = useState<boolean>(true);
   const [savingBayar, setSavingBayar] = useState(false);
 
   // Tab & Filter Kanan
@@ -120,32 +130,47 @@ export default function UtangPiutangManager() {
   }, []);
 
   useEffect(() => {
-    if (!isProActive || !user) {
+    setEditingId(null);
+    setForm(buatFormKosong());
+    setBayarTarget(null);
+    setFilterDebtIdRiwayat(null);
+    setHapusKonfirmasiId(null);
+    setFeedback(null);
+  }, [activeBusiness?.id]);
+
+  useEffect(() => {
+    if (!isProActive || !user || !activeBusiness?.id) {
       setDebtsCloud([]);
       setPaymentsCloud([]);
       setLoading(false);
       return;
     }
 
+    const activeBizId = activeBusiness.id;
     setLoading(true);
     const qDebts = query(
       collection(db, "debts"),
       where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
       limit(300)
     );
     const qPayments = query(
       collection(db, "debtPayments"),
       where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
       limit(400)
     );
 
     const unsubDebts = onSnapshot(
       qDebts,
       (snap) => {
-        const rows = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<DebtRecord, "id">),
-        }));
+        const rows = filterUtangByUsaha(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<DebtRecord, "id">),
+          })),
+          activeBizId
+        );
         rows.sort((a, b) => {
           if (a.status !== b.status) {
             return a.status === "belum_lunas" ? -1 : 1;
@@ -168,10 +193,13 @@ export default function UtangPiutangManager() {
     const unsubPayments = onSnapshot(
       qPayments,
       (snap) => {
-        const rows = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<DebtPaymentRecord, "id">),
-        }));
+        const rows = filterUtangByUsaha(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<DebtPaymentRecord, "id">),
+          })),
+          activeBizId
+        );
         rows.sort((a, b) => {
           const cmpDate = b.paymentDate.localeCompare(a.paymentDate);
           if (cmpDate !== 0) return cmpDate;
@@ -190,7 +218,7 @@ export default function UtangPiutangManager() {
       unsubDebts();
       unsubPayments();
     };
-  }, [isProActive, user]);
+  }, [isProActive, user, activeBusiness?.id]);
 
   const isCloudReady = isProActive;
   const debtsAktif = isCloudReady ? debtsCloud : debtsTamu;
@@ -301,6 +329,14 @@ export default function UtangPiutangManager() {
       return;
     }
 
+    if (!activeBusiness?.id) {
+      setFeedback({
+        tipe: "error",
+        teks: "Pilih atau buat profil usaha aktif terlebih dahulu di bagian atas sebelum mencatat utang/piutang.",
+      });
+      return;
+    }
+
     setSavingDebt(true);
     try {
       if (editingId) {
@@ -317,10 +353,10 @@ export default function UtangPiutangManager() {
           teks: `Catatan atas nama "${form.partyName.trim()}" berhasil diperbarui.`,
         });
       } else {
-        await tambahCatatanUtangFirestore(user.uid, form);
+        await tambahCatatanUtangFirestore(user.uid, activeBusiness.id, form);
         setFeedback({
           tipe: "sukses",
-          teks: `Catatan ${LABEL_JENIS_UTANG[form.type].toLowerCase()} "${form.partyName.trim()}" berhasil disimpan.`,
+          teks: `Catatan ${LABEL_JENIS_UTANG[form.type].toLowerCase()} "${form.partyName.trim()}" disimpan untuk ${activeBusiness.name}.`,
         });
       }
       resetForm();
@@ -343,6 +379,7 @@ export default function UtangPiutangManager() {
     setBayarTanggal(tanggalHariIniISO());
     setBayarMetode("tunai");
     setBayarCatatan("");
+    setBayarCatatKas(true);
     setFeedback(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -412,24 +449,37 @@ export default function UtangPiutangManager() {
       return;
     }
 
+    if (!activeBusiness?.id) {
+      setFeedback({
+        tipe: "error",
+        teks: "Pilih atau buat profil usaha aktif terlebih dahulu sebelum mencatat pembayaran.",
+      });
+      return;
+    }
+
     setSavingBayar(true);
     try {
       const hasil = await catatCicilanUtangFirestore({
         uid: user.uid,
+        businessId: activeBusiness.id,
         debt: bayarTarget,
         amount: nominal,
         paymentDate: bayarTanggal,
         method: bayarMetode,
         note: bayarCatatan,
+        catatKeBukuKas: bayarCatatKas,
       });
+      const infoKas = hasil.linkedTransactionId
+        ? " & dicatat ke Buku Kas"
+        : "";
       setFeedback({
         tipe: "sukses",
         teks:
           hasil.status === "lunas"
-            ? `Pembayaran dicatat. Tagihan "${bayarTarget.partyName}" resmi LUNAS.`
+            ? `Pembayaran dicatat${infoKas}. Tagihan "${bayarTarget.partyName}" resmi LUNAS.`
             : `Cicilan ${formatRupiah(
                 nominal
-              )} berhasil dicatat. Sisa tagihan: ${formatRupiah(
+              )} dicatat${infoKas}. Sisa tagihan: ${formatRupiah(
                 hasil.remainingAmount
               )}.`,
       });
@@ -484,9 +534,16 @@ export default function UtangPiutangManager() {
     );
   }
 
+  const slugUsahaFile =
+    (activeBusiness?.name || "usaha")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "usaha";
+
   return (
     <div className="space-y-8">
       <AuthAkunPanel ringkas />
+      <PemilihUsahaAktif variant="banner" />
 
       {/* Ringkasan KPI Utang & Piutang */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -701,6 +758,23 @@ export default function UtangPiutangManager() {
                     className="mt-1.5 w-full rounded-xl border border-ink/15 bg-paper px-3.5 py-2.5 font-body text-sm text-ink focus:border-forest focus:outline-none"
                   />
                 </div>
+
+                <label
+                  htmlFor="bayar-catat-kas"
+                  className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-forest/20 bg-forest-soft/50 px-3 py-2.5 font-body text-xs text-ink"
+                >
+                  <input
+                    id="bayar-catat-kas"
+                    type="checkbox"
+                    checked={bayarCatatKas}
+                    onChange={(e) => setBayarCatatKas(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded accent-forest"
+                  />
+                  <span>
+                    Catat otomatis ke <strong>Buku Kas</strong> (
+                    {bayarTarget.type === "piutang" ? "Kas Masuk" : "Kas Keluar"})
+                  </span>
+                </label>
 
                 <button
                   type="submit"
@@ -1087,6 +1161,11 @@ export default function UtangPiutangManager() {
                               <h3 className="font-display text-base font-semibold text-ink">
                                 {debt.partyName}
                               </h3>
+                              {debt.invoiceNumber && (
+                                <span className="rounded-md bg-forest-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-forest-dark">
+                                  Nota {debt.invoiceNumber}
+                                </span>
+                              )}
                               {debt.partyPhone && (
                                 <span className="font-mono text-[11px] text-muted">
                                   ({debt.partyPhone})
@@ -1198,7 +1277,7 @@ export default function UtangPiutangManager() {
                               <a
                                 href={buatTautanWhatsAppTagihan(
                                   debt,
-                                  profile?.businessName
+                                  activeBusiness?.name || profile?.businessName
                                 )}
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -1306,6 +1385,11 @@ export default function UtangPiutangManager() {
                             <span className="font-body text-xs text-muted">
                               {LABEL_METODE_CICILAN[p.method]}
                             </span>
+                            {p.linkedTransactionId && (
+                              <span className="rounded-md bg-forest-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-forest-dark">
+                                Tercatat di Buku Kas
+                              </span>
+                            )}
                           </div>
                           {p.note && (
                             <p className="mt-0.5 font-body text-xs text-muted">
@@ -1331,7 +1415,7 @@ export default function UtangPiutangManager() {
             </p>
             <TombolUnduh
               elementId="laporan-utang-piutang"
-              namaFile={`Utang-Piutang-${tanggalHariIniISO()}`}
+              namaFile={`Utang-Piutang-${slugUsahaFile}-${tanggalHariIniISO()}`}
             />
           </div>
         </div>

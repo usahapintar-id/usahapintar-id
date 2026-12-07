@@ -15,7 +15,18 @@ export interface SecurityTestCase {
     | "academyQuizStates"
     | "academyUserProgress"
     | "academyCertificates"
-    | "academyTracks";
+    | "academyTracks"
+    | "businesses"
+    | "businessProducts"
+    | "transactions"
+    | "inventory"
+    | "stockLogs"
+    | "debts"
+    | "debtPayments"
+    | "productionRecipes"
+    | "catalogStores"
+    | "catalogProducts"
+    | "migrationLogs";
   operation: "create" | "update" | "get" | "list" | "delete";
   expected: "PERMISSION_DENIED" | "ALLOW";
   payload?: Record<string, unknown>;
@@ -200,5 +211,117 @@ export const dirtyDozenCases: SecurityTestCase[] = [
     operation: "create",
     expected: "PERMISSION_DENIED",
     reason: "Seluruh operasi tulis CMS Academy hanya diizinkan untuk isAdmin().",
+  },
+  {
+    id: "B01",
+    title: "Pengguna B mencoba membaca atau mengubah profil usaha milik Pengguna A",
+    collection: "businesses",
+    operation: "get",
+    expected: "PERMISSION_DENIED",
+    reason: "Ditolak oleh isVerifiedUser() && existing().ownerId == request.auth.uid pada koleksi /businesses.",
+  },
+  {
+    id: "B02",
+    title: "Pengguna B menyisipkan produk ke businessId milik Pengguna A",
+    collection: "businessProducts",
+    operation: "create",
+    expected: "PERMISSION_DENIED",
+    payload: {
+      ownerId: "user-b",
+      businessId: "usaha-milik-user-a",
+    },
+    reason: "Ditolak oleh pengecekan get(/businesses/$(incoming().businessId)).data.ownerId == request.auth.uid.",
+  },
+  {
+    id: "B03",
+    title: "Memindahkan businessId produk secara langsung pada update",
+    collection: "businessProducts",
+    operation: "update",
+    expected: "PERMISSION_DENIED",
+    reason: "businessId produk bersifat immutable (incoming().businessId == existing().businessId & affectedKeys allowlist).",
+  },
+  {
+    id: "B04",
+    title: "Menyetel activeBusinessId pada users/{uid} ke profil usaha milik orang lain",
+    collection: "users",
+    operation: "update",
+    expected: "PERMISSION_DENIED",
+    payload: {
+      activeBusinessId: "usaha-milik-user-b",
+    },
+    reason: "Ditolak oleh isValidActiveBusinessSwitch() yang memverifikasi ownerId bisnis target == request.auth.uid.",
+  },
+  {
+    id: "B05",
+    title: "Membuat transaksi/nota operasional tanpa field businessId",
+    collection: "transactions",
+    operation: "create",
+    expected: "PERMISSION_DENIED",
+    payload: {
+      ownerId: "user-a",
+      type: "masuk",
+      amount: 50000,
+    },
+    reason: "Ditolak oleh aturan 'businessId' in incoming() && isOwnedBusiness(incoming().businessId).",
+  },
+  {
+    id: "B06",
+    title: "Membuat dokumen operasional memakai businessId milik akun lain",
+    collection: "invoices",
+    operation: "create",
+    expected: "PERMISSION_DENIED",
+    payload: {
+      ownerId: "user-a",
+      businessId: "usaha-milik-user-b",
+    },
+    reason: "Ditolak oleh isOwnedBusiness() yang memeriksa ownerId dokumen businesses target == request.auth.uid.",
+  },
+  {
+    id: "B07",
+    title: "Mengubah businessId transaksi yang sudah terisi ke usaha lain saat update",
+    collection: "transactions",
+    operation: "update",
+    expected: "PERMISSION_DENIED",
+    payload: {
+      businessId: "usaha-kedua-user-a",
+    },
+    reason: "Ditolak oleh isUnsetOrSameBusinessId() dan affectedKeys allowlist karena businessId bersifat immutable setelah terisi.",
+  },
+  {
+    id: "B08",
+    title: "Backfill businessId pada stockLogs dibatasi hanya field businessId dari log lama kosong",
+    collection: "stockLogs",
+    operation: "update",
+    expected: "PERMISSION_DENIED",
+    payload: {
+      businessId: "usaha-pertama-user-a",
+      stockAfter: 999,
+    },
+    reason: "Ditolak oleh isBackfillBusinessIdOnly() yang melarang modifikasi field selain businessId atau menimpa businessId yang sudah ada.",
+  },
+  {
+    id: "B09",
+    title: "Menambahkan produk katalog lintas businessId yang berbeda dari catalogStores induk",
+    collection: "catalogProducts",
+    operation: "create",
+    expected: "PERMISSION_DENIED",
+    payload: {
+      ownerId: "user-a",
+      businessId: "usaha-2",
+      storeSlug: "toko-usaha-1",
+    },
+    reason: "Ditolak oleh validasi kecocokan businessId antara catalogProducts dan catalogStores induk.",
+  },
+  {
+    id: "B10",
+    title: "Akun Gratis dengan 2 profil usaha mencoba membuat transaksi Buku Kas Pro",
+    collection: "transactions",
+    operation: "create",
+    expected: "PERMISSION_DENIED",
+    payload: {
+      ownerId: "user-gratis",
+      businessId: "usaha-1",
+    },
+    reason: "Ditolak oleh isProAccount() yang tetap memblokir koleksi Pro meskipun akun sudah memiliki banyak profil usaha.",
   },
 ];

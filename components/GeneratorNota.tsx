@@ -32,24 +32,28 @@ import {
 } from "lucide-react";
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
+import PemilihUsahaAktif from "@/components/PemilihUsahaAktif";
 import TombolUnduh from "@/components/TombolUnduh";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { angkaNonNegatif, formatRupiah } from "@/lib/hitung";
+import {
+  dariProdukKeItemNota,
+  simpanNotaTerintegrasiFirestore,
+} from "@/lib/integrasiUsaha";
 import {
   bacaDraftNotaLokal,
   batalkanNotaFirestore,
   buatNomorNotaOtomatis,
   buatNotaKosong,
   buatTautanWhatsAppNota,
+  filterNotaByUsaha,
   hapusNotaFirestore,
   hitungRingkasanNota,
   kompresLogoGambar,
   LABEL_METODE_BAYAR,
   LABEL_STATUS_BAYAR,
-  perbaruiNotaFirestore,
   perbaruiPembayaranNotaFirestore,
   simpanDraftNotaLokal,
-  simpanNotaBaruFirestore,
   type InvoiceRecord,
   type ItemNota,
   type MetodePembayaranNota,
@@ -57,6 +61,11 @@ import {
   type StatusPembayaranNota,
 } from "@/lib/nota";
 import { kunciBulanSekarang } from "@/lib/paket";
+import {
+  filterProdukUntukUsaha,
+  type BusinessProductRecord,
+} from "@/lib/produkUsaha";
+import { filterStokByUsaha, type InventoryItemRecord } from "@/lib/stok";
 
 const METODE_OPSI: MetodePembayaranNota[] = ["tunai", "transfer", "qris", "tempo"];
 const STATUS_OPSI: StatusPembayaranNota[] = ["lunas", "dp", "belum_lunas"];
@@ -65,6 +74,7 @@ export default function GeneratorNota() {
   const {
     user,
     profile,
+    activeBusiness,
     effectivePlan,
     subscriptionInfo,
     authReady,
@@ -91,6 +101,19 @@ export default function GeneratorNota() {
   } | null>(null);
   const [copiedText, setCopiedText] = useState(false);
 
+  // Opsi integrasi otomatis lintas modul (khusus Pro)
+  const [catatKeBukuKas, setCatatKeBukuKas] = useState<boolean>(true);
+  const [buatPiutangOtomatis, setBuatPiutangOtomatis] = useState<boolean>(true);
+  const [potongStokOtomatis, setPotongStokOtomatis] = useState<boolean>(true);
+  const [jatuhTempoPiutang, setJatuhTempoPiutang] = useState<string>("");
+
+  // Pilihan cepat dari Pusat Data Produk & Manajemen Stok usaha aktif
+  const [masterProducts, setMasterProducts] = useState<BusinessProductRecord[]>(
+    []
+  );
+  const [stokCloud, setStokCloud] = useState<InventoryItemRecord[]>([]);
+  const [quickPickValue, setQuickPickValue] = useState<string>("");
+
   // Riwayat nota tersinkronisasi dari Firestore
   const [riwayat, setRiwayat] = useState<InvoiceRecord[]>([]);
   const [loadingRiwayat, setLoadingRiwayat] = useState(false);
@@ -111,9 +134,9 @@ export default function GeneratorNota() {
     }
   }, []);
 
-  // Isi identitas toko default dari profil Firestore bila kolom toko masih kosong
+  // Isi identitas toko default dari profil Firestore bila belum ada activeBusiness
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || activeBusiness) return;
     setForm((prev) => {
       if (prev.storeName || prev.storePhone || prev.storeAddress || prev.storeLogoData) {
         return prev;
@@ -126,35 +149,103 @@ export default function GeneratorNota() {
         storeLogoData: profile.businessLogoData || "",
       };
     });
-  }, [profile]);
+  }, [profile, activeBusiness]);
+
+  // Sinkronkan kop nota dan reset konteks edit saat activeBusiness berubah
+  useEffect(() => {
+    setEditingId(null);
+    setKonfirmasiAksi(null);
+    setQuickPickValue("");
+    setCatatKeBukuKas(true);
+    setBuatPiutangOtomatis(true);
+    setPotongStokOtomatis(true);
+    setJatuhTempoPiutang("");
+    if (activeBusiness) {
+      setForm((prev) => ({
+        ...prev,
+        storeName: activeBusiness.name || "",
+        storePhone: activeBusiness.phone || "",
+        storeAddress: activeBusiness.address || "",
+        storeLogoData: activeBusiness.logoData || "",
+      }));
+    }
+  }, [activeBusiness]);
 
   // Simpan draft lokal otomatis untuk kenyamanan mengetik
   useEffect(() => {
     simpanDraftNotaLokal(form);
   }, [form]);
 
-  // Langganan riwayat nota pengguna dari Firestore — hanya aktif jika Pro terverifikasi
+  // Langganan daftar produk usaha aktif (tersedia untuk semua akun terverifikasi)
   useEffect(() => {
-    if (!bolehRiwayatPro || !user) {
+    if (!authReady || !user || !user.emailVerified || !activeBusiness?.id) {
+      setMasterProducts([]);
+      return;
+    }
+
+    const activeBizId = activeBusiness.id;
+    const qProd = query(
+      collection(db, "businessProducts"),
+      where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
+      limit(150)
+    );
+
+    const unsubProd = onSnapshot(
+      qProd,
+      (snap) => {
+        const rows = filterProdukUntukUsaha(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<BusinessProductRecord, "id">),
+          })),
+          activeBizId
+        ).filter((p) => p.isActive);
+        rows.sort((a, b) => a.name.localeCompare(b.name, "id"));
+        setMasterProducts(rows);
+      },
+      () => {
+        setMasterProducts([]);
+      }
+    );
+
+    return () => unsubProd();
+  }, [authReady, user, activeBusiness?.id]);
+
+  // Langganan riwayat nota & stok usaha aktif — hanya aktif jika Pro terverifikasi
+  useEffect(() => {
+    if (!bolehRiwayatPro || !user || !activeBusiness?.id) {
       setRiwayat([]);
+      setStokCloud([]);
       setLoadingRiwayat(false);
       return;
     }
 
+    const activeBizId = activeBusiness.id;
     setLoadingRiwayat(true);
     const q = query(
       collection(db, "invoices"),
       where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
       limit(100)
+    );
+    const qStok = query(
+      collection(db, "inventory"),
+      where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
+      limit(200)
     );
 
     const unsub = onSnapshot(
       q,
       (snapshot) => {
-        const rows = snapshot.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<InvoiceRecord, "id">),
-        }));
+        const rows = filterNotaByUsaha(
+          snapshot.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<InvoiceRecord, "id">),
+          })),
+          activeBizId
+        );
         rows.sort((a, b) => {
           const tA = a.createdAt?.toMillis?.() ?? 0;
           const tB = b.createdAt?.toMillis?.() ?? 0;
@@ -170,8 +261,29 @@ export default function GeneratorNota() {
       }
     );
 
-    return () => unsub();
-  }, [bolehRiwayatPro, user]);
+    const unsubStok = onSnapshot(
+      qStok,
+      (snap) => {
+        const rows = filterStokByUsaha(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<InventoryItemRecord, "id">),
+          })),
+          activeBizId
+        );
+        rows.sort((a, b) => a.name.localeCompare(b.name, "id"));
+        setStokCloud(rows);
+      },
+      () => {
+        setStokCloud([]);
+      }
+    );
+
+    return () => {
+      unsub();
+      unsubStok();
+    };
+  }, [bolehRiwayatPro, user, activeBusiness?.id]);
 
   const ringkasan = useMemo(
     () =>
@@ -206,6 +318,16 @@ export default function GeneratorNota() {
     });
   }, [riwayat, cari, filterStatus]);
 
+  const editingInvoice = useMemo(
+    () => riwayat.find((r) => r.id === editingId) ?? null,
+    [riwayat, editingId]
+  );
+
+  const jumlahItemTertautStok = useMemo(
+    () => form.items.filter((it) => Boolean(it.inventoryItemId?.trim())).length,
+    [form.items]
+  );
+
   function updateItem(index: number, patch: Partial<ItemNota>) {
     setForm((prev) => ({
       ...prev,
@@ -213,6 +335,62 @@ export default function GeneratorNota() {
         idx === index ? { ...item, ...patch } : item
       ),
     }));
+  }
+
+  function lepasTautanItem(index: number) {
+    setForm((prev) => ({
+      ...prev,
+      items: prev.items.map((item, idx) => {
+        if (idx !== index) return item;
+        return { nama: item.nama, qty: item.qty, harga: item.harga };
+      }),
+    }));
+  }
+
+  function handleTambahItemCepat(pilihan: string) {
+    setQuickPickValue("");
+    if (!pilihan) return;
+
+    let itemBaru: ItemNota | null = null;
+    if (pilihan.startsWith("prod:")) {
+      const id = pilihan.slice(5);
+      const prod = masterProducts.find((p) => p.id === id);
+      if (prod) {
+        const matchedStok = stokCloud.find((s) => s.masterProductId === prod.id);
+        itemBaru = dariProdukKeItemNota(prod, 1, matchedStok?.id);
+      }
+    } else if (pilihan.startsWith("stok:")) {
+      const id = pilihan.slice(5);
+      const stok = stokCloud.find((s) => s.id === id);
+      if (stok) {
+        itemBaru = {
+          nama: stok.name,
+          qty: 1,
+          harga: Math.max(0, Math.round(stok.sellPrice || 0)),
+          ...(stok.masterProductId
+            ? { masterProductId: stok.masterProductId }
+            : {}),
+          inventoryItemId: stok.id,
+        };
+      }
+    }
+
+    if (!itemBaru) return;
+
+    const itemUntukTambah = itemBaru;
+    setForm((prev) => {
+      const satuBarisKosong =
+        prev.items.length === 1 &&
+        !prev.items[0].nama.trim() &&
+        prev.items[0].harga === 0;
+      if (satuBarisKosong) {
+        return { ...prev, items: [itemUntukTambah] };
+      }
+      if (prev.items.length >= 25) {
+        return prev;
+      }
+      return { ...prev, items: [...prev.items, itemUntukTambah] };
+    });
   }
 
   function tambahItem() {
@@ -283,12 +461,29 @@ export default function GeneratorNota() {
   function buatBaru() {
     setEditingId(null);
     setFeedback(null);
+    setCatatKeBukuKas(true);
+    setBuatPiutangOtomatis(true);
+    setPotongStokOtomatis(true);
+    setJatuhTempoPiutang("");
     setForm(
       buatNotaKosong({
-        storeName: form.storeName || profile?.businessName || "",
-        storePhone: form.storePhone || profile?.businessPhone || "",
-        storeAddress: form.storeAddress || profile?.businessAddress || "",
-        storeLogoData: form.storeLogoData || profile?.businessLogoData || "",
+        storeName:
+          activeBusiness?.name || form.storeName || profile?.businessName || "",
+        storePhone:
+          activeBusiness?.phone ||
+          form.storePhone ||
+          profile?.businessPhone ||
+          "",
+        storeAddress:
+          activeBusiness?.address ||
+          form.storeAddress ||
+          profile?.businessAddress ||
+          "",
+        storeLogoData:
+          activeBusiness?.logoData ||
+          form.storeLogoData ||
+          profile?.businessLogoData ||
+          "",
       })
     );
   }
@@ -311,30 +506,52 @@ export default function GeneratorNota() {
       return;
     }
 
+    if (!activeBusiness?.id) {
+      setFeedback({
+        tipe: "error",
+        teks: "Pilih atau buat profil usaha aktif terlebih dahulu di bagian atas sebelum menyimpan nota ke cloud.",
+      });
+      return;
+    }
+
     setSaving(true);
     try {
-      if (editingId) {
-        await perbaruiNotaFirestore(editingId, user.uid, form);
-        setFeedback({
-          tipe: "sukses",
-          teks: `Perubahan nota ${form.invoiceNumber} berhasil disimpan.`,
-        });
-      } else {
-        const currentMonthKey =
-          profile?.invoiceMonthKey || kunciBulanSekarang();
-        const currentCount = profile?.invoiceCountThisMonth ?? 0;
-        const idBaru = await simpanNotaBaruFirestore({
-          uid: user.uid,
-          currentMonthKey,
-          currentCountThisMonth: currentCount,
-          input: form,
-        });
-        setEditingId(idBaru);
-        setFeedback({
-          tipe: "sukses",
-          teks: `Nota ${form.invoiceNumber} tersimpan ke akun Anda dan siap diunduh atau dikirim ke pelanggan.`,
-        });
+      const currentMonthKey =
+        profile?.invoiceMonthKey || kunciBulanSekarang();
+      const currentCount = profile?.invoiceCountThisMonth ?? 0;
+      const hasil = await simpanNotaTerintegrasiFirestore({
+        uid: user.uid,
+        businessId: activeBusiness.id,
+        existingInvoice: editingInvoice,
+        input: form,
+        currentMonthKey,
+        currentCountThisMonth: currentCount,
+        opsi: {
+          catatKeBukuKas,
+          buatPiutangOtomatis,
+          potongStokOtomatis,
+          jatuhTempoPiutang,
+        },
+      });
+      setEditingId(hasil.invoiceId);
+
+      const sinkronInfo: string[] = [];
+      if (hasil.dibuatKasBaru) sinkronInfo.push("pemasukan Buku Kas");
+      if (hasil.dibuatPiutangBaru) sinkronInfo.push("piutang pelanggan");
+      if (hasil.stokDipotongCount > 0) {
+        sinkronInfo.push(`${hasil.stokDipotongCount} item stok dipotong`);
       }
+
+      setFeedback({
+        tipe: "sukses",
+        teks: `${
+          editingInvoice ? "Perubahan nota" : "Nota"
+        } ${form.invoiceNumber} tersimpan untuk ${activeBusiness.name}${
+          sinkronInfo.length > 0
+            ? ` (otomatis terhubung: ${sinkronInfo.join(", ")})`
+            : ""
+        }.`,
+      });
     } catch (err) {
       setFeedback({
         tipe: "error",
@@ -454,6 +671,7 @@ export default function GeneratorNota() {
   return (
     <div className="space-y-8">
       <AuthAkunPanel />
+      <PemilihUsahaAktif variant="banner" />
 
       {/* Mobile Tab Switcher (Editor vs Pratinjau) */}
       <div
@@ -760,6 +978,55 @@ export default function GeneratorNota() {
             </div>
 
             <div className="mt-4 space-y-3">
+              {(masterProducts.length > 0 || stokCloud.length > 0) && (
+                <div className="rounded-xl border border-forest/20 bg-forest-soft/50 p-3">
+                  <label
+                    htmlFor="nota-quick-pick"
+                    className="block font-body text-[11px] font-semibold text-forest-dark"
+                  >
+                    Tambah Cepat dari Data Produk / Stok Usaha Aktif
+                  </label>
+                  <select
+                    id="nota-quick-pick"
+                    value={quickPickValue}
+                    onChange={(e) => handleTambahItemCepat(e.target.value)}
+                    disabled={form.items.length >= 25}
+                    className="mt-1.5 w-full rounded-lg border border-ink/15 bg-surface px-3 py-2 font-body text-xs text-ink focus:border-forest focus:outline-none disabled:opacity-50"
+                  >
+                    <option value="">
+                      -- Pilih produk atau barang stok untuk ditambahkan ke nota --
+                    </option>
+                    {masterProducts.length > 0 && (
+                      <optgroup label="Pusat Data Produk">
+                        {masterProducts.map((prod) => {
+                          const stokTerkait = stokCloud.find(
+                            (s) => s.masterProductId === prod.id
+                          );
+                          return (
+                            <option key={`prod:${prod.id}`} value={`prod:${prod.id}`}>
+                              {prod.name} — {formatRupiah(prod.sellPrice)}/{prod.unit}
+                              {stokTerkait
+                                ? ` (Stok: ${stokTerkait.stock} ${stokTerkait.unit})`
+                                : ""}
+                            </option>
+                          );
+                        })}
+                      </optgroup>
+                    )}
+                    {stokCloud.length > 0 && (
+                      <optgroup label="Manajemen Stok">
+                        {stokCloud.map((item) => (
+                          <option key={`stok:${item.id}`} value={`stok:${item.id}`}>
+                            {item.name} — {formatRupiah(item.sellPrice)}/{item.unit} (Sisa{" "}
+                            {item.stock} {item.unit})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                </div>
+              )}
+
               {form.items.map((item, idx) => {
                 const subtotalItem =
                   Math.max(0, item.qty) * Math.max(0, item.harga);
@@ -770,12 +1037,29 @@ export default function GeneratorNota() {
                   >
                     <div className="grid gap-3 sm:grid-cols-12 sm:items-end">
                       <div className="sm:col-span-5">
-                        <label
-                          htmlFor={`item-nama-${idx}`}
-                          className="block font-body text-[11px] font-semibold text-muted"
-                        >
-                          Nama Barang / Layanan #{idx + 1}
-                        </label>
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <label
+                            htmlFor={`item-nama-${idx}`}
+                            className="block font-body text-[11px] font-semibold text-muted"
+                          >
+                            Nama Barang / Layanan #{idx + 1}
+                          </label>
+                          {(item.inventoryItemId || item.masterProductId) && (
+                            <span className="inline-flex items-center gap-1 rounded bg-forest-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-forest-dark">
+                              <span>
+                                {item.inventoryItemId ? "Tertaut Stok" : "Data Produk"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => lepasTautanItem(idx)}
+                                className="underline hover:text-ledger"
+                                title="Lepas tautan stok/produk"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          )}
+                        </div>
                         <input
                           id={`item-nama-${idx}`}
                           type="text"
@@ -1030,6 +1314,133 @@ export default function GeneratorNota() {
                   className="mt-1.5 w-full rounded-xl border border-ink/15 bg-paper px-3.5 py-2.5 font-body text-sm text-ink focus:border-forest focus:outline-none"
                 />
               </div>
+
+              {bolehRiwayatPro && (
+                <div className="sm:col-span-2 space-y-2.5 rounded-xl border border-forest/25 bg-forest-soft/45 p-4">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-forest-dark">
+                    Integrasi Otomatis Usaha Aktif
+                  </p>
+                  <label
+                    htmlFor="nota-int-kas"
+                    className="flex cursor-pointer items-start gap-2.5 font-body text-xs text-ink"
+                  >
+                    <input
+                      id="nota-int-kas"
+                      type="checkbox"
+                      disabled={Boolean(editingInvoice?.linkedTransactionId)}
+                      checked={
+                        editingInvoice?.linkedTransactionId ? true : catatKeBukuKas
+                      }
+                      onChange={(e) => setCatatKeBukuKas(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded accent-forest"
+                    />
+                    <span>
+                      Catat nominal dibayar (
+                      <strong className="font-mono">
+                        {formatRupiah(
+                          Math.min(ringkasan.totalAmount, ringkasan.dibayar)
+                        )}
+                      </strong>
+                      ) sebagai pemasukan di <strong>Buku Kas</strong>
+                      {editingInvoice?.linkedTransactionId && (
+                        <span className="ml-1.5 font-mono text-[10px] font-semibold text-forest">
+                          · Sudah tercatat
+                        </span>
+                      )}
+                    </span>
+                  </label>
+
+                  {(ringkasan.sisaTagihan > 0 ||
+                    Boolean(editingInvoice?.linkedDebtId)) && (
+                    <div className="space-y-2">
+                      <label
+                        htmlFor="nota-int-piutang"
+                        className="flex cursor-pointer items-start gap-2.5 font-body text-xs text-ink"
+                      >
+                        <input
+                          id="nota-int-piutang"
+                          type="checkbox"
+                          disabled={Boolean(editingInvoice?.linkedDebtId)}
+                          checked={
+                            editingInvoice?.linkedDebtId
+                              ? true
+                              : buatPiutangOtomatis
+                          }
+                          onChange={(e) =>
+                            setBuatPiutangOtomatis(e.target.checked)
+                          }
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded accent-forest"
+                        />
+                        <span>
+                          Catat sisa tagihan (
+                          <strong className="font-mono text-ledger">
+                            {formatRupiah(ringkasan.sisaTagihan)}
+                          </strong>
+                          ) ke <strong>Utang-Piutang</strong> pelanggan
+                          {editingInvoice?.linkedDebtId && (
+                            <span className="ml-1.5 font-mono text-[10px] font-semibold text-forest">
+                              · Sudah tercatat
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                      {!editingInvoice?.linkedDebtId &&
+                        buatPiutangOtomatis &&
+                        ringkasan.sisaTagihan > 0 && (
+                          <div className="pl-6">
+                            <label
+                              htmlFor="nota-jatuh-tempo"
+                              className="block font-body text-[11px] text-muted"
+                            >
+                              Jatuh Tempo Piutang (opsional)
+                            </label>
+                            <input
+                              id="nota-jatuh-tempo"
+                              type="date"
+                              value={jatuhTempoPiutang}
+                              onChange={(e) =>
+                                setJatuhTempoPiutang(e.target.value)
+                              }
+                              className="mt-1 rounded-lg border border-ink/15 bg-surface px-2.5 py-1.5 font-mono text-xs text-ink focus:border-forest focus:outline-none"
+                            />
+                          </div>
+                        )}
+                    </div>
+                  )}
+
+                  {(jumlahItemTertautStok > 0 ||
+                    Boolean(editingInvoice?.stockDeducted)) && (
+                    <label
+                      htmlFor="nota-int-stok"
+                      className="flex cursor-pointer items-start gap-2.5 font-body text-xs text-ink"
+                    >
+                      <input
+                        id="nota-int-stok"
+                        type="checkbox"
+                        disabled={Boolean(editingInvoice?.stockDeducted)}
+                        checked={
+                          editingInvoice?.stockDeducted
+                            ? true
+                            : potongStokOtomatis
+                        }
+                        onChange={(e) =>
+                          setPotongStokOtomatis(e.target.checked)
+                        }
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded accent-forest"
+                      />
+                      <span>
+                        Potong otomatis <strong>Manajemen Stok</strong> (
+                        {jumlahItemTertautStok} item tertaut)
+                        {editingInvoice?.stockDeducted && (
+                          <span className="ml-1.5 font-mono text-[10px] font-semibold text-forest">
+                            · Stok sudah terpotong
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
             </div>
 
             {feedback && (
@@ -1489,6 +1900,27 @@ export default function GeneratorNota() {
                           : LABEL_STATUS_BAYAR[inv.paymentStatus]}
                       </span>
                     </p>
+                    {(inv.linkedTransactionId ||
+                      inv.linkedDebtId ||
+                      inv.stockDeducted) && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {inv.linkedTransactionId && (
+                          <span className="rounded-md bg-forest-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-forest-dark">
+                            Buku Kas
+                          </span>
+                        )}
+                        {inv.linkedDebtId && (
+                          <span className="rounded-md bg-brass-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-brass">
+                            Piutang
+                          </span>
+                        )}
+                        {inv.stockDeducted && (
+                          <span className="rounded-md bg-paperDark px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
+                            Stok Terpotong
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {sedangKonfirmasi ? (

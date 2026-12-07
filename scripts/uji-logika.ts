@@ -28,6 +28,43 @@ import {
   nilaiKuisAcademy,
 } from "../lib/academy";
 import { KURIKULUM_AWAL_CUANKIT } from "../lib/academyCurriculum";
+import {
+  buatIdUsahaUtamaBawaan,
+  pilihUsahaAktifDariDaftar,
+  sanitasiBusinessProfileInput,
+  type BusinessProfileRecord,
+} from "../lib/profilUsaha";
+import {
+  filterProdukUntukUsaha,
+  hitungMarginProduk,
+  sanitasiBusinessProductInput,
+  type BusinessProductRecord,
+} from "../lib/produkUsaha";
+import {
+  DAFTAR_KESIAPAN_INTEGRASI,
+  dariHppKeProdukInput,
+  dariProdukKeItemNota,
+  dariProdukKeKasMasukInput,
+  dariProdukKeKatalogInput,
+  dariProdukKeStokInput,
+  dariProfilUsahaKeKonteks,
+  dariUtangDenganKonteksUsaha,
+  rencanakanIntegrasiNota,
+  tandaiDokumenDenganUsaha,
+} from "../lib/integrasiUsaha";
+import {
+  KOLEKSI_OPERASIONAL_LAMA,
+  evaluasiKesiapanMigrasi,
+  periksaDokumenButuhTautanUsaha,
+  siapkanRencanaBackfillIdempoten,
+} from "../lib/migrasiUsaha";
+import { filterKasByUsaha } from "../lib/bukuKas";
+import { filterNotaByUsaha } from "../lib/nota";
+import { filterStokByUsaha } from "../lib/stok";
+import { filterUtangByUsaha } from "../lib/utangPiutang";
+import { filterKatalogByUsaha } from "../lib/katalog";
+import { filterResepByUsaha } from "../lib/skalaProduksi";
+import { dirtyDozenCases } from "../firestore.rules.test";
 
 // localStorage tiruan supaya lib/usahaSaya bisa diuji di Node
 const gudang: Record<string, string> = {};
@@ -151,7 +188,7 @@ const og = denganOG({ title: "Tentang Kami", description: "Deskripsi uji.", alte
 const ogx = og.openGraph as unknown as { title: string; description: string; url: string; images: { url: string; width: number }[] };
 ok("denganOG mengisi judul, deskripsi, url, dan gambar", ogx.title === "Tentang Kami | CuanKit" && ogx.description === "Deskripsi uji." && ogx.url === "/tentang" && ogx.images[0].url === "/opengraph-image.png" && ogx.images[0].width === 1200, og);
 ok("denganOG mempertahankan title/description/alternates asli", og.title === "Tentang Kami" && og.description === "Deskripsi uji." && (og.alternates as { canonical: string }).canonical === "/tentang");
-const halaman = ["alat", "analisis-usaha", "artikel", "buku-kas", "generator-nota", "kalkulator-bep", "kalkulator-gaji", "kalkulator-hpp", "kalkulator-pinjaman", "katalog", "laporan", "paket", "peta-musiman", "privasi", "produk-digital", "simulasi", "skala-produksi", "stok", "target-cuan", "template-usaha", "tentang", "usaha-saya", "utang-piutang"];
+const halaman = ["alat", "analisis-usaha", "artikel", "buku-kas", "generator-nota", "kalkulator-bep", "kalkulator-gaji", "kalkulator-hpp", "kalkulator-pinjaman", "katalog", "laporan", "paket", "peta-musiman", "privasi", "produk", "produk-digital", "profil-usaha", "simulasi", "skala-produksi", "stok", "target-cuan", "template-usaha", "tentang", "usaha-saya", "utang-piutang"];
 const belumOG = halaman.filter((h) => !baca(`app/${h}/page.tsx`).includes("denganOG("));
 ok("semua halaman memakai denganOG (judul pratinjau link benar)", belumOG.length === 0, belumOG);
 ok("CuanKit 2.0: tanpa fitur AI & harga Pro Rp19.900/bln atau Rp199.000/thn", !existsSync("app/asisten-ai/page.tsx") && !existsSync("app/api/ai/analisis/route.ts") && HARGA_PREMIUM_BULANAN === 19900 && HARGA_PREMIUM_TAHUNAN === 199000 && DAFTAR_PRODUK_DIGITAL.length >= 3);
@@ -565,5 +602,348 @@ ok(
     rulesSrc.includes("matchesAcademyQuizRules(incoming())")
 );
 
+// ---- Sistem Profil Usaha & Pusat Data Produk Bersama ----
+const profilSanitasi = sanitasiBusinessProfileInput({
+  name: "  Warung Kopi Nusantara  ",
+  category: "Kuliner & Minuman",
+  description: "Kopi tubruk dan racikan susu segar.",
+  address: "Jl. Asia Afrika No. 10",
+  phone: "081234567890",
+  logoData: "data:image/png;base64,iVBORw0KGgo=",
+  startedAt: "2026-01-15",
+  isActive: true,
+});
+let errorNamaKosong = false;
+try {
+  sanitasiBusinessProfileInput({
+    name: "   ",
+    category: "Lainnya",
+    description: "",
+    address: "",
+    phone: "",
+    logoData: "",
+    startedAt: "",
+    isActive: true,
+  });
+} catch {
+  errorNamaKosong = true;
+}
+ok(
+  "Tes 1 (Profil Usaha): sanitasi 8 field, validasi nama wajib, dan ID bawaan deterministik",
+  profilSanitasi.name === "Warung Kopi Nusantara" &&
+    profilSanitasi.startedAt === "2026-01-15" &&
+    profilSanitasi.logoData.startsWith("data:image/png") &&
+    sanitasiBusinessProfileInput({
+      name: "Toko B",
+      category: "",
+      description: "",
+      address: "",
+      phone: "",
+      logoData: "data:image/svg+xml;base64,PHN2Zz4=",
+      startedAt: "bukan-tanggal",
+      isActive: false,
+    }).logoData === "" &&
+    errorNamaKosong &&
+    buatIdUsahaUtamaBawaan("uid_abc_123") === "biz_uid_abc_123_utama"
+);
+
+const usahaA: BusinessProfileRecord = {
+  id: "biz-usaha-a",
+  ownerId: "user-1",
+  name: "Usaha A (Kedai Kopi)",
+  category: "Kuliner & Minuman",
+  description: "Kopi kekinian",
+  address: "Bandung",
+  phone: "081111111",
+  logoData: "",
+  startedAt: "2025-05-01",
+  isActive: true,
+};
+const usahaB: BusinessProfileRecord = {
+  id: "biz-usaha-b",
+  ownerId: "user-1",
+  name: "Usaha B (Laundry)",
+  category: "Jasa & Layanan",
+  description: "Laundry kiloan",
+  address: "Cimahi",
+  phone: "082222222",
+  logoData: "",
+  startedAt: "2026-02-10",
+  isActive: true,
+};
+const daftarUsaha = [usahaA, usahaB];
+
+ok(
+  "Tes 2 & 3 (Multi-Usaha & Perpindahan Usaha Aktif): resolusi ID aktif dan fallback ke usaha aktif",
+  daftarUsaha.length === 2 &&
+    pilihUsahaAktifDariDaftar(daftarUsaha, "biz-usaha-b")?.id === "biz-usaha-b" &&
+    pilihUsahaAktifDariDaftar(daftarUsaha, "biz-usaha-a")?.id === "biz-usaha-a" &&
+    pilihUsahaAktifDariDaftar(daftarUsaha, "id-tidak-ada")?.id === "biz-usaha-a" &&
+    pilihUsahaAktifDariDaftar([{ ...usahaA, isActive: false }, usahaB], null)?.id === "biz-usaha-b" &&
+    pilihUsahaAktifDariDaftar([], "biz-usaha-a") === null
+);
+
+const produkSanitasi = sanitasiBusinessProductInput({
+  name: "Es Kopi Susu Gula Aren",
+  sku: "KOP-01",
+  category: "Minuman",
+  unit: "cup",
+  hpp: 7500,
+  sellPrice: 15000,
+  description: "Racikan espresso + susu + aren",
+  imageData: "",
+  isActive: true,
+});
+const marginKopi = hitungMarginProduk(produkSanitasi.hpp, produkSanitasi.sellPrice);
+const semuaProdukContoh: BusinessProductRecord[] = [
+  {
+    id: "prod-a1",
+    ownerId: "user-1",
+    businessId: usahaA.id,
+    ...produkSanitasi,
+  },
+  {
+    id: "prod-a2",
+    ownerId: "user-1",
+    businessId: usahaA.id,
+    ...produkSanitasi,
+    name: "Croissant Butter",
+    sku: "ROT-02",
+  },
+  {
+    id: "prod-b1",
+    ownerId: "user-1",
+    businessId: usahaB.id,
+    name: "Cuci Setrika Kilat",
+    sku: "LND-01",
+    category: "Jasa & Layanan",
+    unit: "kg",
+    hpp: 3000,
+    sellPrice: 8000,
+    description: "Selesai 1 hari",
+    imageData: "",
+    isActive: true,
+  },
+];
+const produkHanyaA = filterProdukUntukUsaha(semuaProdukContoh, usahaA.id);
+const produkHanyaB = filterProdukUntukUsaha(semuaProdukContoh, usahaB.id);
+ok(
+  "Tes 4 (Isolasi Produk per Usaha): produk Usaha A tidak bercampur ke Usaha B dan margin dihitung tepat",
+  produkHanyaA.length === 2 &&
+    produkHanyaA.every((p) => p.businessId === usahaA.id) &&
+    produkHanyaB.length === 1 &&
+    produkHanyaB[0].id === "prod-b1" &&
+    !produkHanyaB.some((p) => p.businessId === usahaA.id) &&
+    filterProdukUntukUsaha(semuaProdukContoh, null).length === 0 &&
+    marginKopi.labaUnit === 7500 &&
+    marginKopi.marginPersen === 50 &&
+    marginKopi.markupPersen === 100
+);
+
+ok(
+  "Tes 5 (Keamanan Firestore & Blueprint): koleksi businesses & businessProducts terisolasi pemilik + parent business check",
+  "activeBusinessId" in blueprint.entities.UserProfile.properties &&
+    "BusinessProfile" in blueprint.entities &&
+    "BusinessProduct" in blueprint.entities &&
+    rulesSrc.includes("match /businesses/{businessId}") &&
+    rulesSrc.includes("match /businessProducts/{productId}") &&
+    rulesSrc.includes("function isValidActiveBusinessSwitch()") &&
+    rulesSrc.includes("get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == request.auth.uid") &&
+    rulesSrc.includes("incoming().businessId == existing().businessId") &&
+    ["B01", "B02", "B03", "B04"].every((id) => dirtyDozenCases.some((c) => c.id === id))
+);
+
+const konteksA = dariProfilUsahaKeKonteks(usahaA);
+const produkDariHpp = dariHppKeProdukInput({
+  name: "Dimsum Ayam",
+  hppPerUnit: 1800,
+  sellPrice: 3500,
+  unit: "pcs",
+});
+const itemNotaDariProduk = dariProdukKeItemNota(semuaProdukContoh[0], 3);
+const stokDariProduk = dariProdukKeStokInput(semuaProdukContoh[0], 20, 5);
+const katalogDariProduk = dariProdukKeKatalogInput(semuaProdukContoh[0]);
+const kasDariProduk = dariProdukKeKasMasukInput({
+  product: semuaProdukContoh[0],
+  qty: 2,
+  date: "2026-12-06",
+  businessId: usahaA.id,
+});
+const dokumenDitandai = tandaiDokumenDenganUsaha({ catatan: "Tes" }, usahaA.id);
+const utangDenganUsaha = dariUtangDenganKonteksUsaha(
+  {
+    type: "piutang",
+    partyName: "Pelanggan 1",
+    partyPhone: "08123",
+    totalAmount: 150000,
+    transactionDate: "2026-12-06",
+    dueDate: "2026-12-20",
+    note: "Pesanan katering",
+  },
+  usahaA.id
+);
+
+ok(
+  "Tes 6 & 7 (Adapter Lintas Fitur & Navigasi): HPP, Nota, Stok, Katalog, Kas, Utang, dan rute baru terpasang",
+  konteksA?.businessId === usahaA.id &&
+    produkDariHpp.hpp === 1800 &&
+    itemNotaDariProduk.qty === 3 &&
+    itemNotaDariProduk.harga === 15000 &&
+    stokDariProduk.costPrice === 7500 &&
+    katalogDariProduk.price === 15000 &&
+    kasDariProduk.amount === 30000 &&
+    kasDariProduk.businessId === usahaA.id &&
+    dokumenDitandai.businessId === usahaA.id &&
+    utangDenganUsaha.businessId === usahaA.id &&
+    DAFTAR_KESIAPAN_INTEGRASI.length >= 7 &&
+    ["app/profil-usaha/page.tsx", "app/produk/page.tsx"].every(
+      (f) => existsSync(f) && baca(f).includes("denganOG(")
+    ) &&
+    baca("components/AppSidebar.tsx").includes('"/profil-usaha"') &&
+    baca("components/AppSidebar.tsx").includes('"/produk"') &&
+    baca("components/Header.tsx").includes('"/profil-usaha"') &&
+    baca("components/BerandaDashboard.tsx").includes("PemilihUsahaAktif") &&
+    baca("components/PaketLanggananClient.tsx").includes('"/profil-usaha"') &&
+    baca("app/alat/page.tsx").includes('"/profil-usaha"') &&
+    baca("app/sitemap.ts").includes('"/profil-usaha"')
+);
+
+const docsUntukBackfill = [
+  { id: "tx-lama-1" },
+  { id: "tx-sudah-terkait", businessId: "biz-existing" },
+  { id: "tx-lama-2", businessId: "" },
+];
+const rencanaBackfill = siapkanRencanaBackfillIdempoten(docsUntukBackfill, usahaA.id);
+const migrasiSrc = baca("lib/migrasiUsaha.ts");
+ok(
+  "Tes 8 (Migrasi Non-Destruktif): 9 koleksi lama aman, backfill idempoten tanpa duplikasi, dan tanpa deleteDoc",
+  KOLEKSI_OPERASIONAL_LAMA.length === 9 &&
+    periksaDokumenButuhTautanUsaha({ ownerId: "u1" }) &&
+    !periksaDokumenButuhTautanUsaha({ ownerId: "u1", businessId: "biz-1" }) &&
+    rencanaBackfill.length === 2 &&
+    rencanaBackfill.every((r) => r.businessId === usahaA.id) &&
+    !rencanaBackfill.some((r) => r.id === "tx-sudah-terkait") &&
+    !migrasiSrc.includes("deleteDoc") &&
+    baca("lib/profilUsaha.ts").includes("cekProdukTerkaitUsahaFirestore")
+);
+
+// --- TES FASE 2: ISOLASI OPERASIONAL, INTEGRASI ATOMIK, MIGRASI BERTAHAP & KEAMANAN ---
+const contohMultiBiz = [
+  { id: "1", businessId: usahaA.id },
+  { id: "2", businessId: usahaB.id },
+  { id: "3" },
+];
+ok(
+  "Tes 9 (Isolasi Filter 6 Modul Operasional): hanya data milik usaha aktif yang lolos & null selalu kosong",
+  filterKasByUsaha(contohMultiBiz, usahaA.id).map((x) => x.id).join(",") === "1" &&
+    filterNotaByUsaha(contohMultiBiz, usahaB.id).map((x) => x.id).join(",") === "2" &&
+    filterStokByUsaha(contohMultiBiz, usahaA.id).length === 1 &&
+    filterUtangByUsaha(contohMultiBiz, usahaB.id).length === 1 &&
+    filterKatalogByUsaha(contohMultiBiz, usahaA.id).length === 1 &&
+    filterResepByUsaha(contohMultiBiz, usahaB.id).length === 1 &&
+    filterKasByUsaha(contohMultiBiz, null).length === 0 &&
+    filterNotaByUsaha(contohMultiBiz, undefined).length === 0
+);
+
+const rencanaLunasTempo = rencanakanIntegrasiNota({
+  items: [{ nama: "Kopi", qty: 2, harga: 25000, inventoryItemId: "inv-1" }],
+  discountAmount: 0,
+  shippingFee: 0,
+  paidAmount: 50000,
+  paymentMethod: "tempo",
+  opsi: { catatKeBukuKas: true, buatPiutangOtomatis: true, potongStokOtomatis: true },
+});
+const rencanaDpStokKembar = rencanakanIntegrasiNota({
+  items: [
+    { nama: "Roti A", qty: 2, harga: 20000, inventoryItemId: "inv-1" },
+    { nama: "Roti A Bonus", qty: 3, harga: 20000, inventoryItemId: "inv-1" },
+    { nama: "Kopi B", qty: 1, harga: 15000, inventoryItemId: "inv-2" },
+  ],
+  discountAmount: 15000,
+  shippingFee: 0,
+  paidAmount: 40000,
+  paymentMethod: "transfer",
+  opsi: { catatKeBukuKas: true, buatPiutangOtomatis: true, potongStokOtomatis: true },
+});
+const rencanaIdempoten = rencanakanIntegrasiNota({
+  items: [{ nama: "Roti A", qty: 2, harga: 20000, inventoryItemId: "inv-1" }],
+  discountAmount: 0,
+  shippingFee: 0,
+  paidAmount: 20000,
+  paymentMethod: "tunai",
+  existingInvoice: {
+    linkedTransactionId: "tx-existing",
+    linkedDebtId: "debt-existing",
+    stockDeducted: true,
+  },
+  opsi: { catatKeBukuKas: true, buatPiutangOtomatis: true, potongStokOtomatis: true },
+});
+const mapKebutuhan = new Map(
+  rencanaDpStokKembar.kebutuhanStok.map((k) => [k.inventoryItemId, k.qty])
+);
+ok(
+  "Tes 10 (Integrasi Nota Atomik): tempo->lainnya, DP kas+piutang, agregasi stok kembar, dan idempotensi saat edit",
+  rencanaLunasTempo.perluBuatKas &&
+    rencanaLunasTempo.metodeKas === "lainnya" &&
+    !rencanaLunasTempo.perluBuatPiutang &&
+    rencanaDpStokKembar.nominalKasMasuk === 40000 &&
+    rencanaDpStokKembar.metodeKas === "transfer" &&
+    rencanaDpStokKembar.perluBuatKas &&
+    rencanaDpStokKembar.nominalPiutang === 60000 &&
+    rencanaDpStokKembar.perluBuatPiutang &&
+    mapKebutuhan.get("inv-1") === 5 &&
+    mapKebutuhan.get("inv-2") === 1 &&
+    !rencanaIdempoten.perluBuatKas &&
+    !rencanaIdempoten.perluBuatPiutang &&
+    !rencanaIdempoten.perluPotongStok &&
+    rencanaIdempoten.kebutuhanStok.length === 0
+);
+
+const itemNotaLinked = dariProdukKeItemNota(semuaProdukContoh[0], 2, "inv-linked-1");
+ok(
+  "Tes 11 (Proteksi HPP Katalog Publik & Tautan Master): Katalog tidak menyimpan/menampilkan HPP dan masterProductId terjaga",
+  !("hpp" in katalogDariProduk) &&
+    itemNotaLinked.masterProductId === "prod-a1" &&
+    itemNotaLinked.inventoryItemId === "inv-linked-1" &&
+    stokDariProduk.masterProductId === "prod-a1" &&
+    katalogDariProduk.masterProductId === "prod-a1" &&
+    !baca("components/EtalasePublikClient.tsx").includes("hpp") &&
+    !baca("app/toko/[slug]/page.tsx").includes("hpp") &&
+    !baca("lib/katalog.ts").includes("hpp:")
+);
+
+const auditAdaLegacy = [
+  {
+    collectionName: "transactions" as const,
+    totalSampled: 5,
+    tanpaBusinessId: 3,
+    sudahPunyaBusinessId: 2,
+  },
+];
+const auditBersih = [
+  {
+    collectionName: "transactions" as const,
+    totalSampled: 5,
+    tanpaBusinessId: 0,
+    sudahPunyaBusinessId: 5,
+  },
+];
+ok(
+  "Tes 12 (Migrasi Bertahap & Security Rules Fase 2): multi-usaha wajib konfirmasi manual, blueprint & rules B05-B10 lengkap",
+  evaluasiKesiapanMigrasi(auditAdaLegacy, 0).statusKesiapan === "perlu_profil_usaha" &&
+    evaluasiKesiapanMigrasi(auditAdaLegacy, 1).statusKesiapan === "siap_satu_usaha" &&
+    evaluasiKesiapanMigrasi(auditAdaLegacy, 2).statusKesiapan === "perlu_konfirmasi_manual" &&
+    evaluasiKesiapanMigrasi(auditBersih, 2).statusKesiapan === "bersih" &&
+    "MigrationLog" in blueprint.entities &&
+    rulesSrc.includes("match /migrationLogs/{logId}") &&
+    rulesSrc.includes("function isOwnedBusiness(businessId)") &&
+    rulesSrc.includes("function isUnsetOrSameBusinessId()") &&
+    rulesSrc.includes("function isBackfillBusinessIdOnly()") &&
+    ["B05", "B06", "B07", "B08", "B09", "B10"].every((id) =>
+      dirtyDozenCases.some((c) => c.id === id)
+    )
+);
+
 console.log(gagal === 0 ? "\nSEMUA TES LULUS" : `\n${gagal} TES GAGAL`);
 process.exit(gagal ? 1 : 0);
+

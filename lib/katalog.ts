@@ -44,6 +44,7 @@ export interface CatalogStoreInput {
 export interface CatalogStoreRecord extends CatalogStoreInput {
   id: string;
   ownerId: string;
+  businessId?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -57,11 +58,13 @@ export interface CatalogProductInput {
   imageData: string;
   isAvailable: boolean;
   isPublished: boolean;
+  masterProductId?: string;
 }
 
 export interface CatalogProductRecord extends CatalogProductInput {
   id: string;
   ownerId: string;
+  businessId?: string;
   storeSlug: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
@@ -152,9 +155,23 @@ function sanitasiStoreInput(input: CatalogStoreInput): CatalogStoreInput {
   };
 }
 
+function sanitasiMasterProductId(raw?: string): string {
+  const clean = (raw || "").trim().slice(0, 128);
+  return /^[a-zA-Z0-9_-]+$/.test(clean) ? clean : "";
+}
+
+export function filterKatalogByUsaha<T extends { businessId?: string }>(
+  daftar: T[],
+  businessId: string | null | undefined
+): T[] {
+  if (!businessId) return [];
+  return daftar.filter((item) => item.businessId === businessId);
+}
+
 function sanitasiProductInput(input: CatalogProductInput): CatalogProductInput {
   const name = input.name.trim().slice(0, 120);
   if (!name) throw new Error("Nama produk wajib diisi.");
+  const masterProductId = sanitasiMasterProductId(input.masterProductId);
 
   return {
     name,
@@ -165,14 +182,20 @@ function sanitasiProductInput(input: CatalogProductInput): CatalogProductInput {
     imageData: sanitasiImageDataUrl(input.imageData, 160000),
     isAvailable: Boolean(input.isAvailable),
     isPublished: Boolean(input.isPublished),
+    ...(masterProductId ? { masterProductId } : {}),
   };
 }
 
 export async function simpanTokoKatalogFirestore(
   uid: string,
+  businessId: string,
   input: CatalogStoreInput,
   existingStore: CatalogStoreRecord | null
 ): Promise<CatalogStoreRecord> {
+  const cleanBusinessId = (businessId || "").trim();
+  if (!cleanBusinessId) {
+    throw new Error("Pilih atau buat profil usaha aktif terlebih dahulu sebelum mengatur etalase katalog.");
+  }
   const clean = sanitasiStoreInput(input);
 
   if (existingStore) {
@@ -219,6 +242,7 @@ export async function simpanTokoKatalogFirestore(
 
   const payload = {
     ownerId: uid,
+    businessId: cleanBusinessId,
     ...clean,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -229,6 +253,7 @@ export async function simpanTokoKatalogFirestore(
     return {
       id: targetSlug,
       ownerId: uid,
+      businessId: cleanBusinessId,
       ...clean,
     };
   } catch (err) {
@@ -238,15 +263,21 @@ export async function simpanTokoKatalogFirestore(
 
 export async function tambahProdukKatalogFirestore(
   uid: string,
+  businessId: string,
   storeSlug: string,
   input: CatalogProductInput
 ): Promise<string> {
+  const cleanBusinessId = (businessId || "").trim();
+  if (!cleanBusinessId) {
+    throw new Error("Pilih atau buat profil usaha aktif terlebih dahulu sebelum menambah produk katalog.");
+  }
   const clean = sanitasiProductInput(input);
   const ref = doc(collection(db, "catalogProducts"));
   const batch = writeBatch(db);
 
   batch.set(ref, {
     ownerId: uid,
+    businessId: cleanBusinessId,
     storeSlug,
     ...clean,
     createdAt: serverTimestamp(),
@@ -281,6 +312,7 @@ export async function perbaruiProdukKatalogFirestore(
       imageData: clean.imageData,
       isAvailable: clean.isAvailable,
       isPublished: clean.isPublished,
+      ...(clean.masterProductId ? { masterProductId: clean.masterProductId } : {}),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {

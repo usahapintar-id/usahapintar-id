@@ -31,15 +31,18 @@ import {
 } from "lucide-react";
 import AuthAkunPanel from "@/components/AuthAkunPanel";
 import { useFirebaseAuth } from "@/components/FirebaseProvider";
+import PemilihUsahaAktif from "@/components/PemilihUsahaAktif";
 import ProFeatureGate from "@/components/ProFeatureGate";
 import TombolUnduh from "@/components/TombolUnduh";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { angkaNonNegatif, formatRupiah } from "@/lib/hitung";
+import { dariProdukKeKatalogInput } from "@/lib/integrasiUsaha";
 import {
   bacaKatalogLokal,
   BATAS_PRODUK_KATALOG_GRATIS,
   buatSlugDariNama,
   buatTautanWhatsAppOrderProduk,
+  filterKatalogByUsaha,
   hapusProdukKatalogFirestore,
   KATEGORI_PRODUK_KATALOG,
   kompresFotoProduk,
@@ -54,6 +57,10 @@ import {
 } from "@/lib/katalog";
 import { kompresLogoGambar } from "@/lib/nota";
 import { cekAksesFitur, tanggalHariIniISO } from "@/lib/paket";
+import {
+  filterProdukUntukUsaha,
+  type BusinessProductRecord,
+} from "@/lib/produkUsaha";
 
 const FORM_TOKO_KOSONG: CatalogStoreInput = {
   slug: "",
@@ -77,7 +84,8 @@ const FORM_PRODUK_KOSONG: CatalogProductInput = {
 };
 
 export default function KatalogManager() {
-  const { user, profile, effectivePlan, authReady, profileLoading } = useFirebaseAuth();
+  const { user, profile, activeBusiness, effectivePlan, authReady, profileLoading } =
+    useFirebaseAuth();
   const isProActive = Boolean(
     authReady &&
       !profileLoading &&
@@ -90,6 +98,11 @@ export default function KatalogManager() {
   const [productsCloud, setProductsCloud] = useState<CatalogProductRecord[]>(
     []
   );
+  const [masterProducts, setMasterProducts] = useState<BusinessProductRecord[]>(
+    []
+  );
+  const [masterPilihan, setMasterPilihan] = useState<string>("");
+  const [syncingMaster, setSyncingMaster] = useState(false);
   const [storeTamu, setStoreTamu] = useState<CatalogStoreRecord | null>(null);
   const [productsTamu, setProductsTamu] = useState<CatalogProductRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -144,9 +157,9 @@ export default function KatalogManager() {
     }
   }, []);
 
-  // Isi default profil toko jika belum ada toko katalog namun profil akun sudah punya nama/WA
+  // Isi default profil toko hanya jika belum login atau belum memiliki profil usaha aktif
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || activeBusiness) return;
     setStoreForm((prev) => {
       if (prev.storeName || storeCloud) return prev;
       const defaultName = profile.businessName || "";
@@ -159,49 +172,101 @@ export default function KatalogManager() {
         logoData: profile.businessLogoData || prev.logoData,
       };
     });
-  }, [profile, storeCloud]);
+  }, [profile, activeBusiness, storeCloud]);
+
+  // Reset state saat activeBusiness berubah agar etalase antar usaha terisolasi bersih
+  useEffect(() => {
+    setStoreCloud(null);
+    setProductsCloud([]);
+    setMasterProducts([]);
+    setMasterPilihan("");
+    setEditingProductId(null);
+    setProductForm(FORM_PRODUK_KOSONG);
+    setSlugDieditManual(false);
+    setHapusKonfirmasiId(null);
+    setFeedbackStore(null);
+    setFeedbackProduct(null);
+    setCari("");
+    if (activeBusiness) {
+      setStoreForm({
+        slug: buatSlugDariNama(activeBusiness.name),
+        storeName: activeBusiness.name || "",
+        tagline: "",
+        whatsappNumber: activeBusiness.phone || "",
+        address: activeBusiness.address || "",
+        logoData: activeBusiness.logoData || "",
+        isPublished: true,
+      });
+    } else {
+      setStoreForm(FORM_TOKO_KOSONG);
+    }
+  }, [activeBusiness]);
 
   useEffect(() => {
-    if (!isProActive || !user) {
+    if (!isProActive || !user || !activeBusiness?.id) {
       setStoreCloud(null);
       setProductsCloud([]);
+      setMasterProducts([]);
       setLoading(false);
       return;
     }
 
+    const activeBiz = activeBusiness;
+    const activeBizId = activeBiz.id;
     setLoading(true);
     const qStore = query(
       collection(db, "catalogStores"),
       where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
       limit(5)
     );
     const qProducts = query(
       collection(db, "catalogProducts"),
       where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
       limit(200)
+    );
+    const qMaster = query(
+      collection(db, "businessProducts"),
+      where("ownerId", "==", user.uid),
+      where("businessId", "==", activeBizId),
+      limit(150)
     );
 
     const unsubStore = onSnapshot(
       qStore,
       (snap) => {
-        const first = snap.docs[0];
+        const filtered = filterKatalogByUsaha(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CatalogStoreRecord, "id">),
+          })),
+          activeBizId
+        );
+        const first = filtered[0];
         if (first) {
-          const data = {
-            id: first.id,
-            ...(first.data() as Omit<CatalogStoreRecord, "id">),
-          };
-          setStoreCloud(data);
+          setStoreCloud(first);
           setStoreForm({
-            slug: data.slug,
-            storeName: data.storeName,
-            tagline: data.tagline,
-            whatsappNumber: data.whatsappNumber,
-            address: data.address,
-            logoData: data.logoData,
-            isPublished: data.isPublished,
+            slug: first.slug,
+            storeName: first.storeName,
+            tagline: first.tagline,
+            whatsappNumber: first.whatsappNumber,
+            address: first.address,
+            logoData: first.logoData,
+            isPublished: first.isPublished,
           });
         } else {
           setStoreCloud(null);
+          setSlugDieditManual(false);
+          setStoreForm({
+            slug: buatSlugDariNama(activeBiz.name),
+            storeName: activeBiz.name || "",
+            tagline: "",
+            whatsappNumber: activeBiz.phone || "",
+            address: activeBiz.address || "",
+            logoData: activeBiz.logoData || "",
+            isPublished: true,
+          });
         }
         setLoading(false);
       },
@@ -214,10 +279,13 @@ export default function KatalogManager() {
     const unsubProducts = onSnapshot(
       qProducts,
       (snap) => {
-        const rows = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<CatalogProductRecord, "id">),
-        }));
+        const rows = filterKatalogByUsaha(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CatalogProductRecord, "id">),
+          })),
+          activeBizId
+        );
         rows.sort((a, b) => a.name.localeCompare(b.name, "id"));
         setProductsCloud(rows);
       },
@@ -226,11 +294,30 @@ export default function KatalogManager() {
       }
     );
 
+    const unsubMaster = onSnapshot(
+      qMaster,
+      (snap) => {
+        const rows = filterProdukUntukUsaha(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<BusinessProductRecord, "id">),
+          })),
+          activeBizId
+        );
+        rows.sort((a, b) => a.name.localeCompare(b.name, "id"));
+        setMasterProducts(rows);
+      },
+      () => {
+        setMasterProducts([]);
+      }
+    );
+
     return () => {
       unsubStore();
       unsubProducts();
+      unsubMaster();
     };
-  }, [isProActive, user]);
+  }, [isProActive, user, activeBusiness]);
 
   const isCloudReady = isProActive;
   const storeAktif = isCloudReady ? storeCloud : storeTamu;
@@ -350,16 +437,25 @@ export default function KatalogManager() {
       return;
     }
 
+    if (!activeBusiness?.id) {
+      setFeedbackStore({
+        tipe: "error",
+        teks: "Pilih atau buat profil usaha aktif terlebih dahulu di bagian atas sebelum mengaktifkan etalase katalog.",
+      });
+      return;
+    }
+
     setSavingStore(true);
     try {
       await simpanTokoKatalogFirestore(
         user.uid,
+        activeBusiness.id,
         { ...storeForm, slug: slugBersih },
         storeCloud
       );
       setFeedbackStore({
         tipe: "sukses",
-        teks: `Profil katalog berhasil disimpan! Tautan aktif: /toko/${slugBersih}`,
+        teks: `Profil katalog ${activeBusiness.name} tersimpan! Tautan aktif: /toko/${slugBersih}`,
       });
     } catch (err) {
       setFeedbackStore({
@@ -376,7 +472,82 @@ export default function KatalogManager() {
 
   function resetFormProduk() {
     setEditingProductId(null);
+    setMasterPilihan("");
     setProductForm(FORM_PRODUK_KOSONG);
+  }
+
+  function pilihDariMasterProduk(productId: string) {
+    setMasterPilihan(productId);
+    if (!productId) {
+      setProductForm((prev) => {
+        const { masterProductId: _removed, ...rest } = prev;
+        void _removed;
+        return rest;
+      });
+      return;
+    }
+    const found = masterProducts.find((p) => p.id === productId);
+    if (!found) return;
+    setEditingProductId(null);
+    setProductForm(dariProdukKeKatalogInput(found));
+  }
+
+  async function handleTerbitkanLangsungMaster(productId: string) {
+    if (!isCloudReady || !user || !activeBusiness?.id) return;
+    if (!storeAktif) {
+      setFeedbackProduct({
+        tipe: "error",
+        teks: "Simpan profil etalase toko di bagian atas terlebih dahulu sebelum menerbitkan produk.",
+      });
+      return;
+    }
+    const found = masterProducts.find((p) => p.id === productId);
+    if (!found) return;
+
+    const payloadKatalog = dariProdukKeKatalogInput(found);
+    const existing = productsCloud.find((p) => p.masterProductId === found.id);
+
+    if (!existing && !bolehTambahProduk) {
+      setFeedbackProduct({
+        tipe: "error",
+        teks: `Batas ${BATAS_PRODUK_KATALOG_GRATIS} produk katalog tercapai.`,
+      });
+      return;
+    }
+
+    setSyncingMaster(true);
+    setFeedbackProduct(null);
+    try {
+      if (existing) {
+        await perbaruiProdukKatalogFirestore(existing.id, payloadKatalog);
+        setFeedbackProduct({
+          tipe: "sukses",
+          teks: `Produk "${found.name}" di katalog disinkronkan dengan Pusat Data Produk.`,
+        });
+      } else {
+        await tambahProdukKatalogFirestore(
+          user.uid,
+          activeBusiness.id,
+          storeAktif.slug,
+          payloadKatalog
+        );
+        setFeedbackProduct({
+          tipe: "sukses",
+          teks: `Produk "${found.name}" langsung diterbitkan ke etalase katalog.`,
+        });
+      }
+      setMasterPilihan("");
+    } catch (err) {
+      setFeedbackProduct({
+        tipe: "error",
+        teks:
+          err instanceof Error
+            ? err.message
+            : "Gagal menyinkronkan produk dari Pusat Data Produk.",
+      });
+    } finally {
+      setSyncingMaster(false);
+    }
   }
 
   async function handleSimpanProduk(e: React.FormEvent) {
@@ -435,6 +606,14 @@ export default function KatalogManager() {
       return;
     }
 
+    if (!activeBusiness?.id) {
+      setFeedbackProduct({
+        tipe: "error",
+        teks: "Pilih atau buat profil usaha aktif terlebih dahulu sebelum menambah atau mengubah produk katalog.",
+      });
+      return;
+    }
+
     setSavingProduct(true);
     try {
       if (editingProductId) {
@@ -446,12 +625,13 @@ export default function KatalogManager() {
       } else {
         await tambahProdukKatalogFirestore(
           user.uid,
+          activeBusiness.id,
           storeAktif.slug,
           productForm
         );
         setFeedbackProduct({
           tipe: "sukses",
-          teks: `Produk "${productForm.name.trim()}" berhasil ditambahkan ke katalog.`,
+          teks: `Produk "${productForm.name.trim()}" berhasil ditambahkan ke katalog ${activeBusiness.name}.`,
         });
       }
       resetFormProduk();
@@ -510,6 +690,7 @@ export default function KatalogManager() {
   return (
     <div className="space-y-8">
       <AuthAkunPanel ringkas />
+      <PemilihUsahaAktif variant="banner" />
 
       {/* Bagian 1: Identitas Etalase Toko & QR Code */}
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
@@ -864,6 +1045,82 @@ export default function KatalogManager() {
             )}
           </div>
 
+          {!editingProductId && masterProducts.length > 0 && (
+            <div className="space-y-2 rounded-xl border border-forest/20 bg-forest-soft/50 p-3">
+              <label
+                htmlFor="katalog-ambil-master"
+                className="block font-body text-[11px] font-semibold text-forest-dark"
+              >
+                Impor / Sinkronkan dari Pusat Data Produk
+              </label>
+              <select
+                id="katalog-ambil-master"
+                value={masterPilihan}
+                onChange={(e) => pilihDariMasterProduk(e.target.value)}
+                className="w-full rounded-lg border border-ink/15 bg-surface px-3 py-2 font-body text-xs text-ink focus:border-forest focus:outline-none"
+              >
+                <option value="">-- Pilih produk usaha untuk diisi ke formulir --</option>
+                {masterProducts.map((mp) => {
+                  const sudahDiKatalog = productsCloud.some(
+                    (cp) => cp.masterProductId === mp.id
+                  );
+                  return (
+                    <option key={mp.id} value={mp.id}>
+                      {mp.name} — {formatRupiah(mp.sellPrice)}/{mp.unit}
+                      {sudahDiKatalog ? " (Sudah di katalog)" : ""}
+                    </option>
+                  );
+                })}
+              </select>
+              {masterPilihan && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    disabled={syncingMaster || !storeAktif}
+                    onClick={() => void handleTerbitkanLangsungMaster(masterPilihan)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-forest px-3 py-1.5 font-body text-[11px] font-semibold text-white transition hover:bg-forest-light disabled:opacity-50"
+                  >
+                    <span>
+                      {syncingMaster
+                        ? "Menyinkronkan..."
+                        : productsCloud.some(
+                            (cp) => cp.masterProductId === masterPilihan
+                          )
+                        ? "Sinkronkan Perubahan ke Katalog"
+                        : "Terbitkan 1-Klik ke Katalog"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => pilihDariMasterProduk("")}
+                    className="font-body text-[11px] text-muted underline"
+                  >
+                    Lepas tautan
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {productForm.masterProductId && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-forest/20 bg-forest-soft px-3 py-1.5 font-body text-[11px] text-forest-dark">
+              <span>Tertaut ke Pusat Data Produk (harga jual saja, HPP tidak tampil)</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setProductForm((prev) => {
+                    const { masterProductId: _removed, ...rest } = prev;
+                    void _removed;
+                    return rest;
+                  })
+                }
+                className="font-semibold underline"
+              >
+                Lepas
+              </button>
+            </div>
+          )}
+
           {/* Upload Foto Produk */}
           <div className="flex items-center gap-3.5">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-ink/15 bg-paper">
@@ -1170,7 +1427,7 @@ export default function KatalogManager() {
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-muted">
                             <span>{prod.category}</span>
                             <span>·</span>
                             <span
@@ -1182,6 +1439,11 @@ export default function KatalogManager() {
                             >
                               {prod.isAvailable ? "Tersedia" : "Habis"}
                             </span>
+                            {prod.masterProductId && (
+                              <span className="rounded bg-forest-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-forest-dark">
+                                Data Produk
+                              </span>
+                            )}
                           </div>
                           <h3 className="mt-0.5 truncate font-display text-sm font-semibold text-ink">
                             {prod.name}
@@ -1253,6 +1515,7 @@ export default function KatalogManager() {
                             type="button"
                             onClick={() => {
                               setEditingProductId(prod.id);
+                              setMasterPilihan(prod.masterProductId || "");
                               setProductForm({
                                 name: prod.name,
                                 price: prod.price,
@@ -1262,6 +1525,9 @@ export default function KatalogManager() {
                                 imageData: prod.imageData,
                                 isAvailable: prod.isAvailable,
                                 isPublished: prod.isPublished,
+                                ...(prod.masterProductId
+                                  ? { masterProductId: prod.masterProductId }
+                                  : {}),
                               });
                             }}
                             className="inline-flex items-center gap-1 font-medium text-ink hover:text-forest"

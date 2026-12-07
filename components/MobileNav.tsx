@@ -16,7 +16,8 @@ const mobileTabs = [
       !p.startsWith("/admin") &&
       !p.startsWith("/laporan") &&
       !p.startsWith("/paket") &&
-      !p.startsWith("/profil") &&
+      p !== "/profil" &&
+      !p.startsWith("/profil/") &&
       !p.startsWith("/artikel") &&
       !p.startsWith("/tentang") &&
       !p.startsWith("/privasi"),
@@ -37,7 +38,8 @@ const mobileTabs = [
     href: "/paket",
     label: "Profil",
     icon: User,
-    match: (p: string) => p.startsWith("/paket") || p.startsWith("/profil"),
+    match: (p: string) =>
+      p.startsWith("/paket") || p === "/profil" || p.startsWith("/profil/"),
   },
 ];
 

@@ -13,6 +13,7 @@ import { tanggalHariIniISO } from "@/lib/paket";
 export type JenisKas = "masuk" | "keluar";
 export type MetodeKas = "tunai" | "transfer" | "qris" | "lainnya";
 export type PeriodeLaporanKas = "harian" | "mingguan" | "bulanan";
+export type SumberTransaksiKas = "manual" | "invoice" | "debt_payment";
 
 export interface CashTransactionInput {
   type: JenisKas;
@@ -21,11 +22,14 @@ export interface CashTransactionInput {
   date: string; // YYYY-MM-DD
   paymentMethod: MetodeKas;
   description: string;
+  sourceType?: SumberTransaksiKas;
+  sourceId?: string;
 }
 
 export interface CashTransactionRecord extends CashTransactionInput {
   id: string;
   ownerId: string;
+  businessId?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
@@ -100,6 +104,12 @@ export function sanitasiTransaksiPayload(
   if (!category) {
     throw new Error("Kategori transaksi wajib dipilih atau diisi.");
   }
+  const safeSourceType: SumberTransaksiKas =
+    input.sourceType === "invoice" || input.sourceType === "debt_payment"
+      ? input.sourceType
+      : "manual";
+  const safeSourceId = (input.sourceId || "").trim().slice(0, 128);
+
   return {
     ownerId,
     type: input.type,
@@ -108,17 +118,33 @@ export function sanitasiTransaksiPayload(
     date: normalisasiTanggalISO(input.date),
     paymentMethod: input.paymentMethod,
     description: input.description.trim().slice(0, 200),
+    sourceType: safeSourceType,
+    ...(safeSourceId ? { sourceId: safeSourceId } : {}),
   };
+}
+
+export function filterKasByUsaha<T extends { businessId?: string }>(
+  daftar: T[],
+  businessId: string | null | undefined
+): T[] {
+  if (!businessId) return [];
+  return daftar.filter((item) => item.businessId === businessId);
 }
 
 export async function tambahTransaksiKasFirestore(
   uid: string,
+  businessId: string,
   input: CashTransactionInput
 ): Promise<string> {
+  const cleanBusinessId = (businessId || "").trim();
+  if (!cleanBusinessId) {
+    throw new Error("Pilih atau buat profil usaha aktif terlebih dahulu sebelum mencatat transaksi kas.");
+  }
   const payload = sanitasiTransaksiPayload(input, uid);
   try {
     const ref = await addDoc(collection(db, "transactions"), {
       ...payload,
+      businessId: cleanBusinessId,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });

@@ -29,6 +29,9 @@ export interface DebtRecordInput {
 export interface DebtRecord extends DebtRecordInput {
   id: string;
   ownerId: string;
+  businessId?: string;
+  invoiceId?: string;
+  invoiceNumber?: string;
   paidAmount: number;
   remainingAmount: number;
   status: StatusUtangPiutang;
@@ -39,6 +42,8 @@ export interface DebtRecord extends DebtRecordInput {
 export interface DebtPaymentRecord {
   id: string;
   ownerId: string;
+  businessId?: string;
+  linkedTransactionId?: string;
   debtId: string;
   partyName: string;
   amount: number;
@@ -142,16 +147,30 @@ function sanitasiDebtInput(input: DebtRecordInput): DebtRecordInput {
   };
 }
 
+export function filterUtangByUsaha<T extends { businessId?: string }>(
+  daftar: T[],
+  businessId: string | null | undefined
+): T[] {
+  if (!businessId) return [];
+  return daftar.filter((item) => item.businessId === businessId);
+}
+
 export async function tambahCatatanUtangFirestore(
   uid: string,
+  businessId: string,
   input: DebtRecordInput
 ): Promise<string> {
+  const cleanBusinessId = (businessId || "").trim();
+  if (!cleanBusinessId) {
+    throw new Error("Pilih atau buat profil usaha aktif terlebih dahulu sebelum mencatat utang/piutang.");
+  }
   const clean = sanitasiDebtInput(input);
   const ref = doc(collection(db, "debts"));
   const batch = writeBatch(db);
 
   batch.set(ref, {
     ownerId: uid,
+    businessId: cleanBusinessId,
     ...clean,
     paidAmount: 0,
     remainingAmount: clean.totalAmount,
@@ -192,13 +211,33 @@ export async function ubahDetailUtangFirestore(
 
 export async function catatCicilanUtangFirestore(params: {
   uid: string;
+  businessId?: string;
   debt: DebtRecord;
   amount: number;
   paymentDate: string;
   method: MetodeBayarCicilan;
   note: string;
-}): Promise<{ remainingAmount: number; status: StatusUtangPiutang }> {
-  const { uid, debt, amount, paymentDate, method, note } = params;
+  catatKeBukuKas?: boolean;
+}): Promise<{
+  remainingAmount: number;
+  status: StatusUtangPiutang;
+  linkedTransactionId: string;
+}> {
+  const {
+    uid,
+    businessId,
+    debt,
+    amount,
+    paymentDate,
+    method,
+    note,
+    catatKeBukuKas = false,
+  } = params;
+
+  const cleanBusinessId = (debt.businessId || businessId || "").trim();
+  if (!cleanBusinessId) {
+    throw new Error("Pembayaran cicilan membutuhkan profil usaha aktif yang valid.");
+  }
 
   if (debt.status === "lunas" || debt.remainingAmount <= 0) {
     throw new Error("Tagihan ini sudah lunas.");
@@ -229,6 +268,28 @@ export async function catatCicilanUtangFirestore(params: {
   const paymentRef = doc(collection(db, "debtPayments"));
   const batch = writeBatch(db);
 
+  let linkedTransactionId = "";
+  if (catatKeBukuKas) {
+    const txRef = doc(collection(db, "transactions"));
+    linkedTransactionId = txRef.id;
+    batch.set(txRef, {
+      ownerId: uid,
+      businessId: cleanBusinessId,
+      sourceType: "debt_payment",
+      sourceId: paymentRef.id,
+      type: debt.type === "piutang" ? "masuk" : "keluar",
+      amount: bayar,
+      category: debt.type === "piutang" ? "Pembayaran Piutang" : "Pelunasan Utang",
+      date: safeDate,
+      paymentMethod: method,
+      description: `${
+        debt.type === "piutang" ? "Terima cicilan" : "Bayar utang"
+      } ${debt.partyName}${debt.invoiceNumber ? ` (${debt.invoiceNumber})` : ""}`.slice(0, 200),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
   batch.update(debtRef, {
     paidAmount: paidAfter,
     remainingAmount: remainingAfter,
@@ -238,6 +299,8 @@ export async function catatCicilanUtangFirestore(params: {
 
   batch.set(paymentRef, {
     ownerId: uid,
+    businessId: cleanBusinessId,
+    ...(linkedTransactionId ? { linkedTransactionId } : {}),
     debtId: debt.id,
     partyName: debt.partyName.slice(0, 120),
     amount: bayar,
@@ -249,7 +312,11 @@ export async function catatCicilanUtangFirestore(params: {
 
   try {
     await batch.commit();
-    return { remainingAmount: remainingAfter, status: statusAfter };
+    return {
+      remainingAmount: remainingAfter,
+      status: statusAfter,
+      linkedTransactionId,
+    };
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `debts/${debt.id}`);
   }

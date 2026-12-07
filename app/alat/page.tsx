@@ -50,6 +50,8 @@ const kelompokAlat: KelompokAlatItem[] = [
     id: "perencanaan",
     judul: "Perencanaan & Produk",
     items: [
+      { href: "/profil-usaha", nama: "Profil Usaha", ringkas: "Kelola 1 atau lebih profil bisnis", icon: "building2", tier: "gratis" },
+      { href: "/produk", nama: "Pusat Data Produk", ringkas: "Master produk, HPP & harga jual", icon: "package", tier: "gratis" },
       { href: "/analisis-usaha", nama: "Analisis Usaha", ringkas: "Rekomendasi ide sesuai modal", icon: "compass", tier: "gratis" },
       { href: "/simulasi", nama: "Simulasi Usaha", ringkas: "Uji skenario biaya & harga", icon: "lineChart", tier: "gratis" },
       { href: "/template-usaha", nama: "Template Usaha", ringkas: "Contoh angka usaha populer", icon: "layoutGrid", tier: "gratis" },

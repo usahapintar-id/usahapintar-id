@@ -14,12 +14,16 @@ import {
   type User,
 } from "firebase/auth";
 import {
+  collection,
   doc,
   getDoc,
+  limit,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   type Timestamp,
 } from "firebase/firestore";
 import {
@@ -38,6 +42,12 @@ import {
   type PaketTier,
   type StatusLangganan,
 } from "@/lib/paket";
+import {
+  imporProfilUsahaDariAkunLamaFirestore,
+  pilihUsahaAktifDariDaftar,
+  setUsahaAktifFirestore,
+  type BusinessProfileRecord,
+} from "@/lib/profilUsaha";
 
 export function sanitasiPhotoUrl(url?: string | null): string {
   if (typeof url !== "string") return "";
@@ -55,6 +65,7 @@ export interface UserProfileData {
   businessPhone: string;
   businessAddress: string;
   businessLogoData: string;
+  activeBusinessId?: string;
   plan: PaketTier;
   subscriptionStatus?: StatusLangganan;
   subscriptionStartAt?: Timestamp | null;
@@ -76,6 +87,9 @@ export interface ProfilTokoInput {
 interface FirebaseContextValue {
   user: User | null;
   profile: UserProfileData | null;
+  businesses: BusinessProfileRecord[];
+  activeBusiness: BusinessProfileRecord | null;
+  businessesLoading: boolean;
   effectivePlan: PaketTier;
   subscriptionInfo: EvaluasiLangganan;
   isAdmin: boolean;
@@ -87,6 +101,8 @@ interface FirebaseContextValue {
   loginDenganGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   simpanProfilToko: (input: ProfilTokoInput) => Promise<void>;
+  switchActiveBusiness: (business: BusinessProfileRecord) => Promise<void>;
+  imporUsahaDariAkunLama: () => Promise<string | null>;
 }
 
 const FirebaseContext = createContext<FirebaseContextValue | undefined>(
@@ -98,6 +114,8 @@ const EMAIL_ADMIN_UTAMA = "cuantrick@gmail.com";
 export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfileData | null>(null);
+  const [businesses, setBusinesses] = useState<BusinessProfileRecord[]>([]);
+  const [businessesLoading, setBusinessesLoading] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [profileLoading, setProfileLoading] = useState(false);
@@ -112,6 +130,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       setAuthReady(true);
       if (!nextUser) {
         setProfile(null);
+        setBusinesses([]);
+        setBusinessesLoading(false);
         setIsAdmin(false);
         setProfileLoading(false);
       } else if (nextUser.emailVerified) {
@@ -252,6 +272,52 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     };
   }, [authReady, user]);
 
+  // Langganan daftar profil usaha pengguna yang terverifikasi
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified) {
+      setBusinesses([]);
+      setBusinessesLoading(false);
+      return;
+    }
+
+    setBusinessesLoading(true);
+    const qBiz = query(
+      collection(db, "businesses"),
+      where("ownerId", "==", user.uid),
+      limit(50)
+    );
+
+    const unsubBiz = onSnapshot(
+      qBiz,
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<BusinessProfileRecord, "id">),
+        }));
+        list.sort((a, b) => {
+          if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
+          const tA = a.createdAt?.toMillis?.() ?? 0;
+          const tB = b.createdAt?.toMillis?.() ?? 0;
+          if (tA !== tB) return tA - tB;
+          return a.name.localeCompare(b.name, "id");
+        });
+        setBusinesses(list);
+        setBusinessesLoading(false);
+      },
+      (err) => {
+        setBusinessesLoading(false);
+        console.error("Firestore businesses snapshot error:", err);
+      }
+    );
+
+    return () => unsubBiz();
+  }, [authReady, user]);
+
+  const activeBusiness = pilihUsahaAktifDariDaftar(
+    businesses,
+    profile?.activeBusinessId
+  );
+
   const subscriptionInfo = evaluasiStatusLangganan(profile, nowTick);
   const effectivePlan = subscriptionInfo.effectivePlan;
 
@@ -336,6 +402,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     try {
       await signOut(auth);
       setProfile(null);
+      setBusinesses([]);
     } catch (err) {
       console.error("Google Sign-Out error:", err);
       setAuthError("Gagal keluar dari akun. Coba muat ulang halaman.");
@@ -374,11 +441,37 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     [user, profile?.displayName]
   );
 
+  const switchActiveBusiness = useCallback(
+    async (business: BusinessProfileRecord) => {
+      if (!user) throw new Error("Silakan masuk akun terlebih dahulu.");
+      await setUsahaAktifFirestore(user.uid, business);
+    },
+    [user]
+  );
+
+  const imporUsahaDariAkunLama = useCallback(async () => {
+    if (!user || !profile) return null;
+    return imporProfilUsahaDariAkunLamaFirestore({
+      uid: user.uid,
+      legacy: {
+        businessName: profile.businessName,
+        businessPhone: profile.businessPhone,
+        businessAddress: profile.businessAddress,
+        businessLogoData: profile.businessLogoData,
+        displayName: profile.displayName,
+      },
+      existingBusinesses: businesses,
+    });
+  }, [user, profile, businesses]);
+
   return (
     <FirebaseContext.Provider
       value={{
         user,
         profile,
+        businesses,
+        activeBusiness,
+        businessesLoading,
         effectivePlan,
         subscriptionInfo,
         isAdmin,
@@ -390,6 +483,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         loginDenganGoogle,
         logout,
         simpanProfilToko,
+        switchActiveBusiness,
+        imporUsahaDariAkunLama,
       }}
     >
       {children}

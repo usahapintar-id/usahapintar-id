@@ -69,6 +69,36 @@ service cloud.firestore {
         && isEffectivePro(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
     }
 
+    function isOwnedBusiness(businessId) {
+      return isValidId(businessId)
+        && exists(/databases/$(database)/documents/businesses/$(businessId))
+        && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+    }
+
+    function isUnsetOrSameBusinessId() {
+      return (!('businessId' in existing()) || existing().businessId == '')
+        || ('businessId' in incoming() && incoming().businessId == existing().businessId);
+    }
+
+    function isBackfillBusinessIdOnly() {
+      return (!('businessId' in existing()) || existing().businessId == '')
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['businessId']);
+    }
+
+    function isBackfillBusinessIdWithUpdatedAt() {
+      return (!('businessId' in existing()) || existing().businessId == '')
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['businessId', 'updatedAt']);
+    }
+
+    function isOptionalIdFieldValid(data, fieldName) {
+      return !(fieldName in data)
+        || (data[fieldName] is string && data[fieldName].size() <= 128 && (data[fieldName] == '' || isValidId(data[fieldName])));
+    }
+
     // ---- Validation Blueprint: AdminUser & SubscriptionLog ----
     function isValidAdminDoc(data, adminUid) {
       return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
@@ -156,6 +186,7 @@ service cloud.firestore {
         'businessPhone',
         'businessAddress',
         'businessLogoData',
+        'activeBusinessId',
         'plan',
         'subscriptionStatus',
         'subscriptionStartAt',
@@ -184,6 +215,7 @@ service cloud.firestore {
       && data.businessAddress is string
       && data.businessAddress.size() <= 240
       && isValidImageDataUrl(data.businessLogoData, 120000)
+      && (!('activeBusinessId' in data) || (data.activeBusinessId is string && data.activeBusinessId.size() <= 128 && (data.activeBusinessId == '' || isValidId(data.activeBusinessId))))
       && data.plan in ['gratis', 'premium']
       && (!('subscriptionStatus' in data) || data.subscriptionStatus in ['none', 'active', 'expired'])
       && (!('subscriptionStartAt' in data) || data.subscriptionStartAt == null || data.subscriptionStartAt is timestamp)
@@ -198,6 +230,15 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidActiveBusinessSwitch() {
+      return !('activeBusinessId' in incoming().diff(existing()).affectedKeys())
+        || incoming().activeBusinessId == ''
+        || (
+          existsAfter(/databases/$(database)/documents/businesses/$(incoming().activeBusinessId))
+          && getAfter(/databases/$(database)/documents/businesses/$(incoming().activeBusinessId)).data.ownerId == request.auth.uid
+        );
+    }
+
     function isUpdateBusinessProfileAction() {
       return incoming().diff(existing()).affectedKeys().hasOnly([
         'displayName',
@@ -206,8 +247,10 @@ service cloud.firestore {
         'businessPhone',
         'businessAddress',
         'businessLogoData',
+        'activeBusinessId',
         'updatedAt'
-      ]);
+      ])
+      && isValidActiveBusinessSwitch();
     }
 
     function isAdminUpdateSubscriptionAction() {
@@ -259,7 +302,7 @@ service cloud.firestore {
     function isValidInvoiceItem(item) {
       return item is map
         && item.keys().hasAll(['nama', 'qty', 'harga'])
-        && item.keys().hasOnly(['nama', 'qty', 'harga'])
+        && item.keys().hasOnly(['nama', 'qty', 'harga', 'masterProductId', 'inventoryItemId'])
         && item.nama is string
         && item.nama.size() >= 1
         && item.nama.size() <= 120
@@ -268,7 +311,9 @@ service cloud.firestore {
         && item.qty <= 1000000
         && item.harga is number
         && item.harga >= 0
-        && item.harga <= 1000000000;
+        && item.harga <= 1000000000
+        && (!('masterProductId' in item) || (item.masterProductId is string && item.masterProductId.size() <= 128 && (item.masterProductId == '' || isValidId(item.masterProductId))))
+        && (!('inventoryItemId' in item) || (item.inventoryItemId is string && item.inventoryItemId.size() <= 128 && (item.inventoryItemId == '' || isValidId(item.inventoryItemId))));
     }
 
     function isValidInvoice(data) {
@@ -298,6 +343,10 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'linkedTransactionId',
+        'linkedDebtId',
+        'stockDeducted',
         'invoiceNumber',
         'issueDate',
         'monthKey',
@@ -325,6 +374,10 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && isOptionalIdFieldValid(data, 'linkedTransactionId')
+      && isOptionalIdFieldValid(data, 'linkedDebtId')
+      && (!('stockDeducted' in data) || data.stockDeducted is bool)
       && data.invoiceNumber is string
       && data.invoiceNumber.size() >= 1
       && data.invoiceNumber.size() <= 40
@@ -370,8 +423,33 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidInvoiceTraceabilityMutation() {
+      return (
+        !('linkedTransactionId' in incoming().diff(existing()).affectedKeys())
+        || (
+          (!('linkedTransactionId' in existing()) || existing().linkedTransactionId == '')
+          && isValidId(incoming().linkedTransactionId)
+        )
+      )
+      && (
+        !('linkedDebtId' in incoming().diff(existing()).affectedKeys())
+        || (
+          (!('linkedDebtId' in existing()) || existing().linkedDebtId == '')
+          && isValidId(incoming().linkedDebtId)
+        )
+      )
+      && (
+        !('stockDeducted' in incoming().diff(existing()).affectedKeys())
+        || (
+          (!('stockDeducted' in existing()) || existing().stockDeducted == false)
+          && incoming().stockDeducted == true
+        )
+      );
+    }
+
     function isEditInvoiceAction() {
       return incoming().recordStatus == 'aktif'
+        && isValidInvoiceTraceabilityMutation()
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'invoiceNumber',
           'issueDate',
@@ -390,16 +468,23 @@ service cloud.firestore {
           'paymentMethod',
           'paymentStatus',
           'notes',
+          'linkedTransactionId',
+          'linkedDebtId',
+          'stockDeducted',
           'updatedAt'
         ]);
     }
 
     function isUpdatePaymentAction() {
       return incoming().recordStatus == 'aktif'
+        && isValidInvoiceTraceabilityMutation()
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'paidAmount',
           'paymentMethod',
           'paymentStatus',
+          'linkedTransactionId',
+          'linkedDebtId',
+          'stockDeducted',
           'updatedAt'
         ]);
     }
@@ -427,6 +512,9 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'sourceType',
+        'sourceId',
         'type',
         'amount',
         'category',
@@ -441,6 +529,9 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && (!('sourceType' in data) || data.sourceType in ['manual', 'invoice', 'debt_payment'])
+      && isOptionalIdFieldValid(data, 'sourceId')
       && data.type in ['masuk', 'keluar']
       && data.amount is number
       && data.amount > 0
@@ -487,6 +578,8 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'masterProductId',
         'name',
         'sku',
         'unit',
@@ -503,6 +596,8 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && isOptionalIdFieldValid(data, 'masterProductId')
       && data.name is string
       && data.name.size() >= 1
       && data.name.size() <= 120
@@ -531,6 +626,7 @@ service cloud.firestore {
 
     function isEditInventoryDetailsAction() {
       return incoming().diff(existing()).affectedKeys().hasOnly([
+        'masterProductId',
         'name',
         'sku',
         'unit',
@@ -566,6 +662,9 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'sourceType',
+        'sourceId',
         'itemId',
         'itemName',
         'type',
@@ -582,6 +681,9 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && (!('sourceType' in data) || data.sourceType in ['manual', 'invoice'])
+      && isOptionalIdFieldValid(data, 'sourceId')
       && data.itemId is string
       && data.itemId.size() >= 1
       && data.itemId.size() <= 128
@@ -628,6 +730,9 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'invoiceId',
+        'invoiceNumber',
         'type',
         'partyName',
         'partyPhone',
@@ -646,6 +751,9 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && isOptionalIdFieldValid(data, 'invoiceId')
+      && (!('invoiceNumber' in data) || (data.invoiceNumber is string && data.invoiceNumber.size() <= 40))
       && data.type in ['piutang', 'utang']
       && data.partyName is string
       && data.partyName.size() >= 1
@@ -714,6 +822,8 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'linkedTransactionId',
         'debtId',
         'partyName',
         'amount',
@@ -727,6 +837,8 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && isOptionalIdFieldValid(data, 'linkedTransactionId')
       && data.debtId is string
       && data.debtId.size() >= 1
       && data.debtId.size() <= 128
@@ -779,6 +891,7 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
         'name',
         'yieldUnit',
         'baseYield',
@@ -793,6 +906,7 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
       && data.name is string
       && data.name.size() >= 1
       && data.name.size() <= 120
@@ -850,6 +964,7 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
         'slug',
         'storeName',
         'tagline',
@@ -865,6 +980,7 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
       && isValidCatalogSlug(data.slug)
       && data.storeName is string
       && data.storeName.size() >= 1
@@ -912,6 +1028,8 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'masterProductId',
         'storeSlug',
         'name',
         'price',
@@ -929,6 +1047,8 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && isOptionalIdFieldValid(data, 'masterProductId')
       && isValidCatalogSlug(data.storeSlug)
       && data.name is string
       && data.name.size() >= 1
@@ -951,6 +1071,7 @@ service cloud.firestore {
 
     function isEditCatalogProductAction() {
       return incoming().diff(existing()).affectedKeys().hasOnly([
+        'masterProductId',
         'name',
         'price',
         'unit',
@@ -1021,6 +1142,7 @@ service cloud.firestore {
         && incoming().subscriptionStatus == 'none'
         && incoming().subscriptionStartAt == null
         && incoming().subscriptionEndAt == null
+        && (!('activeBusinessId' in incoming()) || incoming().activeBusinessId == '')
         && incoming().invoiceCountThisMonth == 0
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -1062,6 +1184,8 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(invoiceId)
         && isValidInvoice(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().recordStatus == 'aktif'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
@@ -1084,15 +1208,21 @@ service cloud.firestore {
         && isValidId(invoiceId)
         && isValidInvoice(incoming())
         && existing().ownerId == request.auth.uid
-        && existing().recordStatus != 'batal'
         && incoming().ownerId == existing().ownerId
         && incoming().monthKey == existing().monthKey
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isEditInvoiceAction()
-          || isUpdatePaymentAction()
-          || isVoidInvoiceAction()
+          isBackfillBusinessIdWithUpdatedAt()
+          || (
+            existing().recordStatus != 'batal'
+            && isUnsetOrSameBusinessId()
+            && (
+              isEditInvoiceAction()
+              || isUpdatePaymentAction()
+              || isVoidInvoiceAction()
+            )
+          )
         );
 
       allow delete: if isProAccount()
@@ -1112,6 +1242,8 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(transactionId)
         && isValidTransaction(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -1122,7 +1254,10 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && isEditTransactionAction();
+        && (
+          isBackfillBusinessIdWithUpdatedAt()
+          || (isUnsetOrSameBusinessId() && isEditTransactionAction())
+        );
 
       allow delete: if isProAccount()
         && isValidId(transactionId)
@@ -1141,6 +1276,8 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(itemId)
         && isValidInventoryItem(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -1152,8 +1289,14 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isEditInventoryDetailsAction()
-          || isAdjustInventoryStockAction()
+          isBackfillBusinessIdWithUpdatedAt()
+          || (
+            isUnsetOrSameBusinessId()
+            && (
+              isEditInventoryDetailsAction()
+              || isAdjustInventoryStockAction()
+            )
+          )
         );
 
       allow delete: if isProAccount()
@@ -1173,12 +1316,25 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(logId)
         && isValidStockLog(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().createdAt == request.time
         && existsAfter(/databases/$(database)/documents/inventory/$(incoming().itemId))
         && getAfter(/databases/$(database)/documents/inventory/$(incoming().itemId)).data.ownerId == request.auth.uid
+        && (
+          !('businessId' in getAfter(/databases/$(database)/documents/inventory/$(incoming().itemId)).data)
+          || getAfter(/databases/$(database)/documents/inventory/$(incoming().itemId)).data.businessId == ''
+          || getAfter(/databases/$(database)/documents/inventory/$(incoming().itemId)).data.businessId == incoming().businessId
+        )
         && getAfter(/databases/$(database)/documents/inventory/$(incoming().itemId)).data.stock == incoming().stockAfter;
 
-      allow update: if false;
+      allow update: if isProAccount()
+        && isValidId(logId)
+        && isValidStockLog(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && isBackfillBusinessIdOnly();
 
       allow delete: if isProAccount()
         && isValidId(logId)
@@ -1197,6 +1353,8 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(debtId)
         && isValidDebtRecord(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().paidAmount == 0
         && incoming().remainingAmount == incoming().totalAmount
         && incoming().status == 'belum_lunas'
@@ -1207,14 +1365,20 @@ service cloud.firestore {
         && isValidId(debtId)
         && isValidDebtRecord(incoming())
         && existing().ownerId == request.auth.uid
-        && existing().status != 'lunas'
         && incoming().ownerId == existing().ownerId
         && incoming().totalAmount == existing().totalAmount
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isEditDebtDetailsAction()
-          || isRecordDebtPaymentAction()
+          isBackfillBusinessIdWithUpdatedAt()
+          || (
+            existing().status != 'lunas'
+            && isUnsetOrSameBusinessId()
+            && (
+              isEditDebtDetailsAction()
+              || isRecordDebtPaymentAction()
+            )
+          )
         );
 
       allow delete: if isProAccount()
@@ -1234,14 +1398,27 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(paymentId)
         && isValidDebtPayment(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().createdAt == request.time
         && exists(/databases/$(database)/documents/debts/$(incoming().debtId))
         && get(/databases/$(database)/documents/debts/$(incoming().debtId)).data.ownerId == request.auth.uid
+        && (
+          !('businessId' in get(/databases/$(database)/documents/debts/$(incoming().debtId)).data)
+          || get(/databases/$(database)/documents/debts/$(incoming().debtId)).data.businessId == ''
+          || get(/databases/$(database)/documents/debts/$(incoming().debtId)).data.businessId == incoming().businessId
+        )
         && get(/databases/$(database)/documents/debts/$(incoming().debtId)).data.status != 'lunas'
         && getAfter(/databases/$(database)/documents/debts/$(incoming().debtId)).data.paidAmount
           == get(/databases/$(database)/documents/debts/$(incoming().debtId)).data.paidAmount + incoming().amount;
 
-      allow update: if false;
+      allow update: if isProAccount()
+        && isValidId(paymentId)
+        && isValidDebtPayment(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && isBackfillBusinessIdOnly();
 
       allow delete: if isProAccount()
         && isValidId(paymentId)
@@ -1260,6 +1437,8 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidId(recipeId)
         && isValidProductionRecipe(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -1270,7 +1449,10 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && isEditProductionRecipeAction();
+        && (
+          isBackfillBusinessIdWithUpdatedAt()
+          || (isUnsetOrSameBusinessId() && isEditProductionRecipeAction())
+        );
 
       allow delete: if isVerifiedUser()
         && isValidId(recipeId)
@@ -1291,6 +1473,8 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(slug)
         && isValidCatalogStore(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().slug == slug
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -1303,7 +1487,10 @@ service cloud.firestore {
         && incoming().slug == existing().slug
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && isEditCatalogStoreAction();
+        && (
+          isBackfillBusinessIdWithUpdatedAt()
+          || (isUnsetOrSameBusinessId() && isEditCatalogStoreAction())
+        );
 
       allow delete: if isProAccount()
         && isValidId(slug)
@@ -1324,8 +1511,15 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(productId)
         && isValidCatalogProduct(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && exists(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug))
         && get(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug)).data.ownerId == request.auth.uid
+        && (
+          !('businessId' in get(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug)).data)
+          || get(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug)).data.businessId == ''
+          || get(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug)).data.businessId == incoming().businessId
+        )
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -1337,7 +1531,10 @@ service cloud.firestore {
         && incoming().storeSlug == existing().storeSlug
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && isEditCatalogProductAction();
+        && (
+          isBackfillBusinessIdWithUpdatedAt()
+          || (isUnsetOrSameBusinessId() && isEditCatalogProductAction())
+        );
 
       allow delete: if isProAccount()
         && isValidId(productId)
@@ -2147,6 +2344,280 @@ service cloud.firestore {
         && incoming().issuedAt == existing().issuedAt;
 
       allow delete: if isAdmin() && isValidId(certNumber);
+    }
+
+    // ---- Validation Blueprint: BusinessProfile & BusinessProduct ----
+    function isValidBusinessProfile(data, businessId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'name',
+        'category',
+        'description',
+        'address',
+        'phone',
+        'logoData',
+        'startedAt',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'name',
+        'category',
+        'description',
+        'address',
+        'phone',
+        'logoData',
+        'startedAt',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == businessId
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.name is string
+      && data.name.size() >= 1
+      && data.name.size() <= 120
+      && data.category is string
+      && data.category.size() >= 1
+      && data.category.size() <= 60
+      && data.description is string
+      && data.description.size() <= 300
+      && data.address is string
+      && data.address.size() <= 240
+      && data.phone is string
+      && data.phone.size() <= 32
+      && isValidImageDataUrl(data.logoData, 120000)
+      && data.startedAt is string
+      && (data.startedAt == '' || (data.startedAt.size() == 10 && data.startedAt.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+      && data.isActive is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isEditBusinessEntityAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'name',
+        'category',
+        'description',
+        'address',
+        'phone',
+        'logoData',
+        'startedAt',
+        'isActive',
+        'updatedAt'
+      ]);
+    }
+
+    function isValidBusinessProduct(data, productId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'businessId',
+        'name',
+        'sku',
+        'category',
+        'unit',
+        'hpp',
+        'sellPrice',
+        'description',
+        'imageData',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'businessId',
+        'name',
+        'sku',
+        'category',
+        'unit',
+        'hpp',
+        'sellPrice',
+        'description',
+        'imageData',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == productId
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.businessId)
+      && data.name is string
+      && data.name.size() >= 1
+      && data.name.size() <= 120
+      && data.sku is string
+      && data.sku.size() <= 40
+      && data.category is string
+      && data.category.size() <= 50
+      && data.unit is string
+      && data.unit.size() >= 1
+      && data.unit.size() <= 24
+      && data.hpp is number
+      && data.hpp >= 0
+      && data.hpp <= 1000000000
+      && data.sellPrice is number
+      && data.sellPrice >= 0
+      && data.sellPrice <= 1000000000
+      && data.description is string
+      && data.description.size() <= 400
+      && isValidImageDataUrl(data.imageData, 160000)
+      && data.isActive is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isEditBusinessProductAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'name',
+        'sku',
+        'category',
+        'unit',
+        'hpp',
+        'sellPrice',
+        'description',
+        'imageData',
+        'isActive',
+        'updatedAt'
+      ]);
+    }
+
+    // ---- Collection Rules: /businesses/{businessId} ----
+    match /businesses/{businessId} {
+      allow get: if isValidId(businessId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(businessId)
+        && isValidBusinessProfile(incoming(), businessId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(businessId)
+        && isValidBusinessProfile(incoming(), businessId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isEditBusinessEntityAction();
+
+      allow delete: if isValidId(businessId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---- Collection Rules: /businessProducts/{productId} ----
+    match /businessProducts/{productId} {
+      allow get: if isValidId(productId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(productId)
+        && isValidBusinessProduct(incoming(), productId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/businesses/$(incoming().businessId))
+        && get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerifiedUser()
+        && isValidId(productId)
+        && isValidBusinessProduct(incoming(), productId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().businessId == existing().businessId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isEditBusinessProductAction()
+        && exists(/databases/$(database)/documents/businesses/$(existing().businessId))
+        && get(/databases/$(database)/documents/businesses/$(existing().businessId)).data.ownerId == request.auth.uid;
+
+      allow delete: if isValidId(productId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---- Validation Blueprint & Rules: /migrationLogs/{logId} ----
+    function isValidMigrationLog(data, logId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'targetBusinessId',
+        'targetBusinessName',
+        'mode',
+        'collectionsMigrated',
+        'totalUpdated',
+        'status',
+        'note',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'targetBusinessId',
+        'targetBusinessName',
+        'mode',
+        'collectionsMigrated',
+        'totalUpdated',
+        'status',
+        'note',
+        'createdAt'
+      ])
+      && isValidId(data.id)
+      && data.id == logId
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.targetBusinessId)
+      && data.targetBusinessName is string
+      && data.targetBusinessName.size() >= 1
+      && data.targetBusinessName.size() <= 120
+      && data.mode in ['auto_single', 'manual_multi']
+      && data.collectionsMigrated is list
+      && data.collectionsMigrated.size() <= 20
+      && data.totalUpdated is int
+      && data.totalUpdated >= 0
+      && data.totalUpdated <= 50000
+      && data.status in ['completed', 'partial', 'skipped']
+      && data.note is string
+      && data.note.size() <= 300
+      && data.createdAt is timestamp;
+    }
+
+    match /migrationLogs/{logId} {
+      allow get: if isValidId(logId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidMigrationLog(incoming(), logId)
+        && isOwnedBusiness(incoming().targetBusinessId)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if false;
     }
   }
 }

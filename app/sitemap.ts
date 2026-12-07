@@ -30,6 +30,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/katalog", priority: 0.9 },
     { path: "/produk-digital", priority: 0.8 },
     { path: "/paket", priority: 0.7 },
+    { path: "/profil-usaha", priority: 0.8 },
+    { path: "/produk", priority: 0.8 },
     { path: "/usaha-saya", priority: 0.6 },
     { path: "/tentang", priority: 0.5 },
     { path: "/privasi", priority: 0.3 },

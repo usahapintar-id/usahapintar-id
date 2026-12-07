@@ -19,7 +19,8 @@ interface ItemNotifikasi {
 }
 
 export default function NotificationBell() {
-  const { user, effectivePlan, authReady, profileLoading } = useFirebaseAuth();
+  const { user, activeBusiness, effectivePlan, authReady, profileLoading } =
+    useFirebaseAuth();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -35,24 +36,28 @@ export default function NotificationBell() {
   );
 
   useEffect(() => {
-    if (!isProActive || !user) {
+    if (!isProActive || !user || !activeBusiness?.id) {
       setStokCloud([]);
       setDebtCloud([]);
       return;
     }
 
+    const activeBizId = activeBusiness.id;
     const unsubStok = onSnapshot(
       query(
         collection(db, "inventory"),
         where("ownerId", "==", user.uid),
+        where("businessId", "==", activeBizId),
         limit(100)
       ),
       (snap) => {
         setStokCloud(
-          snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<InventoryItemRecord, "id">),
-          }))
+          snap.docs
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<InventoryItemRecord, "id">),
+            }))
+            .filter((it) => it.businessId === activeBizId)
         );
       },
       (err) => handleFirestoreError(err, OperationType.LIST, "inventory")
@@ -62,14 +67,17 @@ export default function NotificationBell() {
       query(
         collection(db, "debts"),
         where("ownerId", "==", user.uid),
+        where("businessId", "==", activeBizId),
         limit(100)
       ),
       (snap) => {
         setDebtCloud(
-          snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<DebtRecord, "id">),
-          }))
+          snap.docs
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<DebtRecord, "id">),
+            }))
+            .filter((d) => d.businessId === activeBizId)
         );
       },
       (err) => handleFirestoreError(err, OperationType.LIST, "debts")
@@ -79,7 +87,7 @@ export default function NotificationBell() {
       unsubStok();
       unsubDebts();
     };
-  }, [isProActive, user]);
+  }, [isProActive, user, activeBusiness?.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -170,10 +178,17 @@ export default function NotificationBell() {
           className="absolute right-0 top-12 z-50 w-72 rounded-2xl border border-ink/10 bg-surface p-3 shadow-stamp-lg sm:w-80"
         >
           <div className="flex items-center justify-between border-b border-ink/10 px-1 pb-2">
-            <p className="font-body text-xs font-semibold text-ink">
-              Notifikasi
-            </p>
-            <span className="font-mono text-[11px] text-muted tabular-nums">
+            <div className="min-w-0">
+              <p className="font-body text-xs font-semibold text-ink">
+                Notifikasi
+              </p>
+              {isProActive && activeBusiness && (
+                <p className="truncate font-mono text-[10px] text-forest">
+                  {activeBusiness.name}
+                </p>
+              )}
+            </div>
+            <span className="shrink-0 font-mono text-[11px] text-muted tabular-nums">
               {daftar.length} info
             </span>
           </div>

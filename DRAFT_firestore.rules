@@ -69,6 +69,36 @@ service cloud.firestore {
         && isEffectivePro(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
     }
 
+    function isOwnedBusiness(businessId) {
+      return isValidId(businessId)
+        && exists(/databases/$(database)/documents/businesses/$(businessId))
+        && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+    }
+
+    function isUnsetOrSameBusinessId() {
+      return (!('businessId' in existing()) || existing().businessId == '')
+        || ('businessId' in incoming() && incoming().businessId == existing().businessId);
+    }
+
+    function isBackfillBusinessIdOnly() {
+      return (!('businessId' in existing()) || existing().businessId == '')
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['businessId']);
+    }
+
+    function isBackfillBusinessIdWithUpdatedAt() {
+      return (!('businessId' in existing()) || existing().businessId == '')
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['businessId', 'updatedAt']);
+    }
+
+    function isOptionalIdFieldValid(data, fieldName) {
+      return !(fieldName in data)
+        || (data[fieldName] is string && data[fieldName].size() <= 128 && (data[fieldName] == '' || isValidId(data[fieldName])));
+    }
+
     // ---- Validation Blueprint: AdminUser & SubscriptionLog ----
     function isValidAdminDoc(data, adminUid) {
       return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
@@ -156,6 +186,7 @@ service cloud.firestore {
         'businessPhone',
         'businessAddress',
         'businessLogoData',
+        'activeBusinessId',
         'plan',
         'subscriptionStatus',
         'subscriptionStartAt',
@@ -184,6 +215,7 @@ service cloud.firestore {
       && data.businessAddress is string
       && data.businessAddress.size() <= 240
       && isValidImageDataUrl(data.businessLogoData, 120000)
+      && (!('activeBusinessId' in data) || (data.activeBusinessId is string && data.activeBusinessId.size() <= 128 && (data.activeBusinessId == '' || isValidId(data.activeBusinessId))))
       && data.plan in ['gratis', 'premium']
       && (!('subscriptionStatus' in data) || data.subscriptionStatus in ['none', 'active', 'expired'])
       && (!('subscriptionStartAt' in data) || data.subscriptionStartAt == null || data.subscriptionStartAt is timestamp)
@@ -198,6 +230,15 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidActiveBusinessSwitch() {
+      return !('activeBusinessId' in incoming().diff(existing()).affectedKeys())
+        || incoming().activeBusinessId == ''
+        || (
+          existsAfter(/databases/$(database)/documents/businesses/$(incoming().activeBusinessId))
+          && getAfter(/databases/$(database)/documents/businesses/$(incoming().activeBusinessId)).data.ownerId == request.auth.uid
+        );
+    }
+
     function isUpdateBusinessProfileAction() {
       return incoming().diff(existing()).affectedKeys().hasOnly([
         'displayName',
@@ -206,8 +247,10 @@ service cloud.firestore {
         'businessPhone',
         'businessAddress',
         'businessLogoData',
+        'activeBusinessId',
         'updatedAt'
-      ]);
+      ])
+      && isValidActiveBusinessSwitch();
     }
 
     function isAdminUpdateSubscriptionAction() {
@@ -259,7 +302,7 @@ service cloud.firestore {
     function isValidInvoiceItem(item) {
       return item is map
         && item.keys().hasAll(['nama', 'qty', 'harga'])
-        && item.keys().hasOnly(['nama', 'qty', 'harga'])
+        && item.keys().hasOnly(['nama', 'qty', 'harga', 'masterProductId', 'inventoryItemId'])
         && item.nama is string
         && item.nama.size() >= 1
         && item.nama.size() <= 120
@@ -268,7 +311,9 @@ service cloud.firestore {
         && item.qty <= 1000000
         && item.harga is number
         && item.harga >= 0
-        && item.harga <= 1000000000;
+        && item.harga <= 1000000000
+        && (!('masterProductId' in item) || (item.masterProductId is string && item.masterProductId.size() <= 128 && (item.masterProductId == '' || isValidId(item.masterProductId))))
+        && (!('inventoryItemId' in item) || (item.inventoryItemId is string && item.inventoryItemId.size() <= 128 && (item.inventoryItemId == '' || isValidId(item.inventoryItemId))));
     }
 
     function isValidInvoice(data) {
@@ -298,6 +343,10 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'linkedTransactionId',
+        'linkedDebtId',
+        'stockDeducted',
         'invoiceNumber',
         'issueDate',
         'monthKey',
@@ -325,6 +374,10 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && isOptionalIdFieldValid(data, 'linkedTransactionId')
+      && isOptionalIdFieldValid(data, 'linkedDebtId')
+      && (!('stockDeducted' in data) || data.stockDeducted is bool)
       && data.invoiceNumber is string
       && data.invoiceNumber.size() >= 1
       && data.invoiceNumber.size() <= 40
@@ -370,8 +423,33 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidInvoiceTraceabilityMutation() {
+      return (
+        !('linkedTransactionId' in incoming().diff(existing()).affectedKeys())
+        || (
+          (!('linkedTransactionId' in existing()) || existing().linkedTransactionId == '')
+          && isValidId(incoming().linkedTransactionId)
+        )
+      )
+      && (
+        !('linkedDebtId' in incoming().diff(existing()).affectedKeys())
+        || (
+          (!('linkedDebtId' in existing()) || existing().linkedDebtId == '')
+          && isValidId(incoming().linkedDebtId)
+        )
+      )
+      && (
+        !('stockDeducted' in incoming().diff(existing()).affectedKeys())
+        || (
+          (!('stockDeducted' in existing()) || existing().stockDeducted == false)
+          && incoming().stockDeducted == true
+        )
+      );
+    }
+
     function isEditInvoiceAction() {
       return incoming().recordStatus == 'aktif'
+        && isValidInvoiceTraceabilityMutation()
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'invoiceNumber',
           'issueDate',
@@ -390,16 +468,23 @@ service cloud.firestore {
           'paymentMethod',
           'paymentStatus',
           'notes',
+          'linkedTransactionId',
+          'linkedDebtId',
+          'stockDeducted',
           'updatedAt'
         ]);
     }
 
     function isUpdatePaymentAction() {
       return incoming().recordStatus == 'aktif'
+        && isValidInvoiceTraceabilityMutation()
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'paidAmount',
           'paymentMethod',
           'paymentStatus',
+          'linkedTransactionId',
+          'linkedDebtId',
+          'stockDeducted',
           'updatedAt'
         ]);
     }
@@ -427,6 +512,9 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'sourceType',
+        'sourceId',
         'type',
         'amount',
         'category',
@@ -441,6 +529,9 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && (!('sourceType' in data) || data.sourceType in ['manual', 'invoice', 'debt_payment'])
+      && isOptionalIdFieldValid(data, 'sourceId')
       && data.type in ['masuk', 'keluar']
       && data.amount is number
       && data.amount > 0
@@ -487,6 +578,8 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'masterProductId',
         'name',
         'sku',
         'unit',
@@ -503,6 +596,8 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && isOptionalIdFieldValid(data, 'masterProductId')
       && data.name is string
       && data.name.size() >= 1
       && data.name.size() <= 120
@@ -531,6 +626,7 @@ service cloud.firestore {
 
     function isEditInventoryDetailsAction() {
       return incoming().diff(existing()).affectedKeys().hasOnly([
+        'masterProductId',
         'name',
         'sku',
         'unit',
@@ -566,6 +662,9 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'sourceType',
+        'sourceId',
         'itemId',
         'itemName',
         'type',
@@ -582,6 +681,9 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && (!('sourceType' in data) || data.sourceType in ['manual', 'invoice'])
+      && isOptionalIdFieldValid(data, 'sourceId')
       && data.itemId is string
       && data.itemId.size() >= 1
       && data.itemId.size() <= 128
@@ -628,6 +730,9 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'invoiceId',
+        'invoiceNumber',
         'type',
         'partyName',
         'partyPhone',
@@ -646,6 +751,9 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && isOptionalIdFieldValid(data, 'invoiceId')
+      && (!('invoiceNumber' in data) || (data.invoiceNumber is string && data.invoiceNumber.size() <= 40))
       && data.type in ['piutang', 'utang']
       && data.partyName is string
       && data.partyName.size() >= 1
@@ -714,6 +822,8 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'linkedTransactionId',
         'debtId',
         'partyName',
         'amount',
@@ -727,6 +837,8 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && isOptionalIdFieldValid(data, 'linkedTransactionId')
       && data.debtId is string
       && data.debtId.size() >= 1
       && data.debtId.size() <= 128
@@ -779,6 +891,7 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
         'name',
         'yieldUnit',
         'baseYield',
@@ -793,6 +906,7 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
       && data.name is string
       && data.name.size() >= 1
       && data.name.size() <= 120
@@ -850,6 +964,7 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
         'slug',
         'storeName',
         'tagline',
@@ -865,6 +980,7 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
       && isValidCatalogSlug(data.slug)
       && data.storeName is string
       && data.storeName.size() >= 1
@@ -912,6 +1028,8 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'ownerId',
+        'businessId',
+        'masterProductId',
         'storeSlug',
         'name',
         'price',
@@ -929,6 +1047,8 @@ service cloud.firestore {
       && data.ownerId.size() <= 128
       && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
       && data.ownerId == request.auth.uid
+      && isOptionalIdFieldValid(data, 'businessId')
+      && isOptionalIdFieldValid(data, 'masterProductId')
       && isValidCatalogSlug(data.storeSlug)
       && data.name is string
       && data.name.size() >= 1
@@ -951,6 +1071,7 @@ service cloud.firestore {
 
     function isEditCatalogProductAction() {
       return incoming().diff(existing()).affectedKeys().hasOnly([
+        'masterProductId',
         'name',
         'price',
         'unit',
@@ -1021,6 +1142,7 @@ service cloud.firestore {
         && incoming().subscriptionStatus == 'none'
         && incoming().subscriptionStartAt == null
         && incoming().subscriptionEndAt == null
+        && (!('activeBusinessId' in incoming()) || incoming().activeBusinessId == '')
         && incoming().invoiceCountThisMonth == 0
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -1062,6 +1184,8 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(invoiceId)
         && isValidInvoice(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().recordStatus == 'aktif'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
@@ -1084,15 +1208,21 @@ service cloud.firestore {
         && isValidId(invoiceId)
         && isValidInvoice(incoming())
         && existing().ownerId == request.auth.uid
-        && existing().recordStatus != 'batal'
         && incoming().ownerId == existing().ownerId
         && incoming().monthKey == existing().monthKey
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isEditInvoiceAction()
-          || isUpdatePaymentAction()
-          || isVoidInvoiceAction()
+          isBackfillBusinessIdWithUpdatedAt()
+          || (
+            existing().recordStatus != 'batal'
+            && isUnsetOrSameBusinessId()
+            && (
+              isEditInvoiceAction()
+              || isUpdatePaymentAction()
+              || isVoidInvoiceAction()
+            )
+          )
         );
 
       allow delete: if isProAccount()
@@ -1112,6 +1242,8 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(transactionId)
         && isValidTransaction(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -1122,7 +1254,10 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && isEditTransactionAction();
+        && (
+          isBackfillBusinessIdWithUpdatedAt()
+          || (isUnsetOrSameBusinessId() && isEditTransactionAction())
+        );
 
       allow delete: if isProAccount()
         && isValidId(transactionId)
@@ -1141,6 +1276,8 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(itemId)
         && isValidInventoryItem(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -1152,8 +1289,14 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isEditInventoryDetailsAction()
-          || isAdjustInventoryStockAction()
+          isBackfillBusinessIdWithUpdatedAt()
+          || (
+            isUnsetOrSameBusinessId()
+            && (
+              isEditInventoryDetailsAction()
+              || isAdjustInventoryStockAction()
+            )
+          )
         );
 
       allow delete: if isProAccount()
@@ -1173,12 +1316,25 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(logId)
         && isValidStockLog(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().createdAt == request.time
         && existsAfter(/databases/$(database)/documents/inventory/$(incoming().itemId))
         && getAfter(/databases/$(database)/documents/inventory/$(incoming().itemId)).data.ownerId == request.auth.uid
+        && (
+          !('businessId' in getAfter(/databases/$(database)/documents/inventory/$(incoming().itemId)).data)
+          || getAfter(/databases/$(database)/documents/inventory/$(incoming().itemId)).data.businessId == ''
+          || getAfter(/databases/$(database)/documents/inventory/$(incoming().itemId)).data.businessId == incoming().businessId
+        )
         && getAfter(/databases/$(database)/documents/inventory/$(incoming().itemId)).data.stock == incoming().stockAfter;
 
-      allow update: if false;
+      allow update: if isProAccount()
+        && isValidId(logId)
+        && isValidStockLog(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && isBackfillBusinessIdOnly();
 
       allow delete: if isProAccount()
         && isValidId(logId)
@@ -1197,6 +1353,8 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(debtId)
         && isValidDebtRecord(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().paidAmount == 0
         && incoming().remainingAmount == incoming().totalAmount
         && incoming().status == 'belum_lunas'
@@ -1207,14 +1365,20 @@ service cloud.firestore {
         && isValidId(debtId)
         && isValidDebtRecord(incoming())
         && existing().ownerId == request.auth.uid
-        && existing().status != 'lunas'
         && incoming().ownerId == existing().ownerId
         && incoming().totalAmount == existing().totalAmount
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isEditDebtDetailsAction()
-          || isRecordDebtPaymentAction()
+          isBackfillBusinessIdWithUpdatedAt()
+          || (
+            existing().status != 'lunas'
+            && isUnsetOrSameBusinessId()
+            && (
+              isEditDebtDetailsAction()
+              || isRecordDebtPaymentAction()
+            )
+          )
         );
 
       allow delete: if isProAccount()
@@ -1234,14 +1398,27 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(paymentId)
         && isValidDebtPayment(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().createdAt == request.time
         && exists(/databases/$(database)/documents/debts/$(incoming().debtId))
         && get(/databases/$(database)/documents/debts/$(incoming().debtId)).data.ownerId == request.auth.uid
+        && (
+          !('businessId' in get(/databases/$(database)/documents/debts/$(incoming().debtId)).data)
+          || get(/databases/$(database)/documents/debts/$(incoming().debtId)).data.businessId == ''
+          || get(/databases/$(database)/documents/debts/$(incoming().debtId)).data.businessId == incoming().businessId
+        )
         && get(/databases/$(database)/documents/debts/$(incoming().debtId)).data.status != 'lunas'
         && getAfter(/databases/$(database)/documents/debts/$(incoming().debtId)).data.paidAmount
           == get(/databases/$(database)/documents/debts/$(incoming().debtId)).data.paidAmount + incoming().amount;
 
-      allow update: if false;
+      allow update: if isProAccount()
+        && isValidId(paymentId)
+        && isValidDebtPayment(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && isBackfillBusinessIdOnly();
 
       allow delete: if isProAccount()
         && isValidId(paymentId)
@@ -1260,6 +1437,8 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidId(recipeId)
         && isValidProductionRecipe(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -1270,7 +1449,10 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && isEditProductionRecipeAction();
+        && (
+          isBackfillBusinessIdWithUpdatedAt()
+          || (isUnsetOrSameBusinessId() && isEditProductionRecipeAction())
+        );
 
       allow delete: if isVerifiedUser()
         && isValidId(recipeId)
@@ -1291,6 +1473,8 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(slug)
         && isValidCatalogStore(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && incoming().slug == slug
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -1303,7 +1487,10 @@ service cloud.firestore {
         && incoming().slug == existing().slug
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && isEditCatalogStoreAction();
+        && (
+          isBackfillBusinessIdWithUpdatedAt()
+          || (isUnsetOrSameBusinessId() && isEditCatalogStoreAction())
+        );
 
       allow delete: if isProAccount()
         && isValidId(slug)
@@ -1324,8 +1511,15 @@ service cloud.firestore {
       allow create: if isProAccount()
         && isValidId(productId)
         && isValidCatalogProduct(incoming())
+        && 'businessId' in incoming()
+        && isOwnedBusiness(incoming().businessId)
         && exists(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug))
         && get(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug)).data.ownerId == request.auth.uid
+        && (
+          !('businessId' in get(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug)).data)
+          || get(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug)).data.businessId == ''
+          || get(/databases/$(database)/documents/catalogStores/$(incoming().storeSlug)).data.businessId == incoming().businessId
+        )
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -1337,11 +1531,1093 @@ service cloud.firestore {
         && incoming().storeSlug == existing().storeSlug
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && isEditCatalogProductAction();
+        && (
+          isBackfillBusinessIdWithUpdatedAt()
+          || (isUnsetOrSameBusinessId() && isEditCatalogProductAction())
+        );
 
       allow delete: if isProAccount()
         && isValidId(productId)
         && existing().ownerId == request.auth.uid;
+    }
+
+    // ---- Validation Blueprint: CuanKit Academy ----
+    function isValidAcademyTrack(data, trackId) {
+      return data.keys().hasAll([
+        'id',
+        'slug',
+        'title',
+        'subtitle',
+        'description',
+        'targetAudience',
+        'order',
+        'requiredLessonIds',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'slug',
+        'title',
+        'subtitle',
+        'description',
+        'targetAudience',
+        'order',
+        'requiredLessonIds',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == trackId
+      && isValidId(data.slug)
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+      && data.subtitle is string && data.subtitle.size() <= 180
+      && data.description is string && data.description.size() <= 400
+      && data.targetAudience is string && data.targetAudience.size() <= 120
+      && data.order is int && data.order >= 0 && data.order <= 1000
+      && data.requiredLessonIds is list && data.requiredLessonIds.size() <= 100
+      && data.isPublished is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAcademyModule(data, moduleId) {
+      return data.keys().hasAll([
+        'id',
+        'trackId',
+        'title',
+        'description',
+        'order',
+        'lessonIds',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'trackId',
+        'title',
+        'description',
+        'order',
+        'lessonIds',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == moduleId
+      && isValidId(data.trackId)
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+      && data.description is string && data.description.size() <= 360
+      && data.order is int && data.order >= 0 && data.order <= 1000
+      && data.lessonIds is list && data.lessonIds.size() <= 50
+      && data.isPublished is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAcademyLesson(data, lessonId) {
+      return data.keys().hasAll([
+        'id',
+        'trackId',
+        'moduleId',
+        'title',
+        'summary',
+        'objective',
+        'order',
+        'tier',
+        'durationMinutes',
+        'toolHref',
+        'toolLabel',
+        'illustrationKey',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'trackId',
+        'moduleId',
+        'title',
+        'summary',
+        'objective',
+        'order',
+        'tier',
+        'durationMinutes',
+        'toolHref',
+        'toolLabel',
+        'illustrationKey',
+        'isPublished',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == lessonId
+      && isValidId(data.trackId)
+      && isValidId(data.moduleId)
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+      && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 320
+      && data.objective is string && data.objective.size() <= 320
+      && data.order is int && data.order >= 0 && data.order <= 1000
+      && data.tier in ['gratis', 'pro']
+      && data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 60
+      && data.toolHref is string && data.toolHref.size() <= 120
+      && data.toolLabel is string && data.toolLabel.size() <= 80
+      && data.illustrationKey is string && data.illustrationKey.size() <= 60
+      && data.isPublished is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAcademyLessonContent(data, lessonId) {
+      return data.keys().hasAll([
+        'lessonId',
+        'trackId',
+        'moduleId',
+        'tier',
+        'isPublished',
+        'sections',
+        'illustrationKey',
+        'illustrationTitle',
+        'illustrationCaption',
+        'caseStudy',
+        'toolHref',
+        'toolLabel',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'lessonId',
+        'trackId',
+        'moduleId',
+        'tier',
+        'isPublished',
+        'sections',
+        'illustrationKey',
+        'illustrationTitle',
+        'illustrationCaption',
+        'caseStudy',
+        'toolHref',
+        'toolLabel',
+        'updatedAt'
+      ])
+      && isValidId(data.lessonId)
+      && data.lessonId == lessonId
+      && isValidId(data.trackId)
+      && isValidId(data.moduleId)
+      && data.tier in ['gratis', 'pro']
+      && data.isPublished is bool
+      && data.sections is list && data.sections.size() >= 1 && data.sections.size() <= 10
+      && data.illustrationKey is string && data.illustrationKey.size() <= 60
+      && data.illustrationTitle is string && data.illustrationTitle.size() <= 120
+      && data.illustrationCaption is string && data.illustrationCaption.size() <= 240
+      && data.caseStudy is map
+      && data.caseStudy.keys().hasAll(['title', 'businessType', 'scenario', 'calculation', 'takeaway'])
+      && data.caseStudy.keys().hasOnly(['title', 'businessType', 'scenario', 'calculation', 'takeaway'])
+      && data.toolHref is string && data.toolHref.size() <= 120
+      && data.toolLabel is string && data.toolLabel.size() <= 80
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAcademyQuizQuestion(q) {
+      return q is map
+        && q.keys().hasAll(['question', 'options', 'correctIndex', 'explanation'])
+        && q.keys().hasOnly(['question', 'options', 'correctIndex', 'explanation'])
+        && q.question is string && q.question.size() >= 3 && q.question.size() <= 300
+        && q.options is list && q.options.size() == 4
+        && q.correctIndex is int && q.correctIndex >= 0 && q.correctIndex <= 3
+        && q.explanation is string && q.explanation.size() >= 1 && q.explanation.size() <= 400;
+    }
+
+    function isValidAcademyQuiz(data, lessonId) {
+      return data.keys().hasAll([
+        'lessonId',
+        'trackId',
+        'tier',
+        'isPublished',
+        'passingScore',
+        'questions',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'lessonId',
+        'trackId',
+        'tier',
+        'isPublished',
+        'passingScore',
+        'questions',
+        'updatedAt'
+      ])
+      && isValidId(data.lessonId)
+      && data.lessonId == lessonId
+      && isValidId(data.trackId)
+      && data.tier in ['gratis', 'pro']
+      && data.isPublished is bool
+      && data.passingScore is int && data.passingScore == 70
+      && data.questions is list && data.questions.size() >= 3 && data.questions.size() <= 5
+      && isValidAcademyQuizQuestion(data.questions[0])
+      && isValidAcademyQuizQuestion(data.questions[1])
+      && isValidAcademyQuizQuestion(data.questions[2])
+      && (data.questions.size() <= 3 || isValidAcademyQuizQuestion(data.questions[3]))
+      && (data.questions.size() <= 4 || isValidAcademyQuizQuestion(data.questions[4]))
+      && data.updatedAt is timestamp;
+    }
+
+    function quizFlagMatches(answers, correctFlags, questions, idx) {
+      return questions.size() <= idx
+        || (
+          answers[idx] is int
+          && answers[idx] >= 0
+          && answers[idx] <= 3
+          && correctFlags[idx] is bool
+          && correctFlags[idx] == (answers[idx] == questions[idx].correctIndex)
+        );
+    }
+
+    function allQuizFlagsMatch(answers, correctFlags, questions) {
+      return quizFlagMatches(answers, correctFlags, questions, 0)
+        && quizFlagMatches(answers, correctFlags, questions, 1)
+        && quizFlagMatches(answers, correctFlags, questions, 2)
+        && quizFlagMatches(answers, correctFlags, questions, 3)
+        && quizFlagMatches(answers, correctFlags, questions, 4);
+    }
+
+    function exactlyOneTrue4(a, b, c, d) {
+      return (a && !b && !c && !d)
+        || (!a && b && !c && !d)
+        || (!a && !b && c && !d)
+        || (!a && !b && !c && d);
+    }
+
+    function exactlyTwoTrue4(a, b, c, d) {
+      return (a && b && !c && !d)
+        || (a && !b && c && !d)
+        || (a && !b && !c && d)
+        || (!a && b && c && !d)
+        || (!a && b && !c && d)
+        || (!a && !b && c && d);
+    }
+
+    function exactlyThreeTrue4(a, b, c, d) {
+      return (!a && b && c && d)
+        || (a && !b && c && d)
+        || (a && b && !c && d)
+        || (a && b && c && !d);
+    }
+
+    function validScore3(f, score) {
+      return (f[0] && f[1] && f[2] && score == 100)
+        || (((!f[0] && f[1] && f[2]) || (f[0] && !f[1] && f[2]) || (f[0] && f[1] && !f[2])) && score == 67)
+        || (((f[0] && !f[1] && !f[2]) || (!f[0] && f[1] && !f[2]) || (!f[0] && !f[1] && f[2])) && score == 33)
+        || (!f[0] && !f[1] && !f[2] && score == 0);
+    }
+
+    function validScore4(f, score) {
+      return (f[0] && f[1] && f[2] && f[3] && score == 100)
+        || (exactlyThreeTrue4(f[0], f[1], f[2], f[3]) && score == 75)
+        || (exactlyTwoTrue4(f[0], f[1], f[2], f[3]) && score == 50)
+        || (exactlyOneTrue4(f[0], f[1], f[2], f[3]) && score == 25)
+        || (!f[0] && !f[1] && !f[2] && !f[3] && score == 0);
+    }
+
+    function validScore5(f, score) {
+      return (f[0] && f[1] && f[2] && f[3] && f[4] && score == 100)
+        || (((f[4] && exactlyThreeTrue4(f[0], f[1], f[2], f[3])) || (!f[4] && f[0] && f[1] && f[2] && f[3])) && score == 80)
+        || (((f[4] && exactlyTwoTrue4(f[0], f[1], f[2], f[3])) || (!f[4] && exactlyThreeTrue4(f[0], f[1], f[2], f[3]))) && score == 60)
+        || (((f[4] && exactlyOneTrue4(f[0], f[1], f[2], f[3])) || (!f[4] && exactlyTwoTrue4(f[0], f[1], f[2], f[3]))) && score == 40)
+        || (((f[4] && !f[0] && !f[1] && !f[2] && !f[3]) || (!f[4] && exactlyOneTrue4(f[0], f[1], f[2], f[3]))) && score == 20)
+        || (!f[0] && !f[1] && !f[2] && !f[3] && !f[4] && score == 0);
+    }
+
+    function validQuizScoreForSize(f, size, score) {
+      return (size == 3 && validScore3(f, score))
+        || (size == 4 && validScore4(f, score))
+        || (size == 5 && validScore5(f, score));
+    }
+
+    function isValidAcademyQuizState(data, stateId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'userEmail',
+        'userName',
+        'lessonId',
+        'trackId',
+        'moduleId',
+        'answers',
+        'correctFlags',
+        'score',
+        'bestScore',
+        'passed',
+        'passedOnce',
+        'attemptCount',
+        'lastAttemptAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'userEmail',
+        'userName',
+        'lessonId',
+        'trackId',
+        'moduleId',
+        'answers',
+        'correctFlags',
+        'score',
+        'bestScore',
+        'passed',
+        'passedOnce',
+        'attemptCount',
+        'lastAttemptAt',
+        'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.lessonId)
+      && isValidId(data.trackId)
+      && isValidId(data.moduleId)
+      && stateId == data.ownerId + '__' + data.lessonId
+      && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 160
+      && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+      && data.answers is list
+      && data.correctFlags is list
+      && data.score is int && data.score >= 0 && data.score <= 100
+      && data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 100
+      && data.passed is bool
+      && data.passedOnce is bool
+      && data.attemptCount is int && data.attemptCount >= 1 && data.attemptCount <= 10000
+      && data.lastAttemptAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function matchesAcademyQuizRules(data) {
+      return exists(/databases/$(database)/documents/academyQuizzes/$(data.lessonId))
+        && get(/databases/$(database)/documents/academyQuizzes/$(data.lessonId)).data.isPublished == true
+        && (
+          isAdmin()
+          || get(/databases/$(database)/documents/academyQuizzes/$(data.lessonId)).data.tier == 'gratis'
+          || isProAccount()
+        )
+        && data.answers.size() == get(/databases/$(database)/documents/academyQuizzes/$(data.lessonId)).data.questions.size()
+        && data.correctFlags.size() == get(/databases/$(database)/documents/academyQuizzes/$(data.lessonId)).data.questions.size()
+        && allQuizFlagsMatch(
+          data.answers,
+          data.correctFlags,
+          get(/databases/$(database)/documents/academyQuizzes/$(data.lessonId)).data.questions
+        )
+        && validQuizScoreForSize(
+          data.correctFlags,
+          get(/databases/$(database)/documents/academyQuizzes/$(data.lessonId)).data.questions.size(),
+          data.score
+        )
+        && data.passed == (data.score >= get(/databases/$(database)/documents/academyQuizzes/$(data.lessonId)).data.passingScore);
+    }
+
+    function isValidAcademyUserProgress(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'userEmail',
+        'userName',
+        'completedLessonIds',
+        'passedLessonIds',
+        'earnedBadgeIds',
+        'lastCompletedLessonId',
+        'lastPassedLessonId',
+        'lastEarnedBadgeId',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'userEmail',
+        'userName',
+        'completedLessonIds',
+        'passedLessonIds',
+        'earnedBadgeIds',
+        'lastCompletedLessonId',
+        'lastPassedLessonId',
+        'lastEarnedBadgeId',
+        'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.uid == userId
+      && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 160
+      && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+      && data.completedLessonIds is list && data.completedLessonIds.size() <= 200
+      && data.passedLessonIds is list && data.passedLessonIds.size() <= 200
+      && data.earnedBadgeIds is list && data.earnedBadgeIds.size() <= 100
+      && data.lastCompletedLessonId is string && data.lastCompletedLessonId.size() <= 128
+      && data.lastPassedLessonId is string && data.lastPassedLessonId.size() <= 128
+      && data.lastEarnedBadgeId is string && data.lastEarnedBadgeId.size() <= 128
+      && data.updatedAt is timestamp;
+    }
+
+    function isAccessiblePublishedLesson(lessonId) {
+      return isValidId(lessonId)
+        && exists(/databases/$(database)/documents/academyLessons/$(lessonId))
+        && get(/databases/$(database)/documents/academyLessons/$(lessonId)).data.isPublished == true
+        && (
+          isAdmin()
+          || get(/databases/$(database)/documents/academyLessons/$(lessonId)).data.tier == 'gratis'
+          || isProAccount()
+        );
+    }
+
+    function hasPassedQuizInStateAfter(userId, lessonId) {
+      return isValidId(lessonId)
+        && existsAfter(/databases/$(database)/documents/academyQuizStates/$(userId + '__' + lessonId))
+        && getAfter(/databases/$(database)/documents/academyQuizStates/$(userId + '__' + lessonId)).data.passedOnce == true;
+    }
+
+    function isBadgeUnlockedByProgress(badgeId, passedLessonIds) {
+      return isValidId(badgeId)
+        && exists(/databases/$(database)/documents/academyBadges/$(badgeId))
+        && get(/databases/$(database)/documents/academyBadges/$(badgeId)).data.isActive == true
+        && get(/databases/$(database)/documents/academyBadges/$(badgeId)).data.requiredLessonIds.size() >= 1
+        && passedLessonIds.hasAll(get(/databases/$(database)/documents/academyBadges/$(badgeId)).data.requiredLessonIds);
+    }
+
+    function isValidAcademyBadge(data, badgeId) {
+      return data.keys().hasAll([
+        'id',
+        'title',
+        'description',
+        'iconKey',
+        'trackId',
+        'moduleId',
+        'requiredLessonIds',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'title',
+        'description',
+        'iconKey',
+        'trackId',
+        'moduleId',
+        'requiredLessonIds',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == badgeId
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+      && data.description is string && data.description.size() <= 240
+      && data.iconKey is string && data.iconKey.size() <= 40
+      && data.trackId is string && data.trackId.size() <= 128
+      && data.moduleId is string && data.moduleId.size() <= 128
+      && data.requiredLessonIds is list && data.requiredLessonIds.size() >= 1 && data.requiredLessonIds.size() <= 50
+      && data.isActive is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAcademyCertificate(data, certNumber) {
+      return data.keys().hasAll([
+        'certNumber',
+        'ownerId',
+        'recipientName',
+        'recipientEmail',
+        'programType',
+        'programId',
+        'programTitle',
+        'trackTitle',
+        'issuedAt',
+        'isRevoked',
+        'disclaimerText',
+        'issuedBy'
+      ])
+      && data.keys().hasOnly([
+        'certNumber',
+        'ownerId',
+        'recipientName',
+        'recipientEmail',
+        'programType',
+        'programId',
+        'programTitle',
+        'trackTitle',
+        'issuedAt',
+        'isRevoked',
+        'disclaimerText',
+        'issuedBy'
+      ])
+      && isValidId(data.certNumber)
+      && data.certNumber == certNumber
+      && data.certNumber.size() >= 6
+      && data.certNumber.size() <= 40
+      && isValidId(data.ownerId)
+      && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 100
+      && data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 160
+      && data.programType in ['modul', 'jalur']
+      && isValidId(data.programId)
+      && data.programTitle is string && data.programTitle.size() >= 1 && data.programTitle.size() <= 140
+      && data.trackTitle is string && data.trackTitle.size() <= 140
+      && data.issuedAt is timestamp
+      && data.isRevoked is bool
+      && data.disclaimerText is string && data.disclaimerText.size() >= 10 && data.disclaimerText.size() <= 260
+      && data.issuedBy in ['system', 'admin'];
+    }
+
+    function hasCompletedProgramForCert(userId, programType, programId) {
+      return existsAfter(/databases/$(database)/documents/academyUserProgress/$(userId))
+        && (
+          (
+            programType == 'modul'
+            && exists(/databases/$(database)/documents/academyModules/$(programId))
+            && get(/databases/$(database)/documents/academyModules/$(programId)).data.isPublished == true
+            && get(/databases/$(database)/documents/academyModules/$(programId)).data.lessonIds.size() >= 1
+            && getAfter(/databases/$(database)/documents/academyUserProgress/$(userId)).data.passedLessonIds.hasAll(
+              get(/databases/$(database)/documents/academyModules/$(programId)).data.lessonIds
+            )
+          )
+          || (
+            programType == 'jalur'
+            && exists(/databases/$(database)/documents/academyTracks/$(programId))
+            && get(/databases/$(database)/documents/academyTracks/$(programId)).data.isPublished == true
+            && get(/databases/$(database)/documents/academyTracks/$(programId)).data.requiredLessonIds.size() >= 1
+            && getAfter(/databases/$(database)/documents/academyUserProgress/$(userId)).data.passedLessonIds.hasAll(
+              get(/databases/$(database)/documents/academyTracks/$(programId)).data.requiredLessonIds
+            )
+          )
+        );
+    }
+
+    // ---- Collection Rules: CuanKit Academy ----
+    match /academyTracks/{trackId} {
+      allow get: if isValidId(trackId) && (isAdmin() || existing().isPublished == true);
+      allow list: if isAdmin() || existing().isPublished == true;
+
+      allow create: if isAdmin()
+        && isValidId(trackId)
+        && isValidAcademyTrack(incoming(), trackId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(trackId)
+        && isValidAcademyTrack(incoming(), trackId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(trackId);
+    }
+
+    match /academyModules/{moduleId} {
+      allow get: if isValidId(moduleId) && (isAdmin() || existing().isPublished == true);
+      allow list: if isAdmin() || existing().isPublished == true;
+
+      allow create: if isAdmin()
+        && isValidId(moduleId)
+        && isValidAcademyModule(incoming(), moduleId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(moduleId)
+        && isValidAcademyModule(incoming(), moduleId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(moduleId);
+    }
+
+    match /academyLessons/{lessonId} {
+      allow get: if isValidId(lessonId) && (isAdmin() || existing().isPublished == true);
+      allow list: if isAdmin() || existing().isPublished == true;
+
+      allow create: if isAdmin()
+        && isValidId(lessonId)
+        && isValidAcademyLesson(incoming(), lessonId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(lessonId)
+        && isValidAcademyLesson(incoming(), lessonId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(lessonId);
+    }
+
+    match /academyLessonContents/{lessonId} {
+      allow get: if isValidId(lessonId)
+        && (
+          isAdmin()
+          || (existing().isPublished == true && (existing().tier == 'gratis' || isProAccount()))
+        );
+
+      allow list: if isAdmin()
+        || (existing().isPublished == true && (existing().tier == 'gratis' || isProAccount()));
+
+      allow create, update: if isAdmin()
+        && isValidId(lessonId)
+        && isValidAcademyLessonContent(incoming(), lessonId)
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(lessonId);
+    }
+
+    match /academyQuizzes/{lessonId} {
+      allow get: if isValidId(lessonId)
+        && (
+          isAdmin()
+          || (existing().isPublished == true && (existing().tier == 'gratis' || isProAccount()))
+        );
+
+      allow list: if isAdmin()
+        || (existing().isPublished == true && (existing().tier == 'gratis' || isProAccount()));
+
+      allow create, update: if isAdmin()
+        && isValidId(lessonId)
+        && isValidAcademyQuiz(incoming(), lessonId)
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(lessonId);
+    }
+
+    match /academyQuizStates/{stateId} {
+      allow get: if isValidId(stateId)
+        && (isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid));
+
+      allow list: if isAdmin()
+        || (isSignedIn() && existing().ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(stateId)
+        && isValidAcademyQuizState(incoming(), stateId)
+        && incoming().bestScore == incoming().score
+        && incoming().passedOnce == incoming().passed
+        && incoming().attemptCount == 1
+        && incoming().lastAttemptAt == request.time
+        && incoming().updatedAt == request.time
+        && matchesAcademyQuizRules(incoming());
+
+      allow update: if isVerifiedUser()
+        && isValidId(stateId)
+        && existing().ownerId == request.auth.uid
+        && isValidAcademyQuizState(incoming(), stateId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().lessonId == existing().lessonId
+        && incoming().attemptCount == existing().attemptCount + 1
+        && (
+          (incoming().score >= existing().bestScore && incoming().bestScore == incoming().score)
+          || (incoming().score < existing().bestScore && incoming().bestScore == existing().bestScore)
+        )
+        && incoming().passedOnce == (existing().passedOnce || incoming().passed)
+        && incoming().lastAttemptAt == request.time
+        && incoming().updatedAt == request.time
+        && matchesAcademyQuizRules(incoming());
+
+      allow delete: if isAdmin() && isValidId(stateId);
+    }
+
+    match /academyUserProgress/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isValidAcademyUserProgress(incoming(), userId)
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && userId == request.auth.uid
+            && incoming().completedLessonIds.size() <= 1
+            && incoming().passedLessonIds.size() <= 1
+            && incoming().earnedBadgeIds.size() <= 1
+            && (
+              incoming().completedLessonIds.size() == 0
+              || (
+                incoming().lastCompletedLessonId == incoming().completedLessonIds[0]
+                && isAccessiblePublishedLesson(incoming().lastCompletedLessonId)
+              )
+            )
+            && (
+              incoming().passedLessonIds.size() == 0
+              || (
+                incoming().lastPassedLessonId == incoming().passedLessonIds[0]
+                && hasPassedQuizInStateAfter(userId, incoming().lastPassedLessonId)
+              )
+            )
+            && (
+              incoming().earnedBadgeIds.size() == 0
+              || (
+                incoming().lastEarnedBadgeId == incoming().earnedBadgeIds[0]
+                && isBadgeUnlockedByProgress(incoming().lastEarnedBadgeId, incoming().passedLessonIds)
+              )
+            )
+          )
+        );
+
+      allow update: if isValidId(userId)
+        && isValidAcademyUserProgress(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && userId == request.auth.uid
+            && incoming().completedLessonIds.hasAll(existing().completedLessonIds)
+            && incoming().completedLessonIds.size() <= existing().completedLessonIds.size() + 1
+            && (
+              incoming().completedLessonIds.size() == existing().completedLessonIds.size()
+              || (
+                incoming().lastCompletedLessonId != ''
+                && incoming().completedLessonIds.hasAll([incoming().lastCompletedLessonId])
+                && isAccessiblePublishedLesson(incoming().lastCompletedLessonId)
+              )
+            )
+            && incoming().passedLessonIds.hasAll(existing().passedLessonIds)
+            && incoming().passedLessonIds.size() <= existing().passedLessonIds.size() + 1
+            && (
+              incoming().passedLessonIds.size() == existing().passedLessonIds.size()
+              || (
+                incoming().lastPassedLessonId != ''
+                && incoming().passedLessonIds.hasAll([incoming().lastPassedLessonId])
+                && hasPassedQuizInStateAfter(userId, incoming().lastPassedLessonId)
+              )
+            )
+            && incoming().earnedBadgeIds.hasAll(existing().earnedBadgeIds)
+            && incoming().earnedBadgeIds.size() <= existing().earnedBadgeIds.size() + 1
+            && (
+              incoming().earnedBadgeIds.size() == existing().earnedBadgeIds.size()
+              || (
+                incoming().lastEarnedBadgeId != ''
+                && incoming().earnedBadgeIds.hasAll([incoming().lastEarnedBadgeId])
+                && isBadgeUnlockedByProgress(incoming().lastEarnedBadgeId, incoming().passedLessonIds)
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /academyBadges/{badgeId} {
+      allow get: if isValidId(badgeId) && (isAdmin() || existing().isActive == true);
+      allow list: if isAdmin() || existing().isActive == true;
+
+      allow create: if isAdmin()
+        && isValidId(badgeId)
+        && isValidAcademyBadge(incoming(), badgeId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(badgeId)
+        && isValidAcademyBadge(incoming(), badgeId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(badgeId);
+    }
+
+    match /academyCertificates/{certNumber} {
+      allow get: if isValidId(certNumber);
+      allow list: if isAdmin()
+        || (isSignedIn() && existing().ownerId == request.auth.uid);
+
+      allow create: if isValidId(certNumber)
+        && isValidAcademyCertificate(incoming(), certNumber)
+        && incoming().issuedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && incoming().ownerId == request.auth.uid
+            && incoming().isRevoked == false
+            && incoming().issuedBy == 'system'
+            && hasCompletedProgramForCert(request.auth.uid, incoming().programType, incoming().programId)
+          )
+        );
+
+      allow update: if isAdmin()
+        && isValidId(certNumber)
+        && isValidAcademyCertificate(incoming(), certNumber)
+        && incoming().certNumber == existing().certNumber
+        && incoming().ownerId == existing().ownerId
+        && incoming().issuedAt == existing().issuedAt;
+
+      allow delete: if isAdmin() && isValidId(certNumber);
+    }
+
+    // ---- Validation Blueprint: BusinessProfile & BusinessProduct ----
+    function isValidBusinessProfile(data, businessId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'name',
+        'category',
+        'description',
+        'address',
+        'phone',
+        'logoData',
+        'startedAt',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'name',
+        'category',
+        'description',
+        'address',
+        'phone',
+        'logoData',
+        'startedAt',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == businessId
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.name is string
+      && data.name.size() >= 1
+      && data.name.size() <= 120
+      && data.category is string
+      && data.category.size() >= 1
+      && data.category.size() <= 60
+      && data.description is string
+      && data.description.size() <= 300
+      && data.address is string
+      && data.address.size() <= 240
+      && data.phone is string
+      && data.phone.size() <= 32
+      && isValidImageDataUrl(data.logoData, 120000)
+      && data.startedAt is string
+      && (data.startedAt == '' || (data.startedAt.size() == 10 && data.startedAt.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+      && data.isActive is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isEditBusinessEntityAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'name',
+        'category',
+        'description',
+        'address',
+        'phone',
+        'logoData',
+        'startedAt',
+        'isActive',
+        'updatedAt'
+      ]);
+    }
+
+    function isValidBusinessProduct(data, productId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'businessId',
+        'name',
+        'sku',
+        'category',
+        'unit',
+        'hpp',
+        'sellPrice',
+        'description',
+        'imageData',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'businessId',
+        'name',
+        'sku',
+        'category',
+        'unit',
+        'hpp',
+        'sellPrice',
+        'description',
+        'imageData',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == productId
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.businessId)
+      && data.name is string
+      && data.name.size() >= 1
+      && data.name.size() <= 120
+      && data.sku is string
+      && data.sku.size() <= 40
+      && data.category is string
+      && data.category.size() <= 50
+      && data.unit is string
+      && data.unit.size() >= 1
+      && data.unit.size() <= 24
+      && data.hpp is number
+      && data.hpp >= 0
+      && data.hpp <= 1000000000
+      && data.sellPrice is number
+      && data.sellPrice >= 0
+      && data.sellPrice <= 1000000000
+      && data.description is string
+      && data.description.size() <= 400
+      && isValidImageDataUrl(data.imageData, 160000)
+      && data.isActive is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isEditBusinessProductAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'name',
+        'sku',
+        'category',
+        'unit',
+        'hpp',
+        'sellPrice',
+        'description',
+        'imageData',
+        'isActive',
+        'updatedAt'
+      ]);
+    }
+
+    // ---- Collection Rules: /businesses/{businessId} ----
+    match /businesses/{businessId} {
+      allow get: if isValidId(businessId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(businessId)
+        && isValidBusinessProfile(incoming(), businessId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(businessId)
+        && isValidBusinessProfile(incoming(), businessId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isEditBusinessEntityAction();
+
+      allow delete: if isValidId(businessId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---- Collection Rules: /businessProducts/{productId} ----
+    match /businessProducts/{productId} {
+      allow get: if isValidId(productId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(productId)
+        && isValidBusinessProduct(incoming(), productId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/businesses/$(incoming().businessId))
+        && get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerifiedUser()
+        && isValidId(productId)
+        && isValidBusinessProduct(incoming(), productId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().businessId == existing().businessId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isEditBusinessProductAction()
+        && exists(/databases/$(database)/documents/businesses/$(existing().businessId))
+        && get(/databases/$(database)/documents/businesses/$(existing().businessId)).data.ownerId == request.auth.uid;
+
+      allow delete: if isValidId(productId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---- Validation Blueprint & Rules: /migrationLogs/{logId} ----
+    function isValidMigrationLog(data, logId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'targetBusinessId',
+        'targetBusinessName',
+        'mode',
+        'collectionsMigrated',
+        'totalUpdated',
+        'status',
+        'note',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'targetBusinessId',
+        'targetBusinessName',
+        'mode',
+        'collectionsMigrated',
+        'totalUpdated',
+        'status',
+        'note',
+        'createdAt'
+      ])
+      && isValidId(data.id)
+      && data.id == logId
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.targetBusinessId)
+      && data.targetBusinessName is string
+      && data.targetBusinessName.size() >= 1
+      && data.targetBusinessName.size() <= 120
+      && data.mode in ['auto_single', 'manual_multi']
+      && data.collectionsMigrated is list
+      && data.collectionsMigrated.size() <= 20
+      && data.totalUpdated is int
+      && data.totalUpdated >= 0
+      && data.totalUpdated <= 50000
+      && data.status in ['completed', 'partial', 'skipped']
+      && data.note is string
+      && data.note.size() <= 300
+      && data.createdAt is timestamp;
+    }
+
+    match /migrationLogs/{logId} {
+      allow get: if isValidId(logId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidMigrationLog(incoming(), logId)
+        && isOwnedBusiness(incoming().targetBusinessId)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if false;
     }
   }
 }

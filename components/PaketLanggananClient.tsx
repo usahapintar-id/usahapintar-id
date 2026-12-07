@@ -17,6 +17,7 @@ import {
   LogIn,
   LogOut,
   Mail,
+  Package,
   Save,
   ShieldCheck,
   Trash2,
@@ -61,6 +62,7 @@ export default function PaketLanggananClient() {
   const {
     user,
     profile,
+    activeBusiness,
     effectivePlan,
     subscriptionInfo,
     isAdmin,
@@ -197,6 +199,14 @@ export default function PaketLanggananClient() {
     setBackupStatus(null);
     try {
       if (user && user.emailVerified) {
+        if (!activeBusiness?.id) {
+          setBackupStatus({
+            tipe: "error",
+            teks: "Pilih atau buat profil usaha aktif di halaman Profil Usaha terlebih dahulu sebelum mengunduh backup data cloud.",
+          });
+          return;
+        }
+        const activeBizId = activeBusiness.id;
         const [
           txSnap,
           invSnap,
@@ -208,22 +218,27 @@ export default function PaketLanggananClient() {
           storeSnap,
           prodSnap,
         ] = await Promise.all([
-          getDocs(query(collection(db, "transactions"), where("ownerId", "==", user.uid), limit(500))),
-          getDocs(query(collection(db, "invoices"), where("ownerId", "==", user.uid), limit(500))),
-          getDocs(query(collection(db, "inventory"), where("ownerId", "==", user.uid), limit(500))),
-          getDocs(query(collection(db, "stockLogs"), where("ownerId", "==", user.uid), limit(500))),
-          getDocs(query(collection(db, "debts"), where("ownerId", "==", user.uid), limit(500))),
-          getDocs(query(collection(db, "debtPayments"), where("ownerId", "==", user.uid), limit(500))),
-          getDocs(query(collection(db, "productionRecipes"), where("ownerId", "==", user.uid), limit(200))),
-          getDocs(query(collection(db, "catalogStores"), where("ownerId", "==", user.uid), limit(5))),
-          getDocs(query(collection(db, "catalogProducts"), where("ownerId", "==", user.uid), limit(300))),
+          getDocs(query(collection(db, "transactions"), where("ownerId", "==", user.uid), where("businessId", "==", activeBizId), limit(500))),
+          getDocs(query(collection(db, "invoices"), where("ownerId", "==", user.uid), where("businessId", "==", activeBizId), limit(500))),
+          getDocs(query(collection(db, "inventory"), where("ownerId", "==", user.uid), where("businessId", "==", activeBizId), limit(500))),
+          getDocs(query(collection(db, "stockLogs"), where("ownerId", "==", user.uid), where("businessId", "==", activeBizId), limit(500))),
+          getDocs(query(collection(db, "debts"), where("ownerId", "==", user.uid), where("businessId", "==", activeBizId), limit(500))),
+          getDocs(query(collection(db, "debtPayments"), where("ownerId", "==", user.uid), where("businessId", "==", activeBizId), limit(500))),
+          getDocs(query(collection(db, "productionRecipes"), where("ownerId", "==", user.uid), where("businessId", "==", activeBizId), limit(200))),
+          getDocs(query(collection(db, "catalogStores"), where("ownerId", "==", user.uid), where("businessId", "==", activeBizId), limit(5))),
+          getDocs(query(collection(db, "catalogProducts"), where("ownerId", "==", user.uid), where("businessId", "==", activeBizId), limit(300))),
         ]);
 
         const firstStore = storeSnap.docs[0];
         const snapshot = buatSnapshotBackupUsaha({
           sumberData: "cloud",
-          namaUsaha: profile?.businessName || profile?.displayName || "Usaha UMKM",
+          namaUsaha: activeBusiness.name || profile?.businessName || profile?.displayName || "Usaha UMKM",
           email: user.email || "",
+          usahaAktif: {
+            id: activeBusiness.id,
+            name: activeBusiness.name,
+            category: activeBusiness.category,
+          },
           transaksiKas: txSnap.docs.map((d) => ({
             id: d.id,
             ...(d.data() as Omit<CashTransactionRecord, "id">),
@@ -266,7 +281,7 @@ export default function PaketLanggananClient() {
         const namaFile = unduhFileBackupJSON(snapshot);
         setBackupStatus({
           tipe: "sukses",
-          teks: `File backup ${namaFile} berhasil diunduh (${snapshot.ringkasan.transaksiKas} kas, ${snapshot.ringkasan.nota} nota, ${snapshot.ringkasan.barangStok} stok, ${snapshot.ringkasan.katalogProduk} produk katalog).`,
+          teks: `File backup ${namaFile} untuk usaha "${activeBusiness.name}" berhasil diunduh (${snapshot.ringkasan.transaksiKas} kas, ${snapshot.ringkasan.nota} nota, ${snapshot.ringkasan.barangStok} stok, ${snapshot.ringkasan.katalogProduk} produk katalog).`,
         });
       } else {
         const lokalStok = bacaStokLokal();
@@ -417,6 +432,48 @@ export default function PaketLanggananClient() {
                   <span>Keluar</span>
                 </button>
               </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Link
+                href="/profil-usaha"
+                className="flex items-center justify-between rounded-xl border border-forest/25 bg-forest-soft/50 px-4 py-3 transition hover:border-forest hover:bg-forest-soft"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest text-white">
+                    <Building2 className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-body text-xs font-semibold text-ink">
+                      Kelola Multi-Usaha
+                    </p>
+                    <p className="truncate font-body text-[11px] text-muted">
+                      Buat, ubah &amp; pindah usaha aktif
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-forest" />
+              </Link>
+
+              <Link
+                href="/produk"
+                className="flex items-center justify-between rounded-xl border border-ink/15 bg-paper px-4 py-3 transition hover:border-forest/40"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest-soft text-forest">
+                    <Package className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-body text-xs font-semibold text-ink">
+                      Pusat Data Produk
+                    </p>
+                    <p className="truncate font-body text-[11px] text-muted">
+                      Master produk, HPP &amp; harga jual
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-muted" />
+              </Link>
             </div>
 
             <form onSubmit={handleSimpanProfil} className="space-y-5">
@@ -835,7 +892,8 @@ export default function PaketLanggananClient() {
               Backup Seluruh Data Usaha (.JSON)
             </h3>
             <p className="mt-1 font-body text-xs leading-relaxed text-muted">
-              Simpan salinan lengkap buku kas, nota, daftar stok, mutasi, utang-piutang, resep produksi, dan catatan usaha ke perangkat Anda.
+              Simpan salinan lengkap buku kas, nota, daftar stok, mutasi, utang-piutang, resep produksi, dan katalog digital
+              {activeBusiness ? ` khusus untuk usaha aktif "${activeBusiness.name}"` : ""} ke perangkat Anda.
             </p>
           </div>
 

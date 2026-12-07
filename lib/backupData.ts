@@ -15,6 +15,11 @@ export interface BackupDataPayload {
   pemilik: {
     namaUsaha: string;
     email: string;
+    usahaAktif?: {
+      id: string;
+      name: string;
+      category: string;
+    } | null;
   };
   ringkasan: {
     transaksiKas: number;
@@ -46,6 +51,11 @@ export function buatSnapshotBackupUsaha(params: {
   sumberData: "cloud" | "lokal";
   namaUsaha: string;
   email: string;
+  usahaAktif?: {
+    id: string;
+    name: string;
+    category: string;
+  } | null;
   transaksiKas: CashTransactionRecord[];
   nota: InvoiceRecord[];
   barangStok: InventoryItemRecord[];
@@ -66,6 +76,7 @@ export function buatSnapshotBackupUsaha(params: {
     pemilik: {
       namaUsaha: params.namaUsaha || "Usaha UMKM",
       email: params.email || "",
+      ...(params.usahaAktif !== undefined ? { usahaAktif: params.usahaAktif } : {}),
     },
     ringkasan: {
       transaksiKas: params.transaksiKas.length,

@@ -7,6 +7,7 @@ import {
   BarChart3,
   BookOpen,
   Boxes,
+  Building2,
   Calculator,
   Compass,
   FileSpreadsheet,
@@ -14,11 +15,13 @@ import {
   HandCoins,
   Home,
   LayoutGrid,
+  Package,
   Receipt,
   Store,
   User,
   Wallet,
 } from "lucide-react";
+import PemilihUsahaAktif from "@/components/PemilihUsahaAktif";
 
 const navUtama = [
   { href: "/", label: "Beranda", icon: Home, match: (p: string) => p === "/" },
@@ -44,7 +47,8 @@ const navUtama = [
     href: "/paket",
     label: "Profil",
     icon: User,
-    match: (p: string) => p.startsWith("/paket") || p.startsWith("/profil"),
+    match: (p: string) =>
+      p.startsWith("/paket") || p === "/profil" || p.startsWith("/profil/"),
   },
 ];
 
@@ -56,6 +60,8 @@ const fiturUtama = [
 ];
 
 const menuTambahan = [
+  { href: "/profil-usaha", label: "Profil Usaha", icon: Building2 },
+  { href: "/produk", label: "Data Produk", icon: Package },
   { href: "/stok", label: "Stok Barang", icon: Boxes },
   { href: "/utang-piutang", label: "Utang Piutang", icon: HandCoins },
   { href: "/katalog", label: "Katalog Digital", icon: Store },
@@ -88,6 +94,7 @@ export default function AppSidebar() {
 
       {/* Menu Utama + Tools */}
       <div className="flex-1 overflow-y-auto px-3 py-4">
+        <PemilihUsahaAktif variant="sidebar" />
         <div className="space-y-1">
           {navUtama.map((item) => {
             const active = item.match(pathname);
