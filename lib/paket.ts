@@ -8,6 +8,20 @@
 export type PaketTier = "gratis" | "premium";
 export type StatusLangganan = "none" | "active" | "expired";
 
+export function sanitasiImageDataUrl(
+  dataUrl?: string | null,
+  maxLen = 120000
+): string {
+  if (typeof dataUrl !== "string") return "";
+  const trimmed = dataUrl.trim();
+  if (!trimmed) return "";
+  if (trimmed.length > maxLen) return "";
+  if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) {
+    return "";
+  }
+  return trimmed;
+}
+
 export interface TimestampLike {
   toMillis?: () => number;
   seconds?: number;
@@ -71,8 +85,6 @@ export function evaluasiStatusLangganan(
     profile?.subscriptionStatus === "expired" ||
     profile?.subscriptionStatus === "none"
       ? profile.subscriptionStatus
-      : rawPlan === "premium"
-      ? "active"
       : "none";
 
   if (rawPlan !== "premium") {
@@ -101,7 +113,20 @@ export function evaluasiStatusLangganan(
     };
   }
 
-  if (endAtMs !== null && endAtMs <= nowMs) {
+  if (endAtMs === null) {
+    return {
+      effectivePlan: "gratis",
+      rawPlan,
+      subscriptionStatus: "none",
+      isProActive: false,
+      isExpired: false,
+      startAtMs,
+      endAtMs: null,
+      sisaHari: 0,
+    };
+  }
+
+  if (endAtMs <= nowMs) {
     return {
       effectivePlan: "gratis",
       rawPlan,
@@ -114,10 +139,10 @@ export function evaluasiStatusLangganan(
     };
   }
 
-  const sisaHari =
-    endAtMs !== null
-      ? Math.max(1, Math.ceil((endAtMs - nowMs) / (24 * 60 * 60 * 1000)))
-      : null;
+  const sisaHari = Math.max(
+    1,
+    Math.ceil((endAtMs - nowMs) / (24 * 60 * 60 * 1000))
+  );
 
   return {
     effectivePlan: "premium",

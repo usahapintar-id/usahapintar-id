@@ -10,6 +10,7 @@ import {
   Calculator,
   Compass,
   FileSpreadsheet,
+  GraduationCap,
   HandCoins,
   Home,
   LayoutGrid,
@@ -26,6 +27,12 @@ const navUtama = [
     label: "Tools",
     icon: LayoutGrid,
     match: (p: string) => p.startsWith("/alat"),
+  },
+  {
+    href: "/academy",
+    label: "Academy",
+    icon: GraduationCap,
+    match: (p: string) => p.startsWith("/academy") || p.startsWith("/admin/academy"),
   },
   {
     href: "/laporan",

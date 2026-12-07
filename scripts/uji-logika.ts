@@ -13,8 +13,21 @@ import {
   HARGA_PREMIUM_BULANAN,
   HARGA_PREMIUM_TAHUNAN,
   hitungStatusKuotaNota,
+  sanitasiImageDataUrl,
 } from "../lib/paket";
+import { hitungJadwalLanggananAdmin } from "../lib/adminLangganan";
 import { DAFTAR_PRODUK_DIGITAL } from "../lib/produkDigital";
+import {
+  BATAS_LULUS_KUIS,
+  bolehAksesMateri,
+  buatNomorSertifikat,
+  DISCLAIMER_SERTIFIKAT_RESMI,
+  evaluasiBadgeTerbuka,
+  hitungProgresJalur,
+  hitungProgresModul,
+  nilaiKuisAcademy,
+} from "../lib/academy";
+import { KURIKULUM_AWAL_CUANKIT } from "../lib/academyCurriculum";
 
 // localStorage tiruan supaya lib/usahaSaya bisa diuji di Node
 const gudang: Record<string, string> = {};
@@ -273,6 +286,156 @@ ok(
     ["components/NotificationBell.tsx", "components/Header.tsx", "components/BerandaDashboard.tsx", "components/AuthAkunPanel.tsx", "components/GeneratorNota.tsx", "components/PaketLanggananClient.tsx"].every((f) => baca(f).includes("effectivePlan")) &&
     existsSync("lib/adminLangganan.ts") &&
     existsSync("components/AdminLanggananPanel.tsx")
+);
+
+// ---- Audit Keamanan & Operasional: Strict Expiry, Perpanjangan Pro Admin, Sanitasi Gambar ----
+const evalTanpaEndAt = evaluasiStatusLangganan({ plan: "premium", subscriptionStatus: "active", subscriptionStartAt: new Date(sekarangMs - 86_400_000), subscriptionEndAt: null }, sekarangMs);
+const evalTanpaStatus = evaluasiStatusLangganan({ plan: "premium", subscriptionEndAt: new Date(sekarangMs + 5 * 86_400_000) }, sekarangMs);
+ok(
+  "Keamanan langganan: plan premium tanpa subscriptionEndAt atau status active tidak dianggap Pro",
+  !evalTanpaEndAt.isProActive &&
+    evalTanpaEndAt.effectivePlan === "gratis" &&
+    !evalTanpaStatus.isProActive &&
+    evalTanpaStatus.effectivePlan === "gratis"
+);
+
+const awalAktif = new Date(sekarangMs - 5 * 86_400_000);
+const akhirAktif = new Date(sekarangMs + 10 * 86_400_000);
+const jadwalPerpanjang = hitungJadwalLanggananAdmin({
+  profilSekarang: {
+    plan: "premium",
+    subscriptionStatus: "active",
+    subscriptionStartAt: awalAktif,
+    subscriptionEndAt: akhirAktif,
+  },
+  durasiHari: 30,
+  mode: "perpanjang",
+  now: new Date(sekarangMs),
+});
+ok(
+  "Admin perpanjang Pro aktif menambahkan +30 hari di atas sisa 10 hari (= +40 hari dari sekarang)",
+  jadwalPerpanjang.diperpanjangDariAktif &&
+    jadwalPerpanjang.startAt.getTime() === awalAktif.getTime() &&
+    jadwalPerpanjang.endAt.getTime() === akhirAktif.getTime() + 30 * 86_400_000
+);
+
+const jadwalBaru = hitungJadwalLanggananAdmin({
+  profilSekarang: {
+    plan: "gratis",
+    subscriptionStatus: "expired",
+    subscriptionStartAt: awalAktif,
+    subscriptionEndAt: new Date(sekarangMs - 1000),
+  },
+  durasiHari: 30,
+  mode: "perpanjang",
+  now: new Date(sekarangMs),
+});
+ok(
+  "Admin aktivasi Pro untuk akun Gratis/kedaluwarsa dimulai dari waktu sekarang",
+  !jadwalBaru.diperpanjangDariAktif &&
+    jadwalBaru.startAt.getTime() === sekarangMs &&
+    jadwalBaru.endAt.getTime() === sekarangMs + 30 * 86_400_000
+);
+
+ok(
+  "Sanitasi gambar data-URL menerima raster PNG/JPEG/WebP dan menolak SVG/script",
+  sanitasiImageDataUrl("data:image/jpeg;base64,/9j/4AAQ", 120000) === "data:image/jpeg;base64,/9j/4AAQ" &&
+    sanitasiImageDataUrl("data:image/svg+xml;base64,PHN2Zz4=", 120000) === "" &&
+    sanitasiImageDataUrl("javascript:alert(1)", 120000) === "" &&
+    sanitasiImageDataUrl("", 120000) === ""
+);
+
+ok(
+  "Firestore rules menegakkan isEffectivePro ketat, isValidImageDataUrl, dan validasi waktu akhir admin",
+  rulesSrc.includes("'subscriptionEndAt' in userData") &&
+    rulesSrc.includes("userData.subscriptionEndAt is timestamp") &&
+    rulesSrc.includes("userData.subscriptionEndAt > request.time") &&
+    rulesSrc.includes("function isValidImageDataUrl(val, maxLen)") &&
+    rulesSrc.includes("incoming().subscriptionEndAt > request.time") &&
+    rulesSrc.includes("request.auth.token.email.lower() == 'cuantrick@gmail.com'")
+);
+
+// ---- CuanKit Academy: Kurikulum, Akses Gratis/Pro/Admin, Kuis >= 70, Progres, Badge & Sertifikat ----
+ok(
+  "Kurikulum awal CuanKit Academy memuat 2 jalur (Mulai Usaha & Kembangkan Usaha), 4 modul, 14 materi, 14 isi & kuis, dan 4 badge",
+  KURIKULUM_AWAL_CUANKIT.tracks.length === 2 &&
+    KURIKULUM_AWAL_CUANKIT.tracks[0].title === "Mulai Usaha" &&
+    KURIKULUM_AWAL_CUANKIT.tracks[1].title === "Kembangkan Usaha" &&
+    KURIKULUM_AWAL_CUANKIT.modules.length === 4 &&
+    KURIKULUM_AWAL_CUANKIT.lessons.length === 14 &&
+    KURIKULUM_AWAL_CUANKIT.contents.length === 14 &&
+    KURIKULUM_AWAL_CUANKIT.quizzes.length === 14 &&
+    KURIKULUM_AWAL_CUANKIT.badges.length === 4
+);
+
+ok(
+  "Semua 14 materi Academy terhubung rapi dan mengintegrasikan 6 tools utama CuanKit",
+  ["/kalkulator-hpp#kalkulator", "/analisis-usaha", "/generator-nota", "/buku-kas", "/stok", "/katalog"].every(
+    (href) => KURIKULUM_AWAL_CUANKIT.lessons.some((l) => l.toolHref === href)
+  ) &&
+    KURIKULUM_AWAL_CUANKIT.lessons.every((l) => l.durationMinutes >= 3 && l.durationMinutes <= 5) &&
+    KURIKULUM_AWAL_CUANKIT.quizzes.every((q) => q.questions.length === 4 && q.passingScore === BATAS_LULUS_KUIS)
+);
+
+ok(
+  "Hak akses Academy: Gratis hanya membuka materi dasar, Pro membuka semua, Admin membuka semua",
+  bolehAksesMateri("gratis", "gratis", false) &&
+    !bolehAksesMateri("pro", "gratis", false) &&
+    bolehAksesMateri("gratis", "premium", false) &&
+    bolehAksesMateri("pro", "premium", false) &&
+    bolehAksesMateri("pro", "gratis", true)
+);
+
+const sampleQuiz = KURIKULUM_AWAL_CUANKIT.quizzes[0].questions;
+const jawabanBenarSemua = sampleQuiz.map((q) => q.correctIndex);
+const jawabanTigaBenar = sampleQuiz.map((q, idx) => (idx === 0 ? (q.correctIndex + 1) % 4 : q.correctIndex));
+const jawabanDuaBenar = sampleQuiz.map((q, idx) => (idx < 2 ? (q.correctIndex + 1) % 4 : q.correctIndex));
+ok(
+  "Penilaian kuis Academy: >= 70 lulus (100% dan 75%), < 70 belum lulus (50%)",
+  nilaiKuisAcademy(sampleQuiz, jawabanBenarSemua).score === 100 &&
+    nilaiKuisAcademy(sampleQuiz, jawabanBenarSemua).passed &&
+    nilaiKuisAcademy(sampleQuiz, jawabanTigaBenar).score === 75 &&
+    nilaiKuisAcademy(sampleQuiz, jawabanTigaBenar).passed &&
+    nilaiKuisAcademy(sampleQuiz, jawabanDuaBenar).score === 50 &&
+    !nilaiKuisAcademy(sampleQuiz, jawabanDuaBenar).passed
+);
+
+const mod1 = KURIKULUM_AWAL_CUANKIT.modules[0];
+const track1 = KURIKULUM_AWAL_CUANKIT.tracks[0];
+const progModSebagian = hitungProgresModul(mod1, mod1.lessonIds.slice(0, 2));
+const progModPenuh = hitungProgresModul(mod1, mod1.lessonIds);
+const progTrackPenuh = hitungProgresJalur(track1, track1.requiredLessonIds);
+const badgeTerbuka = evaluasiBadgeTerbuka(
+  KURIKULUM_AWAL_CUANKIT.badges.map((b) => ({ ...b })),
+  mod1.lessonIds,
+  []
+);
+ok(
+  "Progres modul, jalur, badge otomatis, dan nomor sertifikat terverifikasi",
+  progModSebagian.persen === 50 &&
+    !progModSebagian.lulusSemua &&
+    progModPenuh.persen === 100 &&
+    progModPenuh.lulusSemua &&
+    progTrackPenuh.persen === 100 &&
+    progTrackPenuh.lulusSemua &&
+    badgeTerbuka.some((b) => b.id === "badge-perintis-fondasi") &&
+    /^CKA-[JM]-[A-Z0-9]{10}$/.test(buatNomorSertifikat("user123", "jalur", "mulai-usaha")) &&
+    DISCLAIMER_SERTIFIKAT_RESMI.includes("bukan sertifikasi kompetensi resmi")
+);
+
+ok(
+  "Rute Academy, navigasi utama, halaman admin Academy, dan aturan Firestore Academy terpasang lengkap",
+  ["app/academy/page.tsx", "app/academy/belajar/[lessonId]/page.tsx", "app/academy/sertifikat/[certNumber]/page.tsx", "app/admin/academy/page.tsx"].every(
+    (f) => existsSync(f) && baca(f).includes("denganOG(")
+  ) &&
+    baca("components/AppSidebar.tsx").includes('"/academy"') &&
+    baca("components/MobileNav.tsx").includes('"/academy"') &&
+    rulesSrc.includes("match /academyLessonContents/{lessonId}") &&
+    rulesSrc.includes("match /academyQuizzes/{lessonId}") &&
+    rulesSrc.includes("match /academyQuizStates/{stateId}") &&
+    rulesSrc.includes("match /academyUserProgress/{userId}") &&
+    rulesSrc.includes("match /academyCertificates/{certNumber}") &&
+    rulesSrc.includes("matchesAcademyQuizRules(incoming())")
 );
 
 console.log(gagal === 0 ? "\nSEMUA TES LULUS" : `\n${gagal} TES GAGAL`);

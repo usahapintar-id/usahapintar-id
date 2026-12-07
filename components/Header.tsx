@@ -9,6 +9,8 @@ import NotificationBell from "@/components/NotificationBell";
 import UserAvatar from "@/components/UserAvatar";
 
 const JUDUL_HALAMAN: Array<{ prefix: string; title: string }> = [
+  { prefix: "/academy", title: "CuanKit Academy" },
+  { prefix: "/admin/academy", title: "Admin Academy" },
   { prefix: "/alat", title: "Semua Tools" },
   { prefix: "/laporan", title: "Laporan Usaha" },
   { prefix: "/paket", title: "Profil & Paket" },

@@ -1,14 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, RefreshCw, Search, Shield, UserCheck, XCircle } from "lucide-react";
+import Link from "next/link";
+import { CheckCircle2, GraduationCap, RefreshCw, Search, Shield, UserCheck, XCircle } from "lucide-react";
 import { useFirebaseAuth, type UserProfileData } from "@/components/FirebaseProvider";
 import {
   aktifkanProManualAdmin,
   ambilDaftarPenggunaTerbaruAdmin,
   ambilRiwayatAktivasiAdmin,
   cariPenggunaUntukAdmin,
+  hitungJadwalLanggananAdmin,
   nonaktifkanProManualAdmin,
+  type ModeAktivasiAdmin,
   type SubscriptionLogRecord,
 } from "@/lib/adminLangganan";
 import { evaluasiStatusLangganan, formatTanggalLanggananID } from "@/lib/paket";
@@ -22,6 +25,7 @@ export default function AdminLanggananPanel() {
   const [loading, setLoading] = useState(false);
   const [dipilih, setDipilih] = useState<UserProfileData | null>(null);
   const [durasiHari, setDurasiHari] = useState(30);
+  const [modeAktivasi, setModeAktivasi] = useState<ModeAktivasiAdmin>("perpanjang");
   const [catatanBayar, setCatatanBayar] = useState("");
   const [busyAksi, setBusyAksi] = useState(false);
   const [pesan, setPesan] = useState<{
@@ -60,6 +64,15 @@ export default function AdminLanggananPanel() {
 
   if (!isAdmin || !user) return null;
 
+  const infoDipilih = dipilih ? evaluasiStatusLangganan(dipilih) : null;
+  const jadwalPratinjau = dipilih
+    ? hitungJadwalLanggananAdmin({
+        profilSekarang: dipilih,
+        durasiHari,
+        mode: modeAktivasi,
+      })
+    : null;
+
   async function handleCari(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -83,20 +96,25 @@ export default function AdminLanggananPanel() {
     setBusyAksi(true);
     setPesan(null);
     try {
-      const { endAt } = await aktifkanProManualAdmin({
+      const { endAt, diperpanjangDariAktif } = await aktifkanProManualAdmin({
         targetUid: dipilih.uid,
         targetEmail: dipilih.email,
         durasiHari,
         paymentNote: catatanBayar,
         adminUid: user.uid,
-        adminEmail: user.email || "admin@cuankit.id",
+        adminEmail: user.email || "cuantrick@gmail.com",
+        mode: modeAktivasi,
       });
       setCatatanBayar("");
       setPesan({
         tipe: "sukses",
-        teks: `CuanKit Pro untuk ${dipilih.email} aktif hingga ${formatTanggalLanggananID(
-          endAt.getTime()
-        )}.`,
+        teks: diperpanjangDariAktif
+          ? `CuanKit Pro untuk ${dipilih.email} diperpanjang +${durasiHari} hari hingga ${formatTanggalLanggananID(
+              endAt.getTime()
+            )}.`
+          : `CuanKit Pro untuk ${dipilih.email} aktif hingga ${formatTanggalLanggananID(
+              endAt.getTime()
+            )}.`,
       });
       await muatAwal();
     } catch (err) {
@@ -123,7 +141,7 @@ export default function AdminLanggananPanel() {
         statusAkhir: "expired",
         paymentNote: catatanBayar || "Masa langganan Pro diakhiri oleh admin",
         adminUid: user.uid,
-        adminEmail: user.email || "admin@cuankit.id",
+        adminEmail: user.email || "cuantrick@gmail.com",
       });
       setCatatanBayar("");
       setPesan({
@@ -163,15 +181,25 @@ export default function AdminLanggananPanel() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void muatAwal()}
-          disabled={loading}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-ink/15 bg-paper px-3 font-body text-xs font-semibold text-ink transition hover:border-forest/40 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>Muat Ulang</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/academy"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-forest/30 bg-forest-soft px-3 font-body text-xs font-semibold text-forest-dark transition hover:bg-forest hover:text-white"
+          >
+            <GraduationCap className="h-3.5 w-3.5" />
+            <span>Admin Academy</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => void muatAwal()}
+            disabled={loading}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-ink/15 bg-paper px-3 font-body text-xs font-semibold text-ink transition hover:border-forest/40 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span>Muat Ulang</span>
+          </button>
+        </div>
       </div>
 
       <form onSubmit={handleCari} className="mt-4 flex flex-col gap-2.5 sm:flex-row">
@@ -273,8 +301,47 @@ export default function AdminLanggananPanel() {
                   <p className="mt-0.5 font-mono text-[11px] text-muted">
                     UID: {dipilih.uid}
                   </p>
+                  {infoDipilih && (
+                    <p className="mt-1 font-body text-[11px] text-ink">
+                      Status saat ini:{" "}
+                      <span className="font-mono font-semibold text-forest-dark">
+                        {infoDipilih.isProActive
+                          ? `Pro aktif s/d ${formatTanggalLanggananID(infoDipilih.endAtMs)} (${infoDipilih.sisaHari ?? 0} hr)`
+                          : infoDipilih.isExpired
+                          ? "Kedaluwarsa (Gratis)"
+                          : "Gratis"}
+                      </span>
+                    </p>
+                  )}
                 </div>
               </div>
+
+              {infoDipilih?.isProActive && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModeAktivasi("perpanjang")}
+                    className={`rounded-lg border px-2.5 py-2 text-left font-body text-xs font-semibold transition ${
+                      modeAktivasi === "perpanjang"
+                        ? "border-forest bg-forest-soft text-forest-dark"
+                        : "border-ink/10 bg-surface text-muted hover:text-ink"
+                    }`}
+                  >
+                    Perpanjang dari Sisa Waktu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModeAktivasi("atur_ulang")}
+                    className={`rounded-lg border px-2.5 py-2 text-left font-body text-xs font-semibold transition ${
+                      modeAktivasi === "atur_ulang"
+                        ? "border-forest bg-forest-soft text-forest-dark"
+                        : "border-ink/10 bg-surface text-muted hover:text-ink"
+                    }`}
+                  >
+                    Mulai Ulang dari Hari Ini
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-2">
                 {[
@@ -338,6 +405,18 @@ export default function AdminLanggananPanel() {
                 </div>
               </div>
 
+              {jadwalPratinjau && (
+                <p className="rounded-lg border border-forest/20 bg-forest-soft/50 px-3 py-2 font-body text-[11px] text-forest-dark">
+                  {jadwalPratinjau.diperpanjangDariAktif
+                    ? `Masa aktif Pro akan diperpanjang +${jadwalPratinjau.hariAman} hari hingga `
+                    : `Pro akan berlaku ${jadwalPratinjau.hariAman} hari hingga `}
+                  <span className="font-mono font-semibold">
+                    {formatTanggalLanggananID(jadwalPratinjau.endAt.getTime())}
+                  </span>
+                  .
+                </p>
+              )}
+
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -349,6 +428,8 @@ export default function AdminLanggananPanel() {
                   <span>
                     {busyAksi
                       ? "Memproses..."
+                      : jadwalPratinjau?.diperpanjangDariAktif
+                      ? `Perpanjang Pro (+${durasiHari} Hari)`
                       : `Aktifkan Pro (${durasiHari} Hari)`}
                   </span>
                 </button>

@@ -16,6 +16,7 @@ import {
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { formatRupiah } from "@/lib/hitung";
 import { normalisasiNomorWAIndonesia } from "@/lib/nota";
+import { sanitasiImageDataUrl } from "@/lib/paket";
 
 export const BATAS_PRODUK_KATALOG_GRATIS = 8;
 
@@ -146,7 +147,7 @@ function sanitasiStoreInput(input: CatalogStoreInput): CatalogStoreInput {
     tagline: input.tagline.trim().slice(0, 180),
     whatsappNumber: input.whatsappNumber.trim().slice(0, 32),
     address: input.address.trim().slice(0, 240),
-    logoData: input.logoData.slice(0, 120000),
+    logoData: sanitasiImageDataUrl(input.logoData, 120000),
     isPublished: Boolean(input.isPublished),
   };
 }
@@ -161,7 +162,7 @@ function sanitasiProductInput(input: CatalogProductInput): CatalogProductInput {
     unit: input.unit.trim().slice(0, 24) || "pcs",
     category: input.category.trim().slice(0, 50) || "Lainnya",
     description: input.description.trim().slice(0, 400),
-    imageData: input.imageData.slice(0, 160000),
+    imageData: sanitasiImageDataUrl(input.imageData, 160000),
     isAvailable: Boolean(input.isAvailable),
     isPublished: Boolean(input.isPublished),
   };

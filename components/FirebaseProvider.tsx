@@ -33,6 +33,7 @@ import {
 import {
   evaluasiStatusLangganan,
   kunciBulanSekarang,
+  sanitasiImageDataUrl,
   type EvaluasiLangganan,
   type PaketTier,
   type StatusLangganan,
@@ -184,7 +185,18 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
           }
         }
       } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, userPath);
+        if (!cancelled) {
+          setProfileLoading(false);
+          setAuthError(
+            "Gagal menyinkronkan profil akun dengan server. Coba muat ulang halaman atau masuk kembali."
+          );
+        }
+        try {
+          handleFirestoreError(err, OperationType.WRITE, userPath);
+        } catch {
+          // Sudah dicatat oleh handleFirestoreError; jangan biarkan unhandled promise rejection
+        }
+        return;
       }
 
       if (cancelled) return;
@@ -199,7 +211,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         },
         (err) => {
           setProfileLoading(false);
-          handleFirestoreError(err, OperationType.GET, userPath);
+          setAuthError("Gagal memuat data profil akun dari server.");
+          console.error("Firestore profile snapshot error:", err);
         }
       );
     }
@@ -351,7 +364,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
           businessName: input.businessName.trim().slice(0, 120),
           businessPhone: input.businessPhone.trim().slice(0, 32),
           businessAddress: input.businessAddress.trim().slice(0, 240),
-          businessLogoData: input.businessLogoData.slice(0, 120000),
+          businessLogoData: sanitasiImageDataUrl(input.businessLogoData, 120000),
           updatedAt: serverTimestamp(),
         });
       } catch (err) {

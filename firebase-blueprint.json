@@ -945,6 +945,180 @@
         "activatedByEmail",
         "createdAt"
       ]
+    },
+    "AcademyTrack": {
+      "title": "AcademyTrack",
+      "description": "Jalur pembelajaran utama CuanKit Academy (misal Mulai Usaha dan Kembangkan Usaha).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 400 },
+        "targetAudience": { "type": "string", "maxLength": 120 },
+        "order": { "type": "integer" },
+        "requiredLessonIds": { "type": "array" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "title", "subtitle", "description", "targetAudience", "order", "requiredLessonIds", "isPublished", "createdAt", "updatedAt"]
+    },
+    "AcademyModule": {
+      "title": "AcademyModule",
+      "description": "Modul pengelompokan materi di dalam jalur pembelajaran CuanKit Academy.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "trackId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 360 },
+        "order": { "type": "integer" },
+        "lessonIds": { "type": "array" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "trackId", "title", "description", "order", "lessonIds", "isPublished", "createdAt", "updatedAt"]
+    },
+    "AcademyLesson": {
+      "title": "AcademyLesson",
+      "description": "Metadata ringkas materi microlearning CuanKit Academy beserta status akses Gratis atau Pro.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "trackId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "moduleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 320 },
+        "objective": { "type": "string", "maxLength": 320 },
+        "order": { "type": "integer" },
+        "tier": { "type": "string", "enum": ["gratis", "pro"] },
+        "durationMinutes": { "type": "integer" },
+        "toolHref": { "type": "string", "maxLength": 120 },
+        "toolLabel": { "type": "string", "maxLength": 80 },
+        "illustrationKey": { "type": "string", "maxLength": 60 },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "trackId", "moduleId", "title", "summary", "objective", "order", "tier", "durationMinutes", "toolHref", "toolLabel", "illustrationKey", "isPublished", "createdAt", "updatedAt"]
+    },
+    "AcademyLessonContent": {
+      "title": "AcademyLessonContent",
+      "description": "Isi materi teks microlearning, ilustrasi, dan contoh kasus yang terlindungi aturan akses Gratis/Pro di Firestore.",
+      "type": "object",
+      "properties": {
+        "lessonId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "trackId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "moduleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tier": { "type": "string", "enum": ["gratis", "pro"] },
+        "isPublished": { "type": "boolean" },
+        "sections": { "type": "array" },
+        "illustrationKey": { "type": "string", "maxLength": 60 },
+        "illustrationTitle": { "type": "string", "maxLength": 120 },
+        "illustrationCaption": { "type": "string", "maxLength": 240 },
+        "caseStudy": { "type": "object" },
+        "toolHref": { "type": "string", "maxLength": 120 },
+        "toolLabel": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lessonId", "trackId", "moduleId", "tier", "isPublished", "sections", "illustrationKey", "illustrationTitle", "illustrationCaption", "caseStudy", "toolHref", "toolLabel", "updatedAt"]
+    },
+    "AcademyQuiz": {
+      "title": "AcademyQuiz",
+      "description": "Soal pilihan ganda, kunci jawaban, dan pembahasan untuk tiap materi CuanKit Academy.",
+      "type": "object",
+      "properties": {
+        "lessonId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "trackId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tier": { "type": "string", "enum": ["gratis", "pro"] },
+        "isPublished": { "type": "boolean" },
+        "passingScore": { "type": "integer" },
+        "questions": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lessonId", "trackId", "tier", "isPublished", "passingScore", "questions", "updatedAt"]
+    },
+    "AcademyQuizState": {
+      "title": "AcademyQuizState",
+      "description": "Hasil pengerjaan kuis per pengguna dan materi dengan validasi skor di sisi Firestore Rules.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "lessonId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "trackId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "moduleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "answers": { "type": "array" },
+        "correctFlags": { "type": "array" },
+        "score": { "type": "integer" },
+        "bestScore": { "type": "integer" },
+        "passed": { "type": "boolean" },
+        "passedOnce": { "type": "boolean" },
+        "attemptCount": { "type": "integer" },
+        "lastAttemptAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "userEmail", "userName", "lessonId", "trackId", "moduleId", "answers", "correctFlags", "score", "bestScore", "passed", "passedOnce", "attemptCount", "lastAttemptAt", "updatedAt"]
+    },
+    "AcademyUserProgress": {
+      "title": "AcademyUserProgress",
+      "description": "Progres materi selesai, kuis lulus, dan badge pencapaian CuanKit Academy per pengguna.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "completedLessonIds": { "type": "array" },
+        "passedLessonIds": { "type": "array" },
+        "earnedBadgeIds": { "type": "array" },
+        "lastCompletedLessonId": { "type": "string", "maxLength": 128 },
+        "lastPassedLessonId": { "type": "string", "maxLength": 128 },
+        "lastEarnedBadgeId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "userEmail", "userName", "completedLessonIds", "passedLessonIds", "earnedBadgeIds", "lastCompletedLessonId", "lastPassedLessonId", "lastEarnedBadgeId", "updatedAt"]
+    },
+    "AcademyBadge": {
+      "title": "AcademyBadge",
+      "description": "Definisi badge pencapaian CuanKit Academy dan daftar materi prasyaratnya.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 240 },
+        "iconKey": { "type": "string", "maxLength": 40 },
+        "trackId": { "type": "string", "maxLength": 128 },
+        "moduleId": { "type": "string", "maxLength": 128 },
+        "requiredLessonIds": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "iconKey", "trackId", "moduleId", "requiredLessonIds", "isActive", "createdAt", "updatedAt"]
+    },
+    "AcademyCertificate": {
+      "title": "AcademyCertificate",
+      "description": "Sertifikat penyelesaian pembelajaran internal CuanKit Academy dengan nomor unik dan tautan verifikasi.",
+      "type": "object",
+      "properties": {
+        "certNumber": { "type": "string", "minLength": 6, "maxLength": 40 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "recipientEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "programType": { "type": "string", "enum": ["modul", "jalur"] },
+        "programId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "programTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "trackTitle": { "type": "string", "maxLength": 140 },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "isRevoked": { "type": "boolean" },
+        "disclaimerText": { "type": "string", "maxLength": 260 },
+        "issuedBy": { "type": "string", "enum": ["system", "admin"] }
+      },
+      "required": ["certNumber", "ownerId", "recipientName", "recipientEmail", "programType", "programId", "programTitle", "trackTitle", "issuedAt", "isRevoked", "disclaimerText", "issuedBy"]
     }
   },
   "firestore": {
@@ -1019,6 +1193,42 @@
         "$ref": "#/entities/CatalogProduct"
       },
       "description": "Daftar produk Katalog Produk Digital yang terhubung ke catalogStores (pengelolaan khusus akun CuanKit Pro aktif)."
+    },
+    "/academyTracks/{trackId}": {
+      "schema": { "$ref": "#/entities/AcademyTrack" },
+      "description": "Jalur pembelajaran CuanKit Academy yang dikelola admin."
+    },
+    "/academyModules/{moduleId}": {
+      "schema": { "$ref": "#/entities/AcademyModule" },
+      "description": "Modul di dalam jalur pembelajaran CuanKit Academy."
+    },
+    "/academyLessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/AcademyLesson" },
+      "description": "Metadata ringkas materi CuanKit Academy beserta status tier Gratis/Pro."
+    },
+    "/academyLessonContents/{lessonId}": {
+      "schema": { "$ref": "#/entities/AcademyLessonContent" },
+      "description": "Isi materi microlearning dan contoh kasus dengan penguncian Firestore untuk tier Pro."
+    },
+    "/academyQuizzes/{lessonId}": {
+      "schema": { "$ref": "#/entities/AcademyQuiz" },
+      "description": "Kuis pilihan ganda dan pembahasan materi dengan penguncian Firestore untuk tier Pro."
+    },
+    "/academyQuizStates/{stateId}": {
+      "schema": { "$ref": "#/entities/AcademyQuizState" },
+      "description": "Riwayat pengerjaan dan skor kuis per pengguna tervalidasi Firestore Rules."
+    },
+    "/academyUserProgress/{userId}": {
+      "schema": { "$ref": "#/entities/AcademyUserProgress" },
+      "description": "Progres materi selesai, kuis lulus, dan badge pencapaian pengguna."
+    },
+    "/academyBadges/{badgeId}": {
+      "schema": { "$ref": "#/entities/AcademyBadge" },
+      "description": "Definisi badge pencapaian CuanKit Academy yang dikelola admin."
+    },
+    "/academyCertificates/{certNumber}": {
+      "schema": { "$ref": "#/entities/AcademyCertificate" },
+      "description": "Sertifikat penyelesaian pembelajaran internal CuanKit Academy beserta status verifikasi."
     }
   }
 }

@@ -7,7 +7,15 @@
 export interface SecurityTestCase {
   id: string;
   title: string;
-  collection: "users" | "invoices";
+  collection:
+    | "users"
+    | "invoices"
+    | "academyLessonContents"
+    | "academyQuizzes"
+    | "academyQuizStates"
+    | "academyUserProgress"
+    | "academyCertificates"
+    | "academyTracks";
   operation: "create" | "update" | "get" | "list" | "delete";
   expected: "PERMISSION_DENIED" | "ALLOW";
   payload?: Record<string, unknown>;
@@ -152,5 +160,45 @@ export const dirtyDozenCases: SecurityTestCase[] = [
     operation: "list",
     expected: "PERMISSION_DENIED",
     reason: "Ditolak oleh allow list: if isProAccount() && existing().ownerId == request.auth.uid.",
+  },
+  {
+    id: "A01",
+    title: "Pengguna Gratis membaca langsung konten atau kuis materi Pro di Firestore",
+    collection: "academyLessonContents",
+    operation: "get",
+    expected: "PERMISSION_DENIED",
+    reason: "Ditolak oleh existing().tier == 'gratis' || isProAccount() pada academyLessonContents dan academyQuizzes.",
+  },
+  {
+    id: "A02",
+    title: "Pemalsuan skor kuis 100 meskipun jawaban salah",
+    collection: "academyQuizStates",
+    operation: "create",
+    expected: "PERMISSION_DENIED",
+    reason: "Ditolak oleh matchesAcademyQuizRules() yang memeriksa kesesuaian tiap jawaban dengan academyQuizzes/{lessonId}.",
+  },
+  {
+    id: "A03",
+    title: "Mencatat kelulusan materi tanpa record lulus di academyQuizStates",
+    collection: "academyUserProgress",
+    operation: "update",
+    expected: "PERMISSION_DENIED",
+    reason: "Ditolak oleh hasPassedQuizInStateAfter(userId, lastPassedLessonId).",
+  },
+  {
+    id: "A04",
+    title: "Menerbitkan sertifikat Academy sebelum menyelesaikan seluruh materi modul/jalur",
+    collection: "academyCertificates",
+    operation: "create",
+    expected: "PERMISSION_DENIED",
+    reason: "Ditolak oleh hasCompletedProgramForCert() yang mengecek kelulusan seluruh materi wajib.",
+  },
+  {
+    id: "A05",
+    title: "Pengguna biasa membuat atau mengubah jalur/materi/badge CMS Academy",
+    collection: "academyTracks",
+    operation: "create",
+    expected: "PERMISSION_DENIED",
+    reason: "Seluruh operasi tulis CMS Academy hanya diizinkan untuk isAdmin().",
   },
 ];

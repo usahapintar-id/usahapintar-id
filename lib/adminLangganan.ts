@@ -13,7 +13,14 @@ import {
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import type { UserProfileData } from "@/components/FirebaseProvider";
-import type { PaketTier, StatusLangganan } from "@/lib/paket";
+import {
+  evaluasiStatusLangganan,
+  type PaketTier,
+  type StatusLangganan,
+  type SubscriptionProfileLike,
+} from "@/lib/paket";
+
+export type ModeAktivasiAdmin = "perpanjang" | "atur_ulang";
 
 export interface SubscriptionLogRecord {
   id: string;
@@ -28,6 +35,49 @@ export interface SubscriptionLogRecord {
   subscriptionStartAt?: Timestamp | null;
   subscriptionEndAt?: Timestamp | null;
   createdAt?: Timestamp;
+}
+
+export function hitungJadwalLanggananAdmin(params: {
+  profilSekarang?: SubscriptionProfileLike | null;
+  durasiHari: number;
+  mode?: ModeAktivasiAdmin;
+  now?: Date;
+}): {
+  startAt: Date;
+  endAt: Date;
+  hariAman: number;
+  diperpanjangDariAktif: boolean;
+} {
+  const { profilSekarang, durasiHari, mode = "perpanjang", now = new Date() } = params;
+  const nowMs = now.getTime();
+  const hariAman = Math.min(3650, Math.max(1, Math.floor(durasiHari)));
+  const evalSaatIni = evaluasiStatusLangganan(profilSekarang, nowMs);
+
+  if (
+    mode === "perpanjang" &&
+    evalSaatIni.isProActive &&
+    evalSaatIni.endAtMs !== null &&
+    evalSaatIni.endAtMs > nowMs
+  ) {
+    const startMs =
+      evalSaatIni.startAtMs !== null && evalSaatIni.startAtMs <= nowMs
+        ? evalSaatIni.startAtMs
+        : nowMs;
+    const endAt = new Date(evalSaatIni.endAtMs + hariAman * 24 * 60 * 60 * 1000);
+    return {
+      startAt: new Date(startMs),
+      endAt,
+      hariAman,
+      diperpanjangDariAktif: true,
+    };
+  }
+
+  return {
+    startAt: now,
+    endAt: new Date(nowMs + hariAman * 24 * 60 * 60 * 1000),
+    hariAman,
+    diperpanjangDariAktif: false,
+  };
 }
 
 export async function ambilDaftarPenggunaTerbaruAdmin(
@@ -106,23 +156,52 @@ export async function aktifkanProManualAdmin(params: {
   paymentNote: string;
   adminUid: string;
   adminEmail: string;
-}): Promise<{ startAt: Date; endAt: Date }> {
-  const { targetUid, targetEmail, durasiHari, paymentNote, adminUid, adminEmail } =
-    params;
-  const hariAman = Math.min(3650, Math.max(1, Math.floor(durasiHari)));
-  const startAt = new Date();
-  const endAt = new Date(startAt.getTime() + hariAman * 24 * 60 * 60 * 1000);
-  const catatan = paymentNote.trim().slice(0, 300) || "Verifikasi transfer manual admin";
+  mode?: ModeAktivasiAdmin;
+}): Promise<{ startAt: Date; endAt: Date; diperpanjangDariAktif: boolean }> {
+  const {
+    targetUid,
+    targetEmail,
+    durasiHari,
+    paymentNote,
+    adminUid,
+    adminEmail,
+    mode = "perpanjang",
+  } = params;
 
   const userRef = doc(db, "users", targetUid);
+  let profilTerkini: UserProfileData | null = null;
+  try {
+    const targetSnap = await getDoc(userRef);
+    if (!targetSnap.exists()) {
+      throw new Error("Akun pengguna target tidak ditemukan.");
+    }
+    profilTerkini = targetSnap.data() as UserProfileData;
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("tidak ditemukan")) {
+      throw err;
+    }
+    handleFirestoreError(err, OperationType.GET, `users/${targetUid}`);
+  }
+
+  const jadwal = hitungJadwalLanggananAdmin({
+    profilSekarang: profilTerkini,
+    durasiHari,
+    mode,
+  });
+
+  const catatanDefault = jadwal.diperpanjangDariAktif
+    ? `Perpanjangan Pro +${jadwal.hariAman} hari oleh admin`
+    : `Aktivasi Pro ${jadwal.hariAman} hari oleh admin`;
+  const catatan = paymentNote.trim().slice(0, 300) || catatanDefault;
+
   const logRef = doc(collection(db, "subscriptionLogs"));
   const batch = writeBatch(db);
 
   batch.update(userRef, {
     plan: "premium",
     subscriptionStatus: "active",
-    subscriptionStartAt: Timestamp.fromDate(startAt),
-    subscriptionEndAt: Timestamp.fromDate(endAt),
+    subscriptionStartAt: Timestamp.fromDate(jadwal.startAt),
+    subscriptionEndAt: Timestamp.fromDate(jadwal.endAt),
     updatedAt: serverTimestamp(),
   });
 
@@ -131,18 +210,22 @@ export async function aktifkanProManualAdmin(params: {
     targetEmail: targetEmail.trim().slice(0, 160),
     plan: "premium",
     subscriptionStatus: "active",
-    durationDays: hariAman,
+    durationDays: jadwal.hariAman,
     paymentNote: catatan,
     activatedByUid: adminUid,
     activatedByEmail: adminEmail.trim().slice(0, 160),
-    subscriptionStartAt: Timestamp.fromDate(startAt),
-    subscriptionEndAt: Timestamp.fromDate(endAt),
+    subscriptionStartAt: Timestamp.fromDate(jadwal.startAt),
+    subscriptionEndAt: Timestamp.fromDate(jadwal.endAt),
     createdAt: serverTimestamp(),
   });
 
   try {
     await batch.commit();
-    return { startAt, endAt };
+    return {
+      startAt: jadwal.startAt,
+      endAt: jadwal.endAt,
+      diperpanjangDariAktif: jadwal.diperpanjangDariAktif,
+    };
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${targetUid}`);
   }
@@ -158,18 +241,32 @@ export async function nonaktifkanProManualAdmin(params: {
 }): Promise<void> {
   const { targetUid, targetEmail, statusAkhir, paymentNote, adminUid, adminEmail } =
     params;
+  const userRef = doc(db, "users", targetUid);
   const nowTs = Timestamp.now();
+  let startTs: Timestamp | null = statusAkhir === "none" ? null : nowTs;
+
+  if (statusAkhir === "expired") {
+    try {
+      const targetSnap = await getDoc(userRef);
+      const existingStart = targetSnap.data()?.subscriptionStartAt;
+      if (existingStart instanceof Timestamp && existingStart.toMillis() <= nowTs.toMillis()) {
+        startTs = existingStart;
+      }
+    } catch {
+      startTs = nowTs;
+    }
+  }
+
   const catatan =
     paymentNote.trim().slice(0, 300) || "Status Pro dinonaktifkan oleh admin";
 
-  const userRef = doc(db, "users", targetUid);
   const logRef = doc(collection(db, "subscriptionLogs"));
   const batch = writeBatch(db);
 
   batch.update(userRef, {
     plan: "gratis",
     subscriptionStatus: statusAkhir,
-    subscriptionStartAt: statusAkhir === "none" ? null : nowTs,
+    subscriptionStartAt: startTs,
     subscriptionEndAt: statusAkhir === "expired" ? nowTs : null,
     updatedAt: serverTimestamp(),
   });
@@ -183,7 +280,7 @@ export async function nonaktifkanProManualAdmin(params: {
     paymentNote: catatan,
     activatedByUid: adminUid,
     activatedByEmail: adminEmail.trim().slice(0, 160),
-    subscriptionStartAt: null,
+    subscriptionStartAt: startTs,
     subscriptionEndAt: statusAkhir === "expired" ? nowTs : null,
     createdAt: serverTimestamp(),
   });

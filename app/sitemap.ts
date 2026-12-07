@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const staticPages = [
     { path: "", priority: 1 },
     { path: "/analisis-usaha", priority: 0.9 },
+    { path: "/academy", priority: 0.9 },
     { path: "/alat", priority: 0.8 },
     { path: "/laporan", priority: 0.8 },
     { path: "/kalkulator-hpp", priority: 0.9 },

@@ -37,14 +37,30 @@ service cloud.firestore {
       return isVerifiedUser()
         && (
           exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-          || request.auth.token.email == 'cuantrick@gmail.com'
+          || (
+            'email' in request.auth.token
+            && request.auth.token.email is string
+            && request.auth.token.email.lower() == 'cuantrick@gmail.com'
+          )
+        );
+    }
+
+    function isValidImageDataUrl(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (
+          val == ''
+          || val.matches('^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$')
         );
     }
 
     function isEffectivePro(userData) {
       return userData.plan == 'premium'
-        && (!('subscriptionStatus' in userData) || userData.subscriptionStatus == 'active')
-        && (!('subscriptionEndAt' in userData) || userData.subscriptionEndAt == null || userData.subscriptionEndAt > request.time);
+        && 'subscriptionStatus' in userData
+        && userData.subscriptionStatus == 'active'
+        && 'subscriptionEndAt' in userData
+        && userData.subscriptionEndAt is timestamp
+        && userData.subscriptionEndAt > request.time;
     }
 
     function isProAccount() {
@@ -167,8 +183,7 @@ service cloud.firestore {
       && data.businessPhone.size() <= 32
       && data.businessAddress is string
       && data.businessAddress.size() <= 240
-      && data.businessLogoData is string
-      && data.businessLogoData.size() <= 120000
+      && isValidImageDataUrl(data.businessLogoData, 120000)
       && data.plan in ['gratis', 'premium']
       && (!('subscriptionStatus' in data) || data.subscriptionStatus in ['none', 'active', 'expired'])
       && (!('subscriptionStartAt' in data) || data.subscriptionStartAt == null || data.subscriptionStartAt is timestamp)
@@ -210,6 +225,7 @@ service cloud.firestore {
           && incoming().subscriptionStartAt is timestamp
           && incoming().subscriptionEndAt is timestamp
           && incoming().subscriptionEndAt > incoming().subscriptionStartAt
+          && incoming().subscriptionEndAt > request.time
         )
         || (
           incoming().plan == 'gratis'
@@ -325,8 +341,7 @@ service cloud.firestore {
       && data.storePhone.size() <= 32
       && data.storeAddress is string
       && data.storeAddress.size() <= 240
-      && data.storeLogoData is string
-      && data.storeLogoData.size() <= 120000
+      && isValidImageDataUrl(data.storeLogoData, 120000)
       && data.customerName is string
       && data.customerName.size() >= 1
       && data.customerName.size() <= 120
@@ -861,8 +876,7 @@ service cloud.firestore {
       && data.whatsappNumber.size() <= 32
       && data.address is string
       && data.address.size() <= 240
-      && data.logoData is string
-      && data.logoData.size() <= 120000
+      && isValidImageDataUrl(data.logoData, 120000)
       && data.isPublished is bool
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
@@ -928,8 +942,7 @@ service cloud.firestore {
       && data.category.size() <= 50
       && data.description is string
       && data.description.size() <= 400
-      && data.imageData is string
-      && data.imageData.size() <= 160000
+      && isValidImageDataUrl(data.imageData, 160000)
       && data.isAvailable is bool
       && data.isPublished is bool
       && data.createdAt is timestamp

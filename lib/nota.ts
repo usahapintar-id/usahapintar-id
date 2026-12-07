@@ -9,7 +9,11 @@ import {
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "@/lib/firebase";
 import { formatRupiah } from "@/lib/hitung";
-import { kunciBulanSekarang, tanggalHariIniISO } from "@/lib/paket";
+import {
+  kunciBulanSekarang,
+  sanitasiImageDataUrl,
+  tanggalHariIniISO,
+} from "@/lib/paket";
 
 export type MetodePembayaranNota = "tunai" | "transfer" | "qris" | "tempo";
 export type StatusPembayaranNota = "lunas" | "dp" | "belum_lunas";
@@ -159,7 +163,7 @@ export function sanitasiNotaPayload(
     storeName,
     storePhone: input.storePhone.trim().slice(0, 32),
     storeAddress: input.storeAddress.trim().slice(0, 240),
-    storeLogoData: input.storeLogoData.slice(0, 120000),
+    storeLogoData: sanitasiImageDataUrl(input.storeLogoData, 120000),
     customerName,
     customerPhone: input.customerPhone.trim().slice(0, 32),
     items,
