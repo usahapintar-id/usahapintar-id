@@ -17,25 +17,52 @@ export interface AcademyCurriculumBundle {
   badges: Omit<AcademyBadge, "createdAt" | "updatedAt">[];
 }
 
-const MULAI_LESSON_IDS = [
+export const MULAI_LESSON_IDS = [
   "mulai-mengenal-dunia-usaha",
   "mulai-menemukan-ide-usaha",
+  "mulai-mengenali-pelanggan-pasar",
   "mulai-analisis-peluang-usaha",
   "mulai-modal-dan-persiapan",
   "mulai-menghitung-hpp",
   "mulai-menentukan-harga-jual",
-  "mulai-memulai-pemasaran",
 ];
 
-const KEMBANG_LESSON_IDS = [
-  "kembang-fondasi-umkm",
-  "kembang-pengelolaan-keuangan",
-  "kembang-hpp-dan-harga-jual",
+export const KEMBANG_LESSON_IDS = [
+  "kembang-ramai-belum-untung",
+  "kembang-pisah-uang-usaha",
+  "kembang-biaya-dan-keuntungan",
+  "kembang-arus-kas-utang-piutang",
   "kembang-pengelolaan-stok",
   "kembang-strategi-penjualan",
-  "kembang-pemasaran-digital",
   "kembang-pengembangan-usaha",
 ];
+
+/**
+ * ID draft lama yang dibersihkan saat admin menyinkronkan kurikulum final
+ * agar tidak menimbulkan duplikasi modul/materi/badge di Firestore.
+ * Koleksi progres peserta, kuis, dan sertifikat tidak pernah dihapus.
+ */
+export const LEGACY_ACADEMY_IDS_TO_CLEAN = {
+  modules: [
+    "modul-mulai-fondasi",
+    "modul-mulai-harga-pasar",
+    "modul-kembang-operasional",
+    "modul-kembang-pertumbuhan",
+  ],
+  lessons: [
+    "mulai-memulai-pemasaran",
+    "kembang-fondasi-umkm",
+    "kembang-pengelolaan-keuangan",
+    "kembang-hpp-dan-harga-jual",
+    "kembang-pemasaran-digital",
+  ],
+  badges: [
+    "badge-perintis-fondasi",
+    "badge-lulus-mulai-usaha",
+    "badge-pengelola-rapi",
+    "badge-umkm-naik-kelas",
+  ],
+};
 
 export const KURIKULUM_AWAL_CUANKIT: AcademyCurriculumBundle = {
   tracks: [
@@ -43,10 +70,10 @@ export const KURIKULUM_AWAL_CUANKIT: AcademyCurriculumBundle = {
       id: "mulai-usaha",
       slug: "mulai-usaha",
       title: "Mulai Usaha",
-      subtitle: "Panduan langkah demi langkah untuk calon wirausaha",
+      subtitle: "Panduan praktis untuk calon wirausaha dan pemula dari nol",
       description:
-        "Memahami dasar bisnis, memilih ide realistis, menghitung modal awal dan HPP, menentukan harga jual sehat, hingga mendapatkan pembeli pertama.",
-      targetAudience: "Calon wirausaha & perintis usaha baru",
+        "Memahami dasar kewirausahaan, menemukan ide dari masalah sekitar, mengenali pelanggan, mengukur peluang, menyiapkan modal, menghitung HPP, hingga menentukan harga jual yang sehat.",
+      targetAudience: "Calon wirausaha & pemula dari nol",
       order: 1,
       requiredLessonIds: MULAI_LESSON_IDS,
       isPublished: true,
@@ -55,10 +82,10 @@ export const KURIKULUM_AWAL_CUANKIT: AcademyCurriculumBundle = {
       id: "kembangkan-usaha",
       slug: "kembangkan-usaha",
       title: "Kembangkan Usaha",
-      subtitle: "Strategi operasional, keuangan, stok, dan pemasaran untuk UMKM berjalan",
+      subtitle: "Pengelolaan kas, biaya, stok, penjualan, dan ekspansi UMKM",
       description:
-        "Menertibkan kas dan stok usaha, menjaga margin saat bahan baku naik, meningkatkan penjualan berulang, dan memperluas jangkauan lewat katalog digital.",
-      targetAudience: "Pelaku UMKM yang sudah berjualan",
+        "Menjawab jebakan usaha ramai tapi minim laba, memisahkan uang pribadi dan toko, mengendalikan arus kas dan stok, menaikkan penjualan, hingga merencanakan pengembangan bertahap.",
+      targetAudience: "Pelaku UMKM yang sudah berjalan",
       order: 2,
       requiredLessonIds: KEMBANG_LESSON_IDS,
       isPublished: true,
@@ -66,56 +93,59 @@ export const KURIKULUM_AWAL_CUANKIT: AcademyCurriculumBundle = {
   ],
   modules: [
     {
-      id: "modul-mulai-fondasi",
+      id: "modul-mulai-dunia-usaha",
       trackId: "mulai-usaha",
-      title: "Modul 1: Fondasi, Ide & Persiapan Modal",
+      title: "Modul 1: Mengenal Dunia Usaha",
       description:
-        "Membangun pola pikir wirausaha dan menyaring ide bisnis berdasarkan masalah nyata di sekitar Anda.",
+        "Membangun pemahaman dasar berwirausaha, menggali ide dari masalah nyata, serta memetakan calon pelanggan dan daya belinya.",
       order: 1,
-      lessonIds: MULAI_LESSON_IDS.slice(0, 4),
+      lessonIds: MULAI_LESSON_IDS.slice(0, 3),
       isPublished: true,
     },
     {
-      id: "modul-mulai-harga-pasar",
+      id: "modul-mulai-fondasi-usaha",
       trackId: "mulai-usaha",
-      title: "Modul 2: HPP, Harga Jual & Pemasaran Awal",
+      title: "Modul 2: Membangun Fondasi Usaha",
       description:
-        "Memastikan harga jual menutup seluruh biaya produksi dan strategi sederhana menjangkau pembeli pertama.",
+        "Mengukur peluang dan risiko pasar, menghitung kebutuhan modal dan biaya operasional, menyusun HPP akurat, serta menetapkan harga jual.",
       order: 2,
-      lessonIds: MULAI_LESSON_IDS.slice(4),
+      lessonIds: MULAI_LESSON_IDS.slice(3),
       isPublished: true,
     },
     {
-      id: "modul-kembang-operasional",
+      id: "modul-kembang-fondasi-umkm",
       trackId: "kembangkan-usaha",
-      title: "Modul 3: Fondasi UMKM, Kas & Pengendalian Stok",
+      title: "Modul 1: Fondasi Pengelolaan UMKM",
       description:
-        "Memisahkan uang usaha dari uang pribadi, membaca arus kas sehat, dan mencegah stok macet atau kehabisan bahan.",
+        "Membedah penyebab omzet besar tidak selalu berujung laba, menertibkan pemisahan kas pribadi-usaha, dan menghitung keuntungan bersih.",
       order: 3,
-      lessonIds: KEMBANG_LESSON_IDS.slice(0, 4),
+      lessonIds: KEMBANG_LESSON_IDS.slice(0, 3),
       isPublished: true,
     },
     {
-      id: "modul-kembang-pertumbuhan",
+      id: "modul-kembang-kelola-usaha",
       trackId: "kembangkan-usaha",
-      title: "Modul 4: Penjualan, Pemasaran Digital & Skala Usaha",
+      title: "Modul 2: Mengelola dan Mengembangkan Usaha",
       description:
-        "Mendorong transaksi berulang, memanfaatkan etalase online, dan membaca laporan keuangan sebelum ekspansi.",
+        "Mengendalikan arus kas serta utang-piutang, menjaga ketersediaan stok barang, meningkatkan pembelian ulang, dan mengukur kesiapan ekspansi.",
       order: 4,
-      lessonIds: KEMBANG_LESSON_IDS.slice(4),
+      lessonIds: KEMBANG_LESSON_IDS.slice(3),
       isPublished: true,
     },
   ],
   lessons: [
-    // ---- JALUR 1: MULAI USAHA ----
+    // =========================================================================
+    // JALUR 1: MULAI USAHA (1-3 Gratis, 4-7 Pro)
+    // =========================================================================
     {
       id: "mulai-mengenal-dunia-usaha",
       trackId: "mulai-usaha",
-      moduleId: "modul-mulai-fondasi",
-      title: "Mengenal Dunia Usaha",
-      summary: "Memahami perbedaan omzet, modal, dan keuntungan bersih sebelum memulai jualan.",
+      moduleId: "modul-mulai-dunia-usaha",
+      title: "Memahami Dasar-Dasar Kewirausahaan",
+      summary:
+        "Memahami arti wirausaha, karakter pengelola usaha yang tahan uji, serta perbedaan bekerja, berdagang, dan membangun usaha.",
       objective:
-        "Mampu membedakan penghasilan kotor dengan laba bersih serta memetakan siklus dasar usaha kecil.",
+        "Peserta mampu membedakan peran pekerja, pedagang, dan pembangun usaha serta memahami alur dasar perputaran modal dan laba bersih.",
       order: 1,
       tier: "gratis",
       durationMinutes: 4,
@@ -127,29 +157,48 @@ export const KURIKULUM_AWAL_CUANKIT: AcademyCurriculumBundle = {
     {
       id: "mulai-menemukan-ide-usaha",
       trackId: "mulai-usaha",
-      moduleId: "modul-mulai-fondasi",
-      title: "Menemukan Ide Usaha",
-      summary: "Cara memilih ide usaha yang cocok dengan waktu, keterampilan, dan kebutuhan sekitar.",
+      moduleId: "modul-mulai-dunia-usaha",
+      title: "Menemukan Ide Usaha dari Masalah Sekitar",
+      summary:
+        "Mengidentifikasi kebutuhan nyata masyarakat dan mengubah keluhan sehari-hari di lingkungan sekitar menjadi peluang usaha realistis.",
       objective:
-        "Menentukan ide usaha awal berdasarkan masalah harian pelanggan, bukan sekadar ikut-ikutan tren.",
+        "Peserta mampu menyaring ide usaha dari masalah harian sekitar yang sesuai dengan waktu, keahlian, dan ketersediaan modal awal.",
       order: 2,
       tier: "gratis",
       durationMinutes: 4,
       toolHref: "/analisis-usaha",
-      toolLabel: "Cek Kecocokan Usaha",
+      toolLabel: "Cek Ide di Analisis Usaha",
       illustrationKey: "idea-filter",
+      isPublished: true,
+    },
+    {
+      id: "mulai-mengenali-pelanggan-pasar",
+      trackId: "mulai-usaha",
+      moduleId: "modul-mulai-dunia-usaha",
+      title: "Mengenali Pelanggan dan Pasar",
+      summary:
+        "Memahami siapa calon pembeli spesifik produk Anda, kebiasaan belanjanya, serta kisaran daya beli yang wajar di pasar target.",
+      objective:
+        "Peserta mampu menentukan segmen pelanggan utama berdasarkan kebutuhan, lokasi, kebiasaan belanja, dan kemampuan bayarnya.",
+      order: 3,
+      tier: "gratis",
+      durationMinutes: 4,
+      toolHref: "/analisis-usaha",
+      toolLabel: "Uji Target di Analisis Usaha",
+      illustrationKey: "first-customers",
       isPublished: true,
     },
     {
       id: "mulai-analisis-peluang-usaha",
       trackId: "mulai-usaha",
-      moduleId: "modul-mulai-fondasi",
-      title: "Analisis Peluang Usaha",
-      summary: "Menguji apakah suatu produk punya cukup pembeli dan kapan modal bisa kembali (BEP).",
+      moduleId: "modul-mulai-fondasi-usaha",
+      title: "Menganalisis Peluang dan Risiko Usaha",
+      summary:
+        "Mengukur potensi pasar, membaca posisi pesaing, serta menyusun analisis kekuatan, kelemahan, peluang, dan ancaman sebelum keluar modal.",
       objective:
-        "Mengukur daya serap pasar lokal, kekuatan pembeda, dan target penjualan harian minimal.",
-      order: 3,
-      tier: "gratis",
+        "Peserta mampu menilai kelayakan sebuah rencana usaha menggunakan pengamatan pasar, pemetaan pesaing, SWOT sederhana, dan target impas.",
+      order: 4,
+      tier: "pro",
       durationMinutes: 5,
       toolHref: "/analisis-usaha",
       toolLabel: "Buka Analisis Usaha",
@@ -159,772 +208,1043 @@ export const KURIKULUM_AWAL_CUANKIT: AcademyCurriculumBundle = {
     {
       id: "mulai-modal-dan-persiapan",
       trackId: "mulai-usaha",
-      moduleId: "modul-mulai-fondasi",
-      title: "Modal dan Persiapan Usaha",
-      summary: "Membagi modal menjadi biaya alat, bahan awal, dan dana cadangan agar usaha tidak macet.",
+      moduleId: "modul-mulai-fondasi-usaha",
+      title: "Menghitung Modal Awal dan Biaya Operasional",
+      summary:
+        "Membedakan modal investasi alat dan modal kerja putar, biaya tetap dan biaya variabel, serta menyiapkan dana cadangan usaha.",
       objective:
-        "Menyusun anggaran modal awal yang realistis termasuk dana cadangan operasional bulan pertama.",
-      order: 4,
-      tier: "gratis",
-      durationMinutes: 4,
-      toolHref: "/generator-nota",
-      toolLabel: "Siapkan Format Nota",
+        "Peserta mampu menyusun rincian kebutuhan modal awal usaha kecil lengkap dengan biaya operasional dan cadangan pengaman bulan pertama.",
+      order: 5,
+      tier: "pro",
+      durationMinutes: 5,
+      toolHref: "/kalkulator-bep",
+      toolLabel: "Hitung Balik Modal (BEP)",
       illustrationKey: "capital-split",
       isPublished: true,
     },
     {
       id: "mulai-menghitung-hpp",
       trackId: "mulai-usaha",
-      moduleId: "modul-mulai-harga-pasar",
-      title: "Menghitung HPP",
-      summary: "Memasukkan seluruh bahan baku, kemasan, gas, listrik, dan susut bahan ke biaya satuan.",
+      moduleId: "modul-mulai-fondasi-usaha",
+      title: "Menghitung HPP Produk",
+      summary:
+        "Menghitung Harga Pokok Produksi (HPP) per unit secara lengkap dari bahan baku, tenaga kerja langsung, kemasan, hingga overhead produksi.",
       objective:
-        "Menghitung Harga Pokok Penjualan (HPP) per unit secara akurat tanpa melupakan biaya kecil.",
-      order: 5,
-      tier: "gratis",
+        "Peserta mampu menghitung total biaya produksi satu batch dan menentukan HPP akurat per satuan produk makanan maupun minuman.",
+      order: 6,
+      tier: "pro",
       durationMinutes: 5,
       toolHref: "/kalkulator-hpp#kalkulator",
-      toolLabel: "Buka Kalkulator HPP",
+      toolLabel: "Buka Kalkulator HPP CuanKit",
       illustrationKey: "hpp-breakdown",
       isPublished: true,
     },
     {
       id: "mulai-menentukan-harga-jual",
       trackId: "mulai-usaha",
-      moduleId: "modul-mulai-harga-pasar",
-      title: "Menentukan Harga Jual",
-      summary: "Menetapkan margin sehat agar usaha tetap untung saat ada promo maupun fluktuasi biaya.",
+      moduleId: "modul-mulai-fondasi-usaha",
+      title: "Menentukan Harga Jual dan Menghitung Keuntungan",
+      summary:
+        "Memahami perbedaan HPP, harga jual, laba, dan margin untuk menetapkan harga jual yang rasional, kompetitif, dan tahan biaya promo.",
       objective:
-        "Menghitung harga jual yang kompetitif sekaligus menyisakan laba bersih untuk pertumbuhan usaha.",
-      order: 6,
-      tier: "gratis",
-      durationMinutes: 4,
+        "Peserta mampu menyimulasikan harga jual sehat yang menutup HPP serta biaya operasional sekaligus menyisakan keuntungan per unit.",
+      order: 7,
+      tier: "pro",
+      durationMinutes: 5,
       toolHref: "/kalkulator-hpp#kalkulator",
-      toolLabel: "Hitung Harga di Kalkulator HPP",
+      toolLabel: "Simulasikan di Kalkulator HPP",
       illustrationKey: "pricing-ladder",
       isPublished: true,
     },
-    {
-      id: "mulai-memulai-pemasaran",
-      trackId: "mulai-usaha",
-      moduleId: "modul-mulai-harga-pasar",
-      title: "Memulai Pemasaran",
-      summary: "Langkah praktis mengenalkan produk ke lingkungan terdekat dan calon pelanggan pertama.",
-      objective:
-        "Menyusun penawaran perdana yang jelas, mudah dipesan, dan meninggalkan kesan profesional.",
-      order: 7,
-      tier: "gratis",
-      durationMinutes: 4,
-      toolHref: "/katalog",
-      toolLabel: "Lihat Katalog Digital",
-      illustrationKey: "first-customers",
-      isPublished: true,
-    },
 
-    // ---- JALUR 2: KEMBANGKAN USAHA ----
+    // =========================================================================
+    // JALUR 2: KEMBANGKAN USAHA (1-3 Gratis, 4-7 Pro)
+    // =========================================================================
     {
-      id: "kembang-fondasi-umkm",
+      id: "kembang-ramai-belum-untung",
       trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-operasional",
-      title: "Fondasi Pengelolaan UMKM",
-      summary: "Menertibkan batas uang pribadi vs uang toko serta bukti transaksi harian yang rapi.",
+      moduleId: "modul-kembang-fondasi-umkm",
+      title: "Mengapa Usaha Ramai Belum Tentu Untung?",
+      summary:
+        "Membedakan omzet dari keuntungan bersih serta mengenali kesalahan umum pengelola UMKM yang membuat toko ramai namun kas tetap tipis.",
       objective:
-        "Menerapkan pemisahan kas rumah tangga dan usaha serta membiasakan pencatatan tiap transaksi.",
+        "Peserta mampu mengidentifikasi kebocoran laba pada usaha yang terlihat laris dan membiasakan pencatatan transaksi harian.",
       order: 8,
       tier: "gratis",
       durationMinutes: 4,
       toolHref: "/generator-nota",
-      toolLabel: "Buat Nota Transaksi",
+      toolLabel: "Catat Transaksi di Generator Nota",
+      illustrationKey: "business-map",
+      isPublished: true,
+    },
+    {
+      id: "kembang-pisah-uang-usaha",
+      trackId: "kembangkan-usaha",
+      moduleId: "modul-kembang-fondasi-umkm",
+      title: "Memisahkan Uang Pribadi dan Uang Usaha",
+      summary:
+        "Memahami bahaya mencampur dompet rumah tangga dengan kas usaha serta cara praktis menerapkan gaji pemilik dan pencatatan harian.",
+      objective:
+        "Peserta mampu menerapkan pemisahan rekening atau dompet usaha secara disiplin agar modal kerja tidak terpakai keperluan pribadi.",
+      order: 9,
+      tier: "gratis",
+      durationMinutes: 4,
+      toolHref: "/buku-kas",
+      toolLabel: "Buka Buku Kas CuanKit",
       illustrationKey: "umkm-pillars",
       isPublished: true,
     },
     {
-      id: "kembang-pengelolaan-keuangan",
+      id: "kembang-biaya-dan-keuntungan",
       trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-operasional",
-      title: "Pengelolaan Keuangan",
-      summary: "Membaca arus kas masuk dan keluar agar usaha ramai tidak berakhir kekurangan modal.",
+      moduleId: "modul-kembang-fondasi-umkm",
+      title: "Mengenali Biaya dan Menghitung Keuntungan Usaha",
+      summary:
+        "Mengelompokkan biaya tetap dan biaya variabel serta menghitung omzet, laba kotor, dan laba bersih bulanan dengan tepat.",
       objective:
-        "Mengelola pos pemasukan, biaya operasional rutin, dan kewajiban utang-piutang secara disiplin.",
-      order: 9,
-      tier: "pro",
+        "Peserta mampu menyusun perhitungan keuntungan bulanan usaha secara runtut untuk mengetahui posisi untung atau rugi yang sebenarnya.",
+      order: 10,
+      tier: "gratis",
       durationMinutes: 5,
-      toolHref: "/buku-kas",
-      toolLabel: "Buka Buku Kas Harian",
-      illustrationKey: "cashflow-loop",
+      toolHref: "/kalkulator-hpp#kalkulator",
+      toolLabel: "Evaluasi Biaya di Kalkulator HPP",
+      illustrationKey: "margin-tuning",
       isPublished: true,
     },
     {
-      id: "kembang-hpp-dan-harga-jual",
+      id: "kembang-arus-kas-utang-piutang",
       trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-operasional",
-      title: "HPP dan Harga Jual",
-      summary: "Menyesuaikan ulang HPP saat harga bahan naik dan membuat paket bundling yang lebih cuan.",
+      moduleId: "modul-kembang-kelola-usaha",
+      title: "Mengelola Arus Kas dan Utang-Piutang",
+      summary:
+        "Membaca aliran kas masuk dan keluar secara riil, menertibkan tagihan tempo pelanggan (piutang), dan menjaga jadwal bayar ke pemasok.",
       objective:
-        "Menjaga margin keuntungan tetap aman tanpa langsung kehilangan pembeli saat biaya pemasok berubah.",
-      order: 10,
+        "Peserta mampu mencegah defisit uang tunai akibat piutang macet serta menjaga keseimbangan kas masuk dan kewajiban utang usaha.",
+      order: 11,
       tier: "pro",
       durationMinutes: 5,
-      toolHref: "/kalkulator-hpp#kalkulator",
-      toolLabel: "Evaluasi di Kalkulator HPP",
-      illustrationKey: "margin-tuning",
+      toolHref: "/buku-kas",
+      toolLabel: "Buka Buku Kas CuanKit",
+      illustrationKey: "cashflow-loop",
       isPublished: true,
     },
     {
       id: "kembang-pengelolaan-stok",
       trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-operasional",
-      title: "Pengelolaan Stok",
-      summary: "Menentukan batas stok minimum dan mengenali barang cepat laku vs barang mengendap.",
+      moduleId: "modul-kembang-kelola-usaha",
+      title: "Mengelola Persediaan dan Stok Barang",
+      summary:
+        "Mencatat mutasi barang masuk dan keluar, menerapkan aturan FIFO, serta menghitung batas stok minimum agar tidak kehabisan atau menumpuk.",
       objective:
-        "Mengendalikan perputaran barang masuk/keluar agar uang kas tidak membeku di gudang.",
-      order: 11,
+        "Peserta mampu menjaga ketersediaan barang terlaris sekaligus membebaskan modal usaha dari barang yang mengendap terlalu lama.",
+      order: 12,
       tier: "pro",
       durationMinutes: 4,
       toolHref: "/stok",
-      toolLabel: "Buka Manajemen Stok",
+      toolLabel: "Buka Manajemen Stok CuanKit",
       illustrationKey: "stock-alert",
       isPublished: true,
     },
     {
       id: "kembang-strategi-penjualan",
       trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-pertumbuhan",
-      title: "Strategi Penjualan",
-      summary: "Meningkatkan nilai rata-rata belanja pelanggan dan mendorong pembelian ulang yang konsisten.",
+      moduleId: "modul-kembang-kelola-usaha",
+      title: "Strategi Meningkatkan Penjualan dan Mendapatkan Pelanggan",
+      summary:
+        "Memahami perilaku pembeli, merancang promosi terukur tanpa perang harga, serta mendorong pembelian ulang lewat katalog digital rapi.",
       objective:
-        "Menerapkan teknik penawaran paket, tindak lanjut nota, dan layanan purna jual sederhana.",
-      order: 12,
-      tier: "pro",
-      durationMinutes: 4,
-      toolHref: "/generator-nota",
-      toolLabel: "Kelola Nota & Pelanggan",
-      illustrationKey: "sales-funnel",
-      isPublished: true,
-    },
-    {
-      id: "kembang-pemasaran-digital",
-      trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-pertumbuhan",
-      title: "Pemasaran Digital",
-      summary: "Menampilkan daftar produk yang rapi dengan foto jelas, harga transparan, dan order WhatsApp.",
-      objective:
-        "Mempermudah pelanggan memesan ulang melalui katalog digital dan tautan yang mudah dibagikan.",
+        "Peserta mampu meningkatkan rata-rata nilai order dan frekuensi belanja ulang pelanggan menggunakan katalog digital dan layanan purna jual.",
       order: 13,
       tier: "pro",
-      durationMinutes: 4,
+      durationMinutes: 5,
       toolHref: "/katalog",
-      toolLabel: "Kelola Katalog Digital",
-      illustrationKey: "digital-catalog",
+      toolLabel: "Buka Katalog Digital CuanKit",
+      illustrationKey: "sales-funnel",
       isPublished: true,
     },
     {
       id: "kembang-pengembangan-usaha",
       trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-pertumbuhan",
-      title: "Pengembangan Usaha",
-      summary: "Membaca laporan keuangan untuk memutuskan kapan aman menambah cabang, alat, atau karyawan.",
+      moduleId: "modul-kembang-kelola-usaha",
+      title: "Mengembangkan Usaha Secara Bertahap",
+      summary:
+        "Mengukur indikator kesehatan keuangan sebelum ekspansi, menguji kenaikan biaya tetap, dan mengelola risiko saat memperbesar skala usaha.",
       objective:
-        "Menggunakan indikator kesehatan arus kas dan margin laba sebelum mengambil keputusan ekspansi.",
+        "Peserta mampu mengambil keputusan ekspansi usaha secara terukur berdasarkan data laporan keuangan, kapasitas, dan dana cadangan.",
       order: 14,
       tier: "pro",
       durationMinutes: 5,
       toolHref: "/laporan",
-      toolLabel: "Buka Laporan Keuangan",
+      toolLabel: "Cek Laporan Keuangan CuanKit",
       illustrationKey: "scale-roadmap",
       isPublished: true,
     },
   ],
+
+  // ===========================================================================
+  // KONTEN LENGKAP 14 MATERI (Mikrolearning 3-5 menit, terstruktur, studi kasus)
+  // ===========================================================================
   contents: [
-    // 1. Mengenal dunia usaha
+    // 1. Memahami Dasar-Dasar Kewirausahaan
     {
       lessonId: "mulai-mengenal-dunia-usaha",
       trackId: "mulai-usaha",
-      moduleId: "modul-mulai-fondasi",
+      moduleId: "modul-mulai-dunia-usaha",
       tier: "gratis",
       isPublished: true,
       illustrationKey: "business-map",
-      illustrationTitle: "Alur Uang Usaha Sehat",
+      illustrationTitle: "Siklus Dasar Keuangan Wirausaha",
       illustrationCaption:
-        "Uang hasil jualan (omzet) harus dipotong modal bahan dan biaya rutin dulu sebelum menjadi keuntungan bersih.",
+        "Uang hasil penjualan (omzet) harus dipotong modal bahan dan biaya operasional lebih dulu sebelum menjadi laba bersih.",
       toolHref: "/simulasi",
       toolLabel: "Coba Simulasi Usaha",
       sections: [
         {
-          heading: "Bisnis Bukan Sekadar Ramai Pembeli",
-          body: "Banyak pemula mengira usaha sudah berhasil ketika dagangan laku keras setiap hari. Padahal, uang yang masuk ke laci kasir masih berisi uang pengganti modal bahan, biaya operasional, dan sebagian kecil laba bersih.",
+          heading: "Pengertian Wirausaha dan Karakteristiknya",
+          body: "Wirausaha adalah seseorang yang melihat kebutuhan di masyarakat, lalu menghadirkan produk atau jasa untuk menjawab kebutuhan tersebut sambil mengelola modal, proses kerja, dan risikonya secara mandiri. Berwirausaha bukan berarti harus punya modal besar atau langsung membuka toko megah, melainkan mampu menciptakan nilai yang membuat pembeli bersedia membayar secara sukarela.",
           bullets: [
-            "Omzet adalah total seluruh uang penjualan sebelum dikurangi biaya apa pun.",
-            "Laba kotor adalah selisih penjualan setelah dikurangi modal bahan langsung (HPP).",
-            "Laba bersih adalah sisa uang setelah seluruh biaya rutin seperti listrik, sewa, dan kemasan dibayar.",
+            "Peka membaca kebutuhan nyata orang di sekitar, bukan sekadar ikut-ikutan tren sesaat.",
+            "Berani mengambil risiko secara terukur dengan menghitung biaya dan batas rugi sebelum bergerak.",
+            "Disiplin mencatat uang masuk dan uang keluar karena angka adalah kompas utama usaha.",
+            "Siap belajar dan memperbaiki produk dari masukan pelanggan pertama.",
           ],
         },
         {
-          heading: "Siklus Putaran Modal Harian",
-          body: "Usaha kecil bisa bertahan lama jika uang hasil jualan hari ini diputar kembali untuk belanja stok besok. Mengambil semua uang laci kasir untuk keperluan rumah tangga akan menghentikan putaran usaha.",
+          heading: "Perbedaan Bekerja, Berdagang, dan Membangun Usaha",
+          body: "Ketiga aktivitas ini sama-sama halal dan mulia, tetapi memiliki pola penghasilan dan cara pengelolaan yang berbeda. Memahami perbedaannya membantu Anda menyiapkan mental dan pencatatan sejak awal.",
           bullets: [
-            "Pisahkan dompet atau rekening khusus uang usaha sejak hari pertama.",
-            "Sisihkan minimal porsi pengganti modal terlebih dahulu sebelum menikmati keuntungan.",
+            "Bekerja (karyawan): menukar waktu dan keahlian untuk menerima gaji tetap dari pemberi kerja tanpa menanggung modal usaha maupun risiko barang tidak laku.",
+            "Berdagang: membeli barang jadi dari pemasok lalu menjualnya kembali untuk memperoleh selisih harga; keuntungan sangat bergantung pada kecepatan jual-beli harian.",
+            "Membangun usaha: menata produk, standar mutu, pemasaran, pembukuan, dan sistem kerja yang rapi sehingga usaha bisa terus berputar bahkan berkembang bertahap.",
+          ],
+        },
+        {
+          heading: "Contoh Penerapan dalam Kehidupan Usaha",
+          body: "Seorang mahasiswa atau ibu rumah tangga yang menitipkan 30 bungkus keripik tempe ke kantin sekolah adalah pedagang pemula. Ketika ia mulai mengemas ulang produk dengan merek sendiri, menghitung HPP lengkap dengan plastik dan ongkos kirim, mencatat modal putar di buku kas, serta merekrut tetangga untuk membantu produksi saat pesanan naik, ia sudah mulai membangun fondasi usaha.",
+          bullets: [
+            "Tidak mencampur uang belanja rumah tangga dengan uang hasil jualan hari itu.",
+            "Menghitung modal bahan baku, kemasan, dan gas sebelum membelanjakan keuntungan.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Berhasil atau tidaknya sebuah usaha rintisan tidak ditentukan oleh seberapa ramai orang melihatnya di hari pertama, melainkan oleh disiplin Anda menjaga modal tetap berputar, memahami angka omzet vs laba, dan konsisten memberi nilai terbaik bagi pelanggan.",
+          bullets: [
+            "Omzet adalah total uang penjualan masuk, bukan uang keuntungan yang bebas langsung dibelanjakan.",
+            "Mulailah dari skala kecil yang risikonya sanggup Anda kendalikan dengan tenang.",
           ],
         },
       ],
       caseStudy: {
-        title: "Warung Es Teh Mbak Rina",
-        businessType: "Minuman Segar Harian",
+        title: "Gerobak Gorengan & Teh Hangat Mas Dika",
+        businessType: "Kuliner Harian Skala Mikro",
         scenario:
-          "Hari ini Mbak Rina menjual 80 gelas es teh seharga Rp 5.000 per gelas sehingga mengantongi uang masuk Rp 400.000.",
+          "Mas Dika membuka lapak gorengan sore di depan minimarket dengan membawa modal putar harian dari tabungan pribadi.",
         calculation:
-          "Total uang Rp 400.000 itu adalah omzet. Modal bahan + es + gelas sekitar Rp 176.000 dan biaya listrik/sewa harian Rp 35.000. Jadi keuntungan bersih sebenarnya Rp 189.000.",
+          "Dalam satu sore, Mas Dika menjual 120 gorengan @ Rp 2.000 (Rp 240.000) dan 40 gelas teh hangat @ Rp 3.000 (Rp 120.000), sehingga total omzet = Rp 360.000. Biaya bahan & minyak Rp 185.000 ditambah kemasan, gas, dan porsi sewa harian Rp 45.000 (total biaya Rp 230.000). Sisa laba bersihnya Rp 360.000 - Rp 230.000 = Rp 130.000.",
         takeaway:
-          "Mbak Rina hanya boleh memakai bagian laba bersih, sedangkan Rp 211.000 tetap disimpan sebagai modal putar esok hari.",
+          "Mas Dika wajib menyisihkan Rp 230.000 lebih dulu sebagai modal belanja esok hari. Hanya porsi laba bersih Rp 130.000 (atau sebagiannya) yang boleh diambil sebagai penghasilan pribadi.",
       },
     },
-    // 2. Menemukan ide usaha
+
+    // 2. Menemukan Ide Usaha dari Masalah Sekitar
     {
       lessonId: "mulai-menemukan-ide-usaha",
       trackId: "mulai-usaha",
-      moduleId: "modul-mulai-fondasi",
+      moduleId: "modul-mulai-dunia-usaha",
       tier: "gratis",
       isPublished: true,
       illustrationKey: "idea-filter",
-      illustrationTitle: "Tiga Saringan Ide Usaha",
+      illustrationTitle: "Menyaring Ide Usaha dari Masalah Nyata",
       illustrationCaption:
-        "Ide yang kuat mempertemukan kebutuhan nyata pasar, kemampuan Anda mengeksekusi, dan kecukupan modal awal.",
+        "Ide paling potensial mempertemukan keluhan berulang warga sekitar, kemampuan eksekusi Anda, dan risiko modal yang terjangkau.",
       toolHref: "/analisis-usaha",
-      toolLabel: "Cek Kecocokan Usaha",
+      toolLabel: "Cek Ide di Analisis Usaha",
       sections: [
         {
-          heading: "Berangkat dari Masalah di Sekitar",
-          body: "Ide usaha paling cepat menghasilkan penjualan bukan yang paling unik, melainkan yang paling dibutuhkan orang di sekitar Anda. Amati keluhan kecil tetangga, pekerja kantor, atau mahasiswa setempat.",
+          heading: "Mengidentifikasi Kebutuhan dan Keluhan Masyarakat",
+          body: "Banyak calon wirausaha bingung mencari ide karena merasa harus menciptakan produk yang belum pernah ada di dunia. Padahal, mayoritas UMKM yang bertahan lama justru lahir dari pengamatan sederhana terhadap kerepotan orang-orang di sekitar rumah, kantor, sekolah, atau grup warga.",
           bullets: [
-            "Apakah orang sekitar kesulitan mencari sarapan praktis di pagi hari?",
-            "Apakah tetangga butuh layanan antar galon, cuci sepatu, atau kue hantaran mendadak?",
-            "Masalah berulang melahirkan pembelian berulang.",
+            "Kebutuhan yang memakan waktu: orang ingin sesuatu yang praktis, misalnya lauk matang atau laundry lipat rapi.",
+            "Kebutuhan yang sulit dijangkau: barang harian ada, tetapi toko terdekat jauh atau baru buka siang hari.",
+            "Masalah kualitas dan kebersihan: pembeli ingin pilihan makanan rumahan yang lebih higienis atau takaran konsisten.",
           ],
         },
         {
-          heading: "Saring dengan Kemampuan & Waktu Anda",
-          body: "Sesuaikan jenis usaha dengan jam luang dan keahlian yang sudah Anda miliki hari ini agar tidak perlu belajar dari nol sambil menanggung biaya tinggi.",
+          heading: "Mengubah Masalah Menjadi Peluang Usaha Terukur",
+          body: "Tidak semua masalah otomatis layak dijadikan usaha. Setelah menemukan keluhan nyata di sekitar, saring ide tersebut melalui tiga pertanyaan praktis agar Anda tidak salah langkah pada minggu pertama.",
           bullets: [
-            "Jika waktu terbatas (usaha sampingan), pilih sistem pre-order agar bahan tidak terbuang.",
-            "Mulai dari 1 sampai 3 produk andalan dulu sebelum memperbanyak varian.",
+            "Apakah keluhan ini terjadi berulang kali (harian/mingguan), bukan hanya setahun sekali?",
+            "Apakah Anda sudah memiliki keahlian atau kemauan cepat untuk mengerjakannya dengan mutu baik?",
+            "Dapatkah ide ini diuji dalam skala kecil (misal pre-order atau batch 15–25 unit) tanpa utang besar?",
+          ],
+        },
+        {
+          heading: "Contoh Menemukan Ide Usaha dari Lingkungan Sekitar",
+          body: "Di lingkungan perumahan pekerja, banyak keluarga berangkat pagi sebelum pukul 07.00 dan tidak sempat menyiapkan bekal atau sarapan. Masalah ini dapat dijawab dengan paket sarapan praktis siap ambil pukul 06.00 atau pemesanan pre-order malam sebelumnya via WhatsApp warga.",
+          bullets: [
+            "Area kos mahasiswa: butuh jasa cuci sepatu cepat, cetak dokumen pagi hari, atau paket lauk hemat Rp 12.000–Rp 15.000.",
+            "Area komplek keluarga: butuh jasa titip belanja pasar subuh, kue hantaran arisan, atau air galon antar cepat.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Ide usaha yang baik bukan yang paling rumit, melainkan yang memecahkan masalah nyata secara konsisten dan sanggup dijalankan dengan modal serta waktu yang Anda miliki saat ini.",
+          bullets: [
+            "Mulailah dengan 1–3 produk andalan dulu sebelum menambah banyak varian.",
+            "Gunakan sistem pre-order pada tahap awal untuk menekan risiko barang tidak laku atau terbuang.",
           ],
         },
       ],
       caseStudy: {
-        title: "Katering Lauk Harian Pak Budi",
+        title: "Sarapan Pagi & Lauk Pre-Order Bu Wati",
         businessType: "Kuliner Rumahan Pre-Order",
         scenario:
-          "Pak Budi pandai memasak dan melihat banyak pekerja di kompleknya pulang malam tanpa sempat memasak makan malam.",
+          "Bu Wati melihat banyak tetangganya yang bekerja kantoran kerepotan menyiapkan sarapan sebelum berangkat pukul 06.30 WIB.",
         calculation:
-          "Alih-alih membuka warung makan dengan sewa ruko Rp 15 juta/tahun, ia menawarkan paket 2 lauk rumahan sistem pre-order lewat grup WhatsApp warga dengan modal bahan harian Rp 300.000.",
+          "Bu Wati membuka pre-order nasi uduk lauk telur balado untuk 25 porsi terlebih dahulu. Biaya bahan baku Rp 6.500/porsi (Rp 162.500) ditambah kotak makan dan sendok Rp 1.000/porsi (Rp 25.000), sehingga modal bahan + kemasan = Rp 187.500 (Rp 7.500/porsi). Dengan harga jual Rp 12.000/porsi, total omzet 25 porsi = Rp 300.000 dan laba kotor Rp 112.500 (sebelum biaya gas/listrik rumah).",
         takeaway:
-          "Produk langsung laku 20 porsi pada hari kedua karena menjawab masalah nyata dengan risiko stok sisa hampir nol.",
+          "Karena berbasis pre-order, seluruh 25 porsi habis dipesan sejak malam hari tanpa harus menyewa ruko dan tanpa risiko nasi terbuang.",
       },
     },
-    // 3. Analisis peluang usaha
+
+    // 3. Mengenali Pelanggan dan Pasar
+    {
+      lessonId: "mulai-mengenali-pelanggan-pasar",
+      trackId: "mulai-usaha",
+      moduleId: "modul-mulai-dunia-usaha",
+      tier: "gratis",
+      isPublished: true,
+      illustrationKey: "first-customers",
+      illustrationTitle: "Memetakan Siapa Pembeli Utama Anda",
+      illustrationCaption:
+        "Menentukan target pembeli yang jelas membuat ukuran porsi, harga jual, jam buka, dan cara promosi jauh lebih tepat sasaran.",
+      toolHref: "/analisis-usaha",
+      toolLabel: "Uji Target di Analisis Usaha",
+      sections: [
+        {
+          heading: "Mengapa Produk Tidak Bisa Dijual ke 'Semua Orang'?",
+          body: "Jawaban 'target pembeli saya semua orang' sering membuat pelaku usaha bingung menentukan harga, kemasan, dan cara promosi. Pelajar SMA, pekerja kantoran, dan ibu rumah tangga memiliki prioritas belanja dan daya beli yang berbeda saat melihat produk yang sama.",
+          bullets: [
+            "Menentukan target pembeli bukan menolak pembeli lain, melainkan memfokuskan pesan agar pembeli utama cepat merasa cocok.",
+            "Semakin jelas siapa calon pelanggan Anda, semakin mudah memilih lokasi, jam berjualan, dan kisaran harga yang pas.",
+          ],
+        },
+        {
+          heading: "Mengenali Kebutuhan, Kebiasaan, dan Daya Beli",
+          body: "Sebelum meluncurkan produk, amati tiga hal penting dari calon pelanggan Anda: apa yang paling mereka cari, kapan serta bagaimana mereka biasa membeli, dan berapa harga yang membuat mereka langsung beli tanpa berpikir panjang.",
+          bullets: [
+            "Kebutuhan: apakah mereka mengejar harga hemat, porsi kenyang, tampilan rapi untuk hadiah, atau kecepatan pelayanan?",
+            "Kebiasaan: jam berapa mereka ramai mencari produk? Apakah lebih suka bayar tunai, QRIS, atau pesan lewat WhatsApp?",
+            "Daya beli: rentang harga wajar pengeluaran harian di lingkungan tersebut (misal jajan pelajar Rp 5.000–Rp 12.000 vs makan siang pekerja Rp 18.000–Rp 25.000).",
+          ],
+        },
+        {
+          heading: "Contoh Menentukan Target Pasar Produk Minuman",
+          body: "Sebuah usaha es kopi susu memiliki dua pilihan pasar: dekat sekolah/kampus dengan daya beli harian Rp 10.000–Rp 14.000 atau dekat area perkantoran dengan daya beli Rp 18.000–Rp 24.000. Untuk area kampus, ukuran gelas 12 oz dengan harga Rp 12.000 dan pembayaran QRIS lebih cepat memicu pembelian harian dibanding memaksakan cup premium Rp 24.000.",
+          bullets: [
+            "Jika targetnya pekerja sibuk, sediakan paket pesan antar atau pre-order sebelum jam makan siang.",
+            "Jika targetnya ibu rumah tangga untuk acara arisan, tonjolkan kemasan kotak rapi dan rasa konsisten.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Pelanggan membeli karena produk Anda sesuai kebutuhan dan nyaman di kantong mereka. Luangkan waktu mengamati dan mengobrol langsung dengan 10–15 calon pembeli di lingkungan target sebelum mencetak banyak kemasan atau menyewa tempat.",
+          bullets: [
+            "Kenali profil utama pembeli: usia/profesi, masalah utama, jam belanja, dan daya belinya.",
+            "Sesuaikan ukuran porsi dan harga jual dengan daya beli pasar yang dituju, namun tetap di atas HPP.",
+          ],
+        },
+      ],
+      caseStudy: {
+        title: "Penyesuaian Kemasan Es Kopi Dekat Kampus",
+        businessType: "Minuman Kemasan",
+        scenario:
+          "Rama awalnya menjual es kopi botol 500 ml seharga Rp 25.000 di dekat area kos mahasiswa, namun hanya laku 6 botol per hari karena terlalu mahal untuk jajan harian.",
+        calculation:
+          "Setelah mengamati daya beli mahasiswa sekitar berada di kisaran Rp 10.000–Rp 13.000, Rama menghadirkan ukuran cup 12 oz (HPP Rp 6.000) dengan harga Rp 12.000. Penjualan naik menjadi rata-rata 45 cup per hari: omzet Rp 540.000 dan laba kotor Rp 6.000 x 45 = Rp 270.000 per hari (dibanding sebelumnya omzet Rp 150.000).",
+        takeaway:
+          "Menyelaraskan ukuran produk dengan daya beli nyata pelanggan membuat perputaran penjualan meningkat tanpa mengorbankan margin per unit.",
+      },
+    },
+
+    // 4. Menganalisis Peluang dan Risiko Usaha (PRO)
     {
       lessonId: "mulai-analisis-peluang-usaha",
       trackId: "mulai-usaha",
-      moduleId: "modul-mulai-fondasi",
-      tier: "gratis",
+      moduleId: "modul-mulai-fondasi-usaha",
+      tier: "pro",
       isPublished: true,
       illustrationKey: "opportunity-matrix",
-      illustrationTitle: "Cek Kelayakan & Titik Impas",
+      illustrationTitle: "Analisis Kelayakan, Pesaing & Titik Impas",
       illustrationCaption:
-        "Pastikan target penjualan harian realistis dibanding jumlah calon pembeli yang lewat atau terjangkau setiap hari.",
+        "Uji keramaian lokasi, posisi pesaing, dan batas minimal penjualan (BEP) sebelum menaruh modal tetap yang besar.",
       toolHref: "/analisis-usaha",
       toolLabel: "Buka Analisis Usaha",
       sections: [
         {
-          heading: "Tiga Pertanyaan Uji Peluang",
-          body: "Sebelum mengeluarkan uang untuk membeli peralatan, uji ide Anda lewat tiga ukuran praktis agar tidak menebak-nebak pasar.",
+          heading: "Mengukur Potensi Pasar & Mengamati Pesaing",
+          body: "Peluang usaha yang bagus tetap berisiko macet jika jumlah pembeli di sekitar tidak cukup untuk menutup biaya bulanan Anda. Sebelum membayar sewa lapak atau membeli alat besar, lakukan pengamatan langsung minimal 2–3 hari di jam ramai dan jam sepi.",
           bullets: [
-            "Siapa pembeli spesifiknya dan di mana mereka biasa berkumpul?",
-            "Berapa kisaran harga yang wajar mereka bayar tanpa berpikir lama?",
-            "Apa alasan pembeli memilih produk Anda dibanding penjual yang sudah ada?",
+            "Hitung perkiraan orang yang melintas atau terjangkau secara online setiap hari (misal 200–300 orang di jam makan siang).",
+            "Catat siapa pesaing terdekat (langsung maupun produk pengganti), berapa harga jual mereka, porsinya, dan apa yang dikeluhkan pembelinya.",
           ],
         },
         {
-          heading: "Mengukur Target Penjualan Minimal (BEP)",
-          body: "Titik impas atau Break-Even Point (BEP) menunjukkan berapa unit minimal yang harus terjual dalam sebulan supaya usaha tidak rugi. Bandingkan angka itu dengan kemampuan produksi Anda.",
+          heading: "Analisis Kekuatan, Kelemahan, Peluang, dan Ancaman (SWOT)",
+          body: "SWOT sederhana membantu Anda melihat kondisi usaha secara jujur dari dua sisi: faktor internal yang bisa Anda kendalikan dan faktor eksternal dari pasar.",
           bullets: [
-            "Jika BEP menuntut 40 porsi/hari namun lingkungan sekitar hanya punya 30 calon pembeli, pertimbangkan ubah lokasi atau turunkan biaya tetap.",
+            "Kekuatan (Strength): hal unggul dari Anda, misalnya resep sambal khas, lokasi strategis bebas parkir, atau pelayanan cepat.",
+            "Kelemahan (Weakness): keterbatasan internal, misalnya modal cadangan tipis, belum punya karyawan, atau produk tidak tahan lama.",
+            "Peluang (Opportunity): celah dari luar, misalnya belum ada penjual menu makan siang di bawah Rp 20.000 di ruko sekitar.",
+            "Ancaman (Threat): risiko eksternal seperti kenaikan harga bahan musiman, hujan deras untuk lapak terbuka, atau munculnya pesaing baru.",
+          ],
+        },
+        {
+          heading: "Contoh Analisis Usaha Makanan Sederhana & Titik Impas",
+          body: "Setiap biaya sewa atau gaji bulanan menciptakan target minimal agar usaha tidak rugi, yang disebut titik impas atau Break-Even Point (BEP). Dengan membandingkan BEP terhadap potensi pasar nyata, Anda dapat melihat apakah risiko usaha masuk akal atau perlu diperkecil dulu skalanya.",
+          bullets: [
+            "Jika BEP menuntut 50 porsi/hari sedangkan estimasi pembeli yang mampir hanya 20 porsi/hari, kurangi biaya tetap dengan berjualan dari rumah atau sistem titip jual lebih dulu.",
+            "Selalu siapkan rencana cadangan apabila musim hujan atau masa libur menurunkan kunjungan fisik.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Analisis peluang dan risiko bukan untuk menakut-nakuti pemula, melainkan agar Anda berani melangkah dengan perhitungan matang dan tidak mempertaruhkan seluruh tabungan pada tebakan semata.",
+          bullets: [
+            "Uji permintaan sebelum menyewa tempat mahal.",
+            "Pastikan Anda memiliki pembeda yang jelas dan target BEP yang realistis dibanding jumlah calon pembeli.",
           ],
         },
       ],
       caseStudy: {
-        title: "Gerai Kopi Susu Dekat Sekolah",
-        businessType: "Minuman Kemasan",
+        title: "Analisis Usaha Rice Bowl Ayam Teriyaki Dekat Ruko",
+        businessType: "Kuliner Makan Siang",
         scenario:
-          "Siti ingin menyewa teras minimarket Rp 900.000/bulan untuk berjualan kopi susu Rp 12.000 dengan margin Rp 5.000 per cup.",
+          "Bayu berencana menyewa teras kios di dekat deretan kantor dan tempat kursus dengan biaya sewa Rp 1.200.000/bulan serta listrik/kebersihan Rp 300.000/bulan (total biaya tetap Rp 1.500.000/bulan).",
         calculation:
-          "BEP sewa saja = Rp 900.000 / Rp 5.000 = 180 cup per bulan (6 cup/hari). Setelah mengobservasi lokasi selama 3 sore, ada lebih dari 250 orang lewat per jam.",
+          "Harga jual rice bowl direncanakan Rp 18.000/porsi dengan biaya bahan baku + kotak makan Rp 10.500/porsi, sehingga margin kontribusi per porsi = Rp 7.500. Maka BEP biaya tetap = Rp 1.500.000 / Rp 7.500 = 200 porsi/bulan (atau minimal 7 porsi/hari dalam 30 hari). Survei 3 hari menunjukkan 300 orang melintas setiap jam 11.30–14.00 dan penjual nasi terdekat mematok harga Rp 22.000–Rp 25.000.",
         takeaway:
-          "Target minimal 6 cup/hari sangat masuk akal dibanding keramaian lokasi sehingga peluang layak dijalankan.",
-      },
-    },
-    // 4. Modal dan persiapan usaha
-    {
-      lessonId: "mulai-modal-dan-persiapan",
-      trackId: "mulai-usaha",
-      moduleId: "modul-mulai-fondasi",
-      tier: "gratis",
-      isPublished: true,
-      illustrationKey: "capital-split",
-      illustrationTitle: "Pembagian 3 Pos Modal Awal",
-      illustrationCaption:
-        "Jangan habiskan seluruh modal untuk peralatan; sisakan dana kerja dan cadangan untuk minggu-minggu pertama.",
-      toolHref: "/generator-nota",
-      toolLabel: "Siapkan Format Nota",
-      sections: [
-        {
-          heading: "Membagi Modal ke Tiga Pos Aman",
-          body: "Kesalahan umum pemula adalah menghabiskan hampir semua uang untuk beli mesin, etalase, atau dekorasi mahal, lalu kehabisan dana saat harus membeli bahan baku minggu kedua.",
-          bullets: [
-            "Pos Alat Kerja (maksimal 50%): peralatan inti yang benar-benar memproduksi barang.",
-            "Pos Bahan & Kemasan Awal (30%): bahan untuk produksi gelombang pertama.",
-            "Pos Dana Cadangan Operasional (20%): penyangga saat penjualan minggu pertama belum ramai.",
-          ],
-        },
-        {
-          heading: "Persiapan Administrasi Ringkas",
-          body: "Siapkan alat pencatatan sederhana sejak hari pertama menerima pembayaran, termasuk kop nota atau struk agar pembeli merasa yakin bertransaksi.",
-          bullets: [
-            "Siapkan akun pembayaran terpisah (rekening atau dompet digital khusus usaha).",
-            "Gunakan format nota rapi untuk pesanan satuan maupun pesanan partai kecil.",
-          ],
-        },
-      ],
-      caseStudy: {
-        title: "Usaha Dimsum Rumahan Modal Rp 2 Juta",
-        businessType: "Makanan Siap Saji",
-        scenario:
-          "Andi memiliki total tabungan Rp 2.000.000 untuk memulai jualan dimsum beku dan kukus.",
-        calculation:
-          "Andi mengalokasikan Rp 850.000 untuk klakat kukusan dan timbangan, Rp 700.000 untuk bahan 200 pcs dimsum + kemasan, dan menyimpan Rp 450.000 sebagai dana cadangan.",
-        takeaway:
-          "Ketika pesanan minggu pertama masih pelan, usaha Andi tetap berjalan tenang karena tidak terjebak kehabisan uang belanja.",
-      },
-    },
-    // 5. Menghitung HPP
-    {
-      lessonId: "mulai-menghitung-hpp",
-      trackId: "mulai-usaha",
-      moduleId: "modul-mulai-harga-pasar",
-      tier: "gratis",
-      isPublished: true,
-      illustrationKey: "hpp-breakdown",
-      illustrationTitle: "Tiga Komponen Penyusun HPP",
-      illustrationCaption:
-        "HPP yang akurat menjumlahkan bahan baku utama, kemasan per unit, dan porsi biaya produksi per batch.",
-      toolHref: "/kalkulator-hpp#kalkulator",
-      toolLabel: "Buka Kalkulator HPP",
-      sections: [
-        {
-          heading: "Apa Saja yang Masuk HPP?",
-          body: "HPP adalah total biaya nyata untuk menghasilkan satu produk hingga siap diserahkan ke pembeli. Melupakan kemasan, saus, stiker, atau gas membuat keuntungan terlihat besar di atas kertas padahal kas terus menipis.",
-          bullets: [
-            "Bahan baku utama & bumbu/bahan pelengkap yang ikut habis.",
-            "Kemasan langsung: kotak, gelas, sendok plastik, kantong, dan stiker label.",
-            "Biaya produksi langsung: gas elpiji, listrik oven/kulkas, atau ongkos tenaga produksi.",
-          ],
-        },
-        {
-          heading: "Cara Mudah Menghitung dari 1 Resep (Batch)",
-          body: "Timbang atau catat total biaya satu kali masak atau satu kali pembuatan, lalu bagi dengan jumlah produk layak jual yang benar-benar dihasilkan.",
-          bullets: [
-            "Jika satu adonan menghasilkan 25 roti namun 1 roti sering rusak saat diuji, bagi total biaya dengan 24 roti layak jual.",
-          ],
-        },
-      ],
-      caseStudy: {
-        title: "Donat Kentang Bu Sari (1 Resep = 20 Pcs)",
-        businessType: "Roti & Kue Rumahan",
-        scenario:
-          "Bu Sari berbelanja tepung, kentang, telur, gula, dan minyak goreng seharga Rp 44.000 untuk satu adonan isi 20 donat.",
-        calculation:
-          "Ditambah kotak dus & kertas alas Rp 12.000 serta porsi gas + topping Rp 14.000, total biaya batch = Rp 70.000. Dibagi 20 pcs = HPP Rp 3.500/pcs.",
-        takeaway:
-          "Jika Bu Sari sebelumnya mengira modal hanya Rp 2.200/pcs (bahan saja), ia hampir kehilangan Rp 1.300 di setiap donat yang terjual.",
-      },
-    },
-    // 6. Menentukan harga jual
-    {
-      lessonId: "mulai-menentukan-harga-jual",
-      trackId: "mulai-usaha",
-      moduleId: "modul-mulai-harga-pasar",
-      tier: "gratis",
-      isPublished: true,
-      illustrationKey: "pricing-ladder",
-      illustrationTitle: "Tangga Pembentukan Harga Jual",
-      illustrationCaption:
-        "Harga jual ideal berdiri di atas HPP, biaya operasional, dan target margin laba yang tahan terhadap promo.",
-      toolHref: "/kalkulator-hpp#kalkulator",
-      toolLabel: "Hitung Harga di Kalkulator HPP",
-      sections: [
-        {
-          heading: "Hindari Perang Harga Buta",
-          body: "Menetapkan harga semata-mata lebih murah dari pesaing tanpa melihat HPP sangat berbahaya. Penjual dengan modal bahan besar akan menang dalam perang harga, sedangkan pelaku usaha kecil akan kehabisan napas.",
-          bullets: [
-            "Gunakan HPP sebagai batas lantai harga terbawah.",
-            "Tambahkan margin sehat (umumnya 30%–50% untuk kuliner/ritel cepat, menyesuaikan pasar) untuk menutup operasional dan menghasilkan laba.",
-          ],
-        },
-        {
-          heading: "Memasukkan Ruang Diskon atau Komisi",
-          body: "Jika kelak produk masuk aplikasi pesan-antar atau dititipkan ke reseller, harga jual harus sudah memperhitungkan ruang komisi agar Anda tidak rugi saat memberi diskon.",
-          bullets: [
-            "Bedakan harga jual langsung di toko dengan harga khusus reseller atau platform berpotongan komisi.",
-          ],
-        },
-      ],
-      caseStudy: {
-        title: "Menetapkan Harga Donat Bu Sari (HPP Rp 3.500)",
-        businessType: "Roti & Kue Rumahan",
-        scenario:
-          "HPP donat Bu Sari Rp 3.500 per buah. Harga pasaran kue sejenis di sekitar tempat tinggalnya Rp 5.000–Rp 6.000.",
-        calculation:
-          "Dengan harga jual Rp 5.500/pcs, margin kotor adalah Rp 2.000/pcs (sekitar 36% dari harga jual). Paket isi 6 dijual Rp 30.000 (Rp 5.000/pcs) tetap menyisakan laba Rp 9.000 per kotak.",
-        takeaway:
-          "Harga tetap menarik di mata pembeli sekaligus punya ruang untuk promo paket isi 6 tanpa menggerus modal.",
-      },
-    },
-    // 7. Memulai pemasaran
-    {
-      lessonId: "mulai-memulai-pemasaran",
-      trackId: "mulai-usaha",
-      moduleId: "modul-mulai-harga-pasar",
-      tier: "gratis",
-      isPublished: true,
-      illustrationKey: "first-customers",
-      illustrationTitle: "Jalur Mendapat 10 Pembeli Pertama",
-      illustrationCaption:
-        "Mulai dari lingkaran orang terdekat, buat foto produk yang jelas, dan permudah cara pemesanan.",
-      toolHref: "/katalog",
-      toolLabel: "Lihat Katalog Digital",
-      sections: [
-        {
-          heading: "Lingkaran Terdekat adalah Penguji Terbaik",
-          body: "Tidak perlu langsung beriklan besar-besaran pada minggu pertama. Pembeli awal biasanya datang dari teman kerja, keluarga, grup lingkungan, atau pelanggan lama yang sudah percaya pada Anda.",
-          bullets: [
-            "Siapkan 1 pesan penawaran singkat berisi: nama produk, keunggulan utama, harga jelas, dan tombol/cara pesan.",
-            "Minta masukan jujur dari 5–10 pembeli pertama mengenai rasa, porsi, atau kemasan.",
-          ],
-        },
-        {
-          heading: "Buat Pembeli Mudah Memesan & Mengingat",
-          body: "Banyak calon pembeli batal membeli hanya karena harus bertanya harga atau bingung cara transfer. Tampilkan daftar harga secara ringkas dan sertakan kontak yang aktif.",
-          bullets: [
-            "Cantumkan nama toko atau usaha di kemasan maupun nota penjualan agar mudah dicari saat ingin pesan ulang.",
-          ],
-        },
-      ],
-      caseStudy: {
-        title: "Peluncuran Sambal Kemasan Mbak Dewi",
-        businessType: "Produk Kemasan UMKM",
-        scenario:
-          "Mbak Dewi merilis sambal cumi botol 150g seharga Rp 25.000 dan ingin mendapatkan penjualan minggu pertama tanpa biaya iklan.",
-        calculation:
-          "Ia membagikan foto produk berlatar bersih plus promo paket 2 botol Rp 47.000 ke 35 kontak WhatsApp dan 2 grup kantor. Hasilnya 14 botol terjual (omzet Rp 338.000) dalam 3 hari.",
-        takeaway:
-          "Kejelasan foto, harga, dan kemudahan memesan lewat satu pesan singkat jauh lebih efektif daripada promosi bertele-tele.",
+          "Target impas 7 porsi/hari sangat realistis dibanding keramaian lokasi, dan celah harga Rp 18.000 memberi keunggulan pembeda yang jelas bagi pekerja mencari makan siang cepat.",
       },
     },
 
-    // ---- JALUR 2: KEMBANGKAN USAHA ----
-    // 8. Fondasi pengelolaan UMKM
+    // 5. Menghitung Modal Awal dan Biaya Operasional (PRO)
     {
-      lessonId: "kembang-fondasi-umkm",
+      lessonId: "mulai-modal-dan-persiapan",
+      trackId: "mulai-usaha",
+      moduleId: "modul-mulai-fondasi-usaha",
+      tier: "pro",
+      isPublished: true,
+      illustrationKey: "capital-split",
+      illustrationTitle: "Memisahkan Modal Investasi, Modal Kerja & Cadangan",
+      illustrationCaption:
+        "Alokasi modal yang seimbang mencegah usaha kehabisan napas saat penjualan minggu pertama masih bertumbuh.",
+      toolHref: "/kalkulator-bep",
+      toolLabel: "Hitung Balik Modal (BEP)",
+      sections: [
+        {
+          heading: "Membedakan Modal Investasi dan Modal Kerja",
+          body: "Banyak calon wirausaha hanya menghitung harga gerobak atau mesin saat menyebut 'modal', lalu kaget ketika tidak punya uang untuk membeli bahan baku minggu kedua. Modal awal usaha selalu terdiri dari dua pos utama ditambah dana cadangan.",
+          bullets: [
+            "Modal investasi: pembelian barang atau persiapan awal yang dipakai berulang dalam jangka panjang, seperti kompor, kulkas, timbangan, meja booth, atau renovasi ringan.",
+            "Modal kerja: uang tunai yang berputar untuk belanja bahan baku awal, kemasan, biaya promosi perdana, serta ongkos operasional bulan pertama.",
+            "Dana cadangan: penyangga kas (disarankan 15%–25% dari total modal) agar operasional tidak berhenti jika penjualan awal belum mencapai target.",
+          ],
+        },
+        {
+          heading: "Mengenali Biaya Tetap dan Biaya Variabel",
+          body: "Dalam menyusun anggaran operasional bulanan, pisahkan biaya yang nilainya tetap berjalan meski toko sepi dari biaya yang hanya keluar ketika ada produksi atau penjualan.",
+          bullets: [
+            "Biaya tetap (Fixed Cost): sewa tempat, gaji karyawan tetap, kuota internet kasir, biaya listrik dasar, dan penyusutan alat.",
+            "Biaya variabel (Variable Cost): bahan baku makanan/minuman, botol/kotak kemasan, plastik, gas produksi sesuai volume masak, serta komisi penjualan.",
+          ],
+        },
+        {
+          heading: "Contoh Perhitungan Modal Usaha Kecil",
+          body: "Misalkan Anda ingin membuka usaha minuman kekinian skala booth lipat. Jangan menghabiskan seluruh dana Rp 4 juta hanya untuk membuat booth mewah. Pilih peralatan fungsional yang bersih dan awet sehingga porsi dana kerja dan cadangan tetap memadai.",
+          bullets: [
+            "Utamakan alat yang langsung memengaruhi kualitas produk dan kecepatan layanan.",
+            "Jika modal sangat terbatas, sewa atau beli peralatan bekas layak pakai terlebih dahulu hingga penjualan terbukti stabil.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Menghitung modal awal secara menyeluruh membuat Anda tahu persis berapa uang yang dibutuhkan sebelum memulai, sekaligus menjadi dasar menghitung berapa lama modal investasi tersebut dapat kembali melalui Kalkulator BEP.",
+          bullets: [
+            "Total Modal Awal = Modal Investasi Alat + Modal Kerja Awal + Dana Cadangan Operasional.",
+            "Jangan pernah memulai usaha dengan 100% modal habis di peralatan tanpa sisa uang putar.",
+          ],
+        },
+      ],
+      caseStudy: {
+        title: "Rincian Modal Booth Minuman Boba Modal Rp 4,1 Juta",
+        businessType: "Booth Minuman Segar",
+        scenario:
+          "Nadia ingin memulai booth minuman di teras ruko dan menyusun anggaran modal awal agar siap beroperasi minimal satu bulan pertama dengan aman.",
+        calculation:
+          "Modal Investasi Alat: meja booth lipat Rp 950.000 + mesin cup sealer Rp 650.000 + blender & termos es Rp 600.000 = Rp 2.200.000. Modal Kerja Awal: bahan baku + cup/tutup untuk 200 porsi pertama (@ Rp 4.500 = Rp 900.000) + sewa teras & listrik bulan pertama Rp 900.000 = Rp 1.800.000 (atau bahan awal Rp 900.000 ditambah dana cadangan operasional/sewa Rp 1.000.000 = total modal Rp 4.100.000).",
+        takeaway:
+          "Dengan memisahkan Rp 2.200.000 alat, Rp 900.000 bahan awal, dan Rp 1.000.000 dana cadangan, Nadia tetap tenang membayar sewa dan belanja ulang bahan baku di minggu-minggu awal.",
+      },
+    },
+
+    // 6. Menghitung HPP Produk (PRO)
+    {
+      lessonId: "mulai-menghitung-hpp",
+      trackId: "mulai-usaha",
+      moduleId: "modul-mulai-fondasi-usaha",
+      tier: "pro",
+      isPublished: true,
+      illustrationKey: "hpp-breakdown",
+      illustrationTitle: "Tiga Unsur Utama Penyusun HPP Akurat",
+      illustrationCaption:
+        "HPP per unit berasal dari penjumlahan bahan baku, tenaga produksi langsung, dan overhead produksi dibagi jumlah unit layak jual.",
+      toolHref: "/kalkulator-hpp#kalkulator",
+      toolLabel: "Buka Kalkulator HPP CuanKit",
+      sections: [
+        {
+          heading: "Pengertian Harga Pokok Produksi / Penjualan (HPP)",
+          body: "Harga Pokok Produksi (HPP) adalah total biaya langsung dan tidak langsung di dapur atau ruang kerja untuk menghasilkan satu unit produk hingga siap diserahkan kepada pembeli. Tanpa mengetahui HPP yang akurat, Anda bisa mengira sedang untung padahal harga jual belum menutup biaya kemasan, tenaga, maupun gas.",
+          bullets: [
+            "HPP berbeda dengan biaya belanja bahan utama saja.",
+            "HPP menjadi batas lantai harga paling bawah: menjual di bawah HPP berarti Anda menombok di setiap produk yang laku.",
+          ],
+        },
+        {
+          heading: "Menghitung Bahan Baku, Tenaga Kerja, dan Overhead",
+          body: "Agar hitungan tidak meleset, biasakan mencatat biaya untuk satu kali masak atau satu kali pembuatan (1 batch), lalu jumlahkan ketiga komponen berikut:",
+          bullets: [
+            "Bahan baku & kemasan: seluruh bahan utama, bumbu, topping, saus, kotak/gelas, sedotan, plastik, dan stiker label.",
+            "Tenaga kerja produksi: upah karyawan produksi per batch atau porsi nilai waktu kerja Anda sendiri (misalnya Rp 15.000 per batch agar tidak merasa kerja gratis selamanya).",
+            "Overhead produksi: porsi gas elpiji, listrik oven/freezer/blender, air bersih, serta toleransi susut bahan (misal minyak menguap atau 1–2 kue retak yang tidak bisa dijual).",
+          ],
+        },
+        {
+          heading: "Menghitung HPP per Unit (Makanan & Minuman)",
+          body: "Setelah seluruh biaya 1 batch terkumpul, bagilah dengan jumlah produk yang benar-benar layak dijual. Untuk mempermudah perhitungan rutin tiap resep, gunakan langsung fitur Kalkulator HPP CuanKit.",
+          bullets: [
+            "Rumus praktis: HPP per Unit = Total Biaya 1 Batch ÷ Jumlah Unit Layak Jual.",
+            "Contoh minuman 1 batch 20 botol kopi susu (250 ml): bahan kopi/susu/gula aren Rp 104.000 + 20 botol & stiker Rp 36.000 + es/listrik/tenaga racik Rp 20.000 = Rp 160.000 ÷ 20 botol = HPP Rp 8.000/botol.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Semakin rinci Anda mencatat unsur bahan, kemasan, tenaga, dan overhead saat menghitung HPP, semakin sehat harga jual yang bisa Anda tentukan.",
+          bullets: [
+            "Jangan pernah melupakan biaya kemasan, sendok, kantong plastik, dan porsi gas dalam HPP.",
+            "Masukkan semua rincian bahan ke Kalkulator HPP CuanKit dan simpan sebagai resep standar usaha Anda.",
+          ],
+        },
+      ],
+      caseStudy: {
+        title: "Perhitungan HPP Brownies Kukus Bu Sari (1 Loyang = 16 Potong)",
+        businessType: "Kue & Roti Rumahan",
+        scenario:
+          "Bu Sari ingin memastikan modal asli per potong brownies kukus sebelum mematok harga jual di warung dan WhatsApp.",
+        calculation:
+          "Bahan baku 1 loyang (tepung, cokelat batang, telur, gula, mentega, keju): Rp 58.000. Kemasan (kertas alas + dus mika satuan 16 pcs): Rp 14.000. Overhead gas/kukusan Rp 8.000 + ongkos tenaga produksi per loyang Rp 16.000 (total tenaga & overhead = Rp 24.000). Total biaya 1 loyang = Rp 58.000 + Rp 14.000 + Rp 24.000 = Rp 96.000. Dibagi 16 potong layak jual = HPP Rp 6.000/potong.",
+        takeaway:
+          "Jika Bu Sari dulu mengira modalnya hanya Rp 3.625 (bahan saja tanpa kemasan, tenaga, dan gas), ia kini sadar batas modal sesungguhnya adalah Rp 6.000/potong.",
+      },
+    },
+
+    // 7. Menentukan Harga Jual dan Menghitung Keuntungan (PRO)
+    {
+      lessonId: "mulai-menentukan-harga-jual",
+      trackId: "mulai-usaha",
+      moduleId: "modul-mulai-fondasi-usaha",
+      tier: "pro",
+      isPublished: true,
+      illustrationKey: "pricing-ladder",
+      illustrationTitle: "Struktur Harga Jual, Laba, dan Margin",
+      illustrationCaption:
+        "Harga jual yang sehat menutup HPP dan biaya operasional sekaligus memberi ruang untuk margin laba serta potongan komisi.",
+      toolHref: "/kalkulator-hpp#kalkulator",
+      toolLabel: "Simulasikan di Kalkulator HPP",
+      sections: [
+        {
+          heading: "Memahami HPP, Harga Jual, Laba, dan Margin",
+          body: "Banyak pelaku UMKM masih tertukar antara markup dan margin sehingga keliru memberi diskon. Mengetahui perbedaan keduanya menjaga usaha Anda tetap aman saat membuat promo.",
+          bullets: [
+            "Laba kotor per unit = Harga Jual - HPP. Contoh: harga jual Rp 20.000 dan HPP Rp 13.000 memberi laba kotor Rp 7.000.",
+            "Markup dihitung dari HPP: Rp 7.000 ÷ Rp 13.000 = 53,8%.",
+            "Margin kotor dihitung dari Harga Jual: Rp 7.000 ÷ Rp 20.000 = 35%. Saat memberi diskon, potongan diskon dihitung dari Harga Jual, bukan dari HPP!",
+          ],
+        },
+        {
+          heading: "Menentukan Harga Jual yang Rasional",
+          body: "Harga jual tidak ditentukan dengan cara ikut-ikutan membanting harga pesaing termurah. Harga jual ideal mempertimbangkan tiga faktor sekaligus:",
+          bullets: [
+            "Lantai biaya: harga wajib di atas HPP ditambah alokasi biaya operasional (sewa, kuota, listrik toko).",
+            "Nilai di mata pelanggan: rasa, keunikan kemasan, dan kecepatan layanan membenarkan harga yang layak.",
+            "Ruang saluran jual: jika dijual lewat aplikasi pesan-antar berpotongan komisi 20% atau lewat reseller, siapkan harga khusus kanal tersebut agar laba bersih Anda tidak habis terpotong.",
+          ],
+        },
+        {
+          heading: "Contoh Simulasi Harga Jual & Menghitung Keuntungan",
+          body: "Misalkan Anda menjual nasi bento seharga Rp 20.000 dengan HPP Rp 13.000 dan porsi biaya operasional Rp 2.000/boks. Laba kotor Anda Rp 7.000/boks, sedangkan laba bersih setelah biaya operasional Rp 5.000/boks (margin bersih 25%). Jika terjual 40 boks/hari dalam 25 hari kerja (1.000 boks), potensi laba bersih bulanan = Rp 5.000 x 1.000 = Rp 5.000.000 (sebelum biaya tak terduga).",
+          bullets: [
+            "Uji beberapa skenario margin langsung di Kalkulator HPP CuanKit sebelum mencetak daftar harga.",
+            "Sediakan paket isi hemat (bundling) daripada sering memberi diskon eceran tanpa hitung margin.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Harga jual yang terlalu murah membuat Anda kelelahan bekerja tanpa sisa laba, sedangkan harga jual yang terlalu mahal tanpa nilai tambah membuat barang lambat laku. Temukan titik temu rasional berbasis data HPP dan kebutuhan pasar.",
+          bullets: [
+            "Selalu bedakan persentase markup (atas HPP) dan margin (atas harga jual).",
+            "Sesuaikan harga di aplikasi pesan-antar agar potongan komisi tidak memakan keuntungan Anda.",
+          ],
+        },
+      ],
+      caseStudy: {
+        title: "Simulasi Harga Jual Nasi Bento Langsung vs Aplikasi",
+        businessType: "Kuliner Harian & Pesan Antar",
+        scenario:
+          "Dapur Kenyang memproduksi nasi bento dengan HPP Rp 13.000/boks dan alokasi operasional toko Rp 2.000/boks (total biaya penuh Rp 15.000/boks).",
+        calculation:
+          "Untuk pembelian langsung via WhatsApp/toko, harga ditetapkan Rp 20.000/boks -> laba kotor Rp 7.000 (margin kotor 35%) dan laba bersih Rp 5.000/boks (margin bersih 25%). Ketika masuk ke aplikasi pesan-antar yang memotong komisi 20%, jika tetap memakai harga Rp 20.000 maka uang masuk tinggal Rp 16.000 (laba turun menjadi Rp 1.000). Dengan menaikkan harga khusus aplikasi menjadi Rp 25.000, potongan 20% (Rp 5.000) menyisakan Rp 20.000 -> laba bersih tetap Rp 5.000/boks.",
+        takeaway:
+          "Membedakan struktur harga langsung dan aplikasi berpotongan komisi melindungi keuntungan usaha tanpa membebani pembeli langsung.",
+      },
+    },
+
+    // =========================================================================
+    // JALUR 2: KEMBANGKAN USAHA (8-10 Gratis, 11-14 Pro)
+    // =========================================================================
+    // 8. Mengapa Usaha Ramai Belum Tentu Untung?
+    {
+      lessonId: "kembang-ramai-belum-untung",
       trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-operasional",
+      moduleId: "modul-kembang-fondasi-umkm",
+      tier: "gratis",
+      isPublished: true,
+      illustrationKey: "business-map",
+      illustrationTitle: "Jebakan Omzet Besar vs Laba Bersih Tipis",
+      illustrationCaption:
+        "Antrean panjang hanya menghasilkan uang masuk (omzet). Laba baru terwujud jika harga jual sanggup menutup HPP dan semua biaya rutin.",
+      toolHref: "/generator-nota",
+      toolLabel: "Catat Transaksi di Generator Nota",
+      sections: [
+        {
+          heading: "Perbedaan Mendasar Omzet dan Keuntungan",
+          body: "Banyak pelaku UMKM merasa tenang ketika laci kasir penuh uang kertas setiap malam. Padahal, uang Rp 1.000.000 di laci kasir itu adalah omzet (penjualan kotor), bukan keuntungan. Jika modal barangnya Rp 780.000 dan biaya sewa serta listrik harian Rp 200.000, maka hasil bersih kerja seharian sebenarnya hanya Rp 20.000.",
+          bullets: [
+            "Omzet tinggi hanya membuktikan barang laku terjual, belum membuktikan usaha menghasilkan laba.",
+            "Keuntungan bersih adalah sisa nyata setelah seluruh biaya bahan, susut, karyawan, sewa, dan listrik dibayar.",
+          ],
+        },
+        {
+          heading: "Kesalahan Umum Mengelola Uang Usaha",
+          body: "Mengapa toko yang terlihat ramai pembeli sering kehabisan uang untuk kulakan atau malah berutang? Biasanya terdapat satu atau lebih kebocoran operasional berikut:",
+          bullets: [
+            "Menjual terlalu murah karena ikut perang harga tanpa menghitung ulang HPP sebenarnya.",
+            "Banyak pengeluaran kecil tunai (plastik, es batu, parkir, pulsa, bensin) keluar dari laci tanpa pernah dicatat.",
+            "Pembelian barang tidak terpantau dengan nota sehingga ada order yang lupa ditagih atau salah hitung kembalian.",
+            "Memberikan promo gratis ongkir atau potongan besar-besaran tanpa memeriksa batas aman margin.",
+          ],
+        },
+        {
+          heading: "Contoh Usaha Ramai Tetapi Tidak Menghasilkan Laba",
+          body: "Sebuah warung makan menjual paket hemat Rp 12.000 untuk menarik antrean panjang. Karena porsi nasi dan minyak goreng tidak ditakar standar, biaya bahan membengkak menjadi Rp 10.200/porsi. Dengan hanya Rp 1.800 margin kotor per porsi, penjualan 70 porsi hanya menyumbang Rp 126.000/hari—tidak cukup untuk membayar sewa kios dan gaji satu pegawai.",
+          bullets: [
+            "Biasakan menerbitkan nota untuk setiap transaksi atau rekap harian agar uang masuk dan item keluar selalu cocok.",
+            "Evaluasi kembali takaran bahan dan harga jual setiap menu terlaris.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Ramai adalah langkah awal yang baik, tetapi usaha baru sehat apabila keramaian tersebut meninggalkan laba bersih positif. Mulai tertibkan bukti transaksi harian dengan Generator Nota dan periksa seluruh biaya agar kerja keras Anda tidak habis di jalan.",
+          bullets: [
+            "Jangan pernah menilai kesehatan usaha hanya dari ramainya pembeli atau besarnya omzet harian.",
+            "Pastikan setiap porsi penjualan memiliki margin yang cukup untuk menutup biaya tetap harian.",
+          ],
+        },
+      ],
+      caseStudy: {
+        title: "Warung Ayam Penyet Pak Agus yang Selalu Antre",
+        businessType: "Warung Makan Harian",
+        scenario:
+          "Warung Pak Agus selalu ramai dan mampu menjual rata-rata 90 porsi ayam penyet per hari seharga Rp 15.000/porsi.",
+        calculation:
+          "Omzet harian Pak Agus mencapai Rp 1.350.000/hari (sekitar Rp 40.500.000 sebulan). Namun setelah diaudit ulang, HPP riil (ayam, beras, bumbu, sambal, lalapan, minyak, kotak makan, gas) ternyata Rp 12.200/porsi atau Rp 1.098.000/hari, sehingga laba kotornya hanya Rp 252.000/hari. Sementara biaya tetap harian: sewa kios Rp 100.000 + gaji 2 pegawai Rp 140.000 + listrik/air/kebersihan Rp 25.000 = Rp 265.000/hari. Warung Pak Agus ternyata rugi Rp 13.000/hari!",
+        takeaway:
+          "Dengan menakar porsi sambal/minyak, menaikkan harga menjadi Rp 16.500 (atau paket dengan es teh Rp 19.000), dan menertibkan nota harian, warung kembali membukukan laba bersih sehat.",
+      },
+    },
+
+    // 9. Memisahkan Uang Pribadi dan Uang Usaha
+    {
+      lessonId: "kembang-pisah-uang-usaha",
+      trackId: "kembangkan-usaha",
+      moduleId: "modul-kembang-fondasi-umkm",
       tier: "gratis",
       isPublished: true,
       illustrationKey: "umkm-pillars",
-      illustrationTitle: "Tiga Pilar UMKM Tertib",
+      illustrationTitle: "Tiga Aturan Memisahkan Uang Pribadi & Usaha",
       illustrationCaption:
-        "Pemisahan kas, bukti transaksi yang konsisten, dan jadwal evaluasi mingguan menjadi pondasi usaha naik kelas.",
-      toolHref: "/generator-nota",
-      toolLabel: "Buat Nota Transaksi",
+        "Rekening terpisah, gaji pemilik yang tetap, dan pencatatan Buku Kas harian menjaga modal usaha tidak bocor ke rumah tangga.",
+      toolHref: "/buku-kas",
+      toolLabel: "Buka Buku Kas CuanKit",
       sections: [
         {
-          heading: "Menghentikan Kebocoran Kecil Harian",
-          body: "Saat penjualan mulai ramai, kebocoran paling sering bukan karena barang hilang, melainkan belanja kecil-kecilan tanpa catatan dan pemakaian uang kas usaha untuk keperluan pribadi.",
+          heading: "Pentingnya Pemisahan Keuangan Usaha dan Pribadi",
+          body: "Pemisahan keuangan adalah langkah pertama yang membedakan usaha amatir dari UMKM yang siap berkembang. Saat uang usaha dan uang pribadi berada di tempat terpisah, Anda bisa langsung melihat apakah usaha benar-benar bertumbuh atau justru pelan-pelan memakan tabungan sendiri.",
           bullets: [
-            "Tentukan gaji pemilik dalam jumlah tetap tiap minggu/bulan, jangan mengambil kas seenaknya.",
-            "Biasakan menerbitkan nota atau mencatat setiap order, termasuk pesanan DP dan jatuh tempo.",
+            "Modal kulakan dan pembayaran pemasok selalu siap tanpa terganggu kebutuhan mendadak rumah tangga.",
+            "Anda memiliki catatan keluar-masuk bersih sehingga mudah mengetahui posisi untung rugi bulanan.",
+            "Rekam jejak keuangan yang rapi menjadi syarat penting jika kelak membutuhkan pembiayaan tambahan atau bermitra.",
           ],
         },
         {
-          heading: "Ritme Evaluasi 15 Menit per Minggu",
-          body: "Sisihkan waktu setiap hari Minggu sore untuk memeriksa catatan minggu berjalan: produk mana paling laris, berapa total pemasukan tunai vs transfer, dan tagihan mana yang belum lunas.",
+          heading: "Risiko Mencampur Uang Pribadi dan Uang Usaha",
+          body: "Mencampur uang kas toko dengan dompet pribadi sering terasa praktis pada minggu pertama, namun menimbulkan dampak jangka panjang yang berat.",
           bullets: [
-            "Keputusan bisnis yang cepat lahir dari catatan rapi, bukan sekadar ingatan.",
+            "Modal tergerus tanpa sadar: mengambil uang kasir Rp 50.000–Rp 100.000 tiap hari untuk makan atau bensin pribadi bisa melampaui laba bersih toko.",
+            "Buta kondisi usaha: sulit membedakan apakah kas menipis karena toko merugi atau karena terlalu banyak diambil pemilik.",
+            "Ketergantungan utang konsumtif untuk menambal belanja stok barang yang sebenarnya laku keras.",
+          ],
+        },
+        {
+          heading: "Contoh Pencatatan Sederhana & Langkah Praktis",
+          body: "Pemisahan uang tidak harus rumit. Terapkan tiga kebiasaan mudah berikut mulai minggu ini, lalu pantau secara teratur lewat Buku Kas CuanKit.",
+          bullets: [
+            "Siapkan 1 rekening bank atau dompet digital khusus usaha yang berbeda dari rekening pribadi.",
+            "Tetapkan gaji pemilik dalam nominal tetap (misalnya Rp 2.500.000/bulan atau Rp 600.000/minggu) sesuai kemampuan laba usaha.",
+            "Jika terpaksa memakai uang usaha di luar jadwal gaji atau menyuntikkan modal pribadi, wajib dicatat sebagai 'Prive Pemilik' atau 'Suntikan Modal' di Buku Kas.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Memperlakukan usaha sebagai entitas terpisah bahkan untuk toko rumahan kecil melindungi kesejahteraan keluarga Anda dan masa depan usaha sekaligus.",
+          bullets: [
+            "Pemilik usaha tetap berhak digaji, tetapi harus dalam jumlah terukur yang sesuai kemampuan laba bersih.",
+            "Catat seluruh transaksi masuk dan keluar usaha secara rutin di Buku Kas terpisah.",
           ],
         },
       ],
       caseStudy: {
-        title: "Laundry Kiloan Mas Hendra",
-        businessType: "Jasa Harian",
+        title: "Penertiban Kas Toko Kelontong Ibu Ratna",
+        businessType: "Toko Kelontong Lingkungan",
         scenario:
-          "Omzet laundry Mas Hendra mencapai Rp 12 juta/bulan, tetapi akhir bulan sering bingung ke mana larinya uang tunai.",
+          "Toko Ibu Ratna beromzet rata-rata Rp 1.800.000/hari, tetapi barang di rak makin sedikit dan ia sering kekurangan dana saat sales distributor datang.",
         calculation:
-          "Setelah mewajibkan nota tertulis untuk setiap pelanggan serta memisahkan gaji pribadi Rp 3,5 juta/bulan di rekening terpisah, ditemukan Rp 1,4 juta sebelumnya habis untuk jajan dan belanja mendadak tak tercatat.",
+          "Setelah mulai dicatat selama 30 hari, ternyata laba bersih toko sebenarnya Rp 2.900.000/bulan. Namun selama ini uang dapur, jajan anak, dan pulsa keluarga diambil bebas dari laci kasir rata-rata Rp 120.000/hari (= Rp 3.600.000/bulan), sehingga setiap bulan modal barang toko tergerus Rp 700.000. Kini Ibu Ratna menetapkan gaji pribadi Rp 2.500.000/bulan di rekening terpisah.",
         takeaway:
-          "Uang usaha langsung lebih mudah dipantau tanpa harus menurunkan gaya hidup, cukup dengan membatasi pengambilan kas lewat gaji tetap.",
+          "Setelah uang dipisahkan, dana belanja distributor kembali aman dan tersisa Rp 400.000/bulan sebagai laba ditahan untuk menambah variasi barang laris.",
       },
     },
-    // 9. Pengelolaan keuangan (PRO)
+
+    // 10. Mengenali Biaya dan Menghitung Keuntungan Usaha
     {
-      lessonId: "kembang-pengelolaan-keuangan",
+      lessonId: "kembang-biaya-dan-keuntungan",
       trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-operasional",
+      moduleId: "modul-kembang-fondasi-umkm",
+      tier: "gratis",
+      isPublished: true,
+      illustrationKey: "margin-tuning",
+      illustrationTitle: "Alur Menghitung Omzet, Laba Kotor, dan Laba Bersih",
+      illustrationCaption:
+        "Pisahkan biaya variabel per produk dari biaya tetap bulanan untuk membaca keuntungan riil usaha Anda.",
+      toolHref: "/kalkulator-hpp#kalkulator",
+      toolLabel: "Evaluasi Biaya di Kalkulator HPP",
+      sections: [
+        {
+          heading: "Mengenal Biaya Tetap dan Biaya Variabel dalam UMKM",
+          body: "Setiap rupiah yang keluar dari kas usaha memiliki sifat berbeda. Memisahkan biaya tetap dan biaya variabel membuat Anda tahu di mana penghematan paling efektif bisa dilakukan saat kondisi pasar sedang pelan.",
+          bullets: [
+            "Biaya variabel: pengeluaran yang naik-turun langsung mengikuti jumlah barang yang laku atau diproduksi (bahan baku, kemasan, ongkos kirim per paket, komisi penjualan).",
+            "Biaya tetap: pengeluaran rutin yang wajib dibayar tiap bulan berapapun jumlah penjualannya (sewa kios, gaji karyawan tetap, internet toko, cicilan alat).",
+          ],
+        },
+        {
+          heading: "Membedakan Omzet, Laba Kotor, dan Laba Bersih",
+          body: "Gunakan urutan perhitungan bertahap ini setiap akhir bulan agar tidak keliru menilai hasil kerja usaha Anda:",
+          bullets: [
+            "1. Omzet (Pendapatan Kotor) = Harga Jual × Jumlah Unit Terjual.",
+            "2. Laba Kotor = Omzet − Total HPP / Biaya Variabel Produk.",
+            "3. Laba Bersih = Laba Kotor − Total Biaya Tetap & Biaya Operasional Bulanan (sewa, gaji, listrik, pemasaran).",
+          ],
+        },
+        {
+          heading: "Contoh Perhitungan Keuntungan Usaha Sederhana",
+          body: "Perhatikan bagaimana angka berubah dari omzet hingga laba bersih. Jangan mengambil keputusan membeli alat mahal hanya karena melihat laba kotor terlihat besar sebelum biaya tetap bulanan dikurangkan.",
+          bullets: [
+            "Laba kotor menunjukkan seberapa sehat efisiensi produk dan harga jual Anda.",
+            "Laba bersih menunjukkan berapa uang riil yang tersisa sebagai pertumbuhan atau penghasilan bersih usaha.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Menghitung keuntungan secara berkala setiap bulan melatih kepekaan pemilik UMKM terhadap pos biaya mana yang membengkak dan produk mana yang paling menguntungkan.",
+          bullets: [
+            "Evaluasi 3 bahan baku terbesar secara rutin di Kalkulator HPP saat harga pasar berfluktuasi.",
+            "Pastikan margin kotor cukup besar untuk menanggung seluruh biaya tetap bulanan dan menyisakan laba bersih.",
+          ],
+        },
+      ],
+      caseStudy: {
+        title: "Laporan Keuntungan Bulanan Kedai Minuman Segar",
+        businessType: "Gerai Minuman Ritel",
+        scenario:
+          "Pada bulan lalu, Kedai Segar menjual 1.500 cup minuman dengan harga jual seragam Rp 10.000 per cup.",
+        calculation:
+          "1) Omzet = 1.500 × Rp 10.000 = Rp 15.000.000. 2) HPP / Biaya Variabel (bahan minuman, cup, tutup, sedotan, es) = Rp 4.800/cup × 1.500 = Rp 7.200.000. Maka Laba Kotor = Rp 15.000.000 − Rp 7.200.000 = Rp 7.800.000 (margin kotor 52%). 3) Biaya Tetap & Operasional: sewa lapak Rp 1.500.000 + gaji 1 pegawai Rp 2.200.000 + listrik, air & promosi Rp 600.000 = Rp 4.300.000. Maka Laba Bersih = Rp 7.800.000 − Rp 4.300.000 = Rp 3.500.000 (margin bersih 23,3%).",
+        takeaway:
+          "Dari omzet Rp 15 juta, laba bersih riil kedai adalah Rp 3,5 juta. Angka ini menjadi patokan aman untuk menentukan gaji pemilik dan dana cadangan kedai.",
+      },
+    },
+
+    // 11. Mengelola Arus Kas dan Utang-Piutang (PRO)
+    {
+      lessonId: "kembang-arus-kas-utang-piutang",
+      trackId: "kembangkan-usaha",
+      moduleId: "modul-kembang-kelola-usaha",
       tier: "pro",
       isPublished: true,
       illustrationKey: "cashflow-loop",
-      illustrationTitle: "Arus Kas Sehat vs Laba di Kertas",
+      illustrationTitle: "Siklus Arus Kas, Piutang Pelanggan & Utang Pemasok",
       illustrationCaption:
-        "Penjualan kredit (tempo) memang tercatat sebagai omzet, tetapi belum tentu menjadi uang tunai di tangan.",
+        "Usahakan uang dari pelanggan cair lebih cepat daripada jatuh tempo tagihan Anda ke pemasok agar kas selalu bernapas.",
       toolHref: "/buku-kas",
-      toolLabel: "Buka Buku Kas Harian",
+      toolLabel: "Buka Buku Kas CuanKit",
       sections: [
         {
-          heading: "Mengapa Usaha Untung Bisa Kekurangan Uang Tunai?",
-          body: "Usaha bisa terlihat untung di catatan penjualan, namun kas menipis karena terlalu banyak piutang pelanggan yang belum dibayar atau uang tertahan di stok barang menumpuk.",
+          heading: "Memahami Arus Kas Masuk dan Keluar",
+          body: "Arus kas (cashflow) berbeda dengan catatan laba di kertas. Penjualan secara kredit atau tempo sudah menambah omzet hari ini, tetapi belum menghasilkan uang tunai di rekening untuk membayar listrik atau membeli stok besok pagi.",
           bullets: [
-            "Catat arus masuk dan keluar di Buku Kas berdasarkan tanggal uang benar-benar berpindah.",
-            "Kelompokkan metode bayar (Tunai, Transfer, QRIS) agar pengecekan saldo rekening dan laci kas cepat.",
+            "Arus kas masuk riil mencakup penjualan tunai, transfer/QRIS yang sudah masuk, uang muka (DP), dan pelunasan piutang.",
+            "Arus kas keluar mencakup pembelian bahan/stok tunai, pembayaran gaji, sewa, serta cicilan utang ke pemasok.",
+            "Banyak UMKM tutup bukan karena tidak laku, melainkan kehabisan uang tunai sementara uangnya masih tertahan di piutang pelanggan.",
           ],
         },
         {
-          heading: "Mengendalikan Utang Usaha & Piutang Pelanggan",
-          body: "Beri batas waktu jelas untuk pelanggan yang mengambil tempo. Catat setiap cicilan yang masuk dan sisanya agar tidak ada tagihan terlewat.",
+          heading: "Mengelola Piutang Pelanggan Secara Tegas namun Sopan",
+          body: "Memberi fasilitas bayar tempo kepada pelanggan grosir atau acara kantor bisa membantu penjualan, asalkan aturannya jelas sejak nota dibuat.",
           bullets: [
-            "Usahakan uang masuk dari pelanggan lebih cepat daripada jadwal jatuh tempo bayar supplier.",
+            "Terapkan uang muka (DP) minimal 30%–50% untuk pesanan besar atau pelanggan baru.",
+            "Cantumkan tanggal jatuh tempo secara tertulis pada nota dan catat di modul Utang-Piutang CuanKit.",
+            "Lakukan pengingat tagihan secara ramah 1–2 hari sebelum jatuh tempo agar pelunasan tidak terlewat.",
+          ],
+        },
+        {
+          heading: "Mengendalikan Utang Usaha & Contoh Pencatatan Arus Kas",
+          body: "Utang ke pemasok atau pinjaman modal usaha wajib disesuaikan dengan jadwal masuk uang dari penjualan. Jangan mengambil tempo bayar ke pemasok 7 hari apabila pelanggan Anda baru membayar 14 hari kemudian—selisih 7 hari tersebut akan menciptakan lubang kas mingguan.",
+          bullets: [
+            "Catat setiap pemasukan dan pengeluaran berdasarkan tanggal uang benar-benar berpindah di Buku Kas.",
+            "Prioritaskan melunasi utang jatuh tempo terdekat agar reputasi toko di mata pemasok tetap baik.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Dalam pengelolaan UMKM sehari-hari, uang tunai yang siap diputar jauh lebih menentukan kelancaran operasional dibanding angka omzet semata.",
+          bullets: [
+            "Selalu jaga agar rata-rata waktu tagih piutang lebih singkat daripada waktu jatuh tempo bayar utang pemasok.",
+            "Manfaatkan Buku Kas dan fitur Utang-Piutang CuanKit untuk memantau saldo kas serta sisa cicilan pelanggan.",
           ],
         },
       ],
       caseStudy: {
-        title: "Toko Sembako & Pemasok Warung",
-        businessType: "Perdagangan Ritel",
+        title: "Pengaturan Tempo Agen Frozen Food Mas Fajar",
+        businessType: "Perdagangan & Pemasok Makanan",
         scenario:
-          "Toko menjual beras senilai Rp 8 juta ke beberapa warung makan dengan sistem bayar 14 hari, sementara distributor menagih tunai setiap minggu.",
+          "Dalam satu minggu, Mas Fajar menjual paket frozen food senilai Rp 12.000.000, namun Rp 7.000.000 dibeli secara tempo 14 hari oleh beberapa warung, sedangkan ia harus membayar kulakan & operasional tunai Rp 7.500.000 minggu ini.",
         calculation:
-          "Meskipun laba bersih tercatat Rp 1,2 juta, toko mengalami defisit kas Rp 4 juta pada minggu kedua karena uang pelanggan belum cair.",
+          "Arus kas masuk minggu ini baru Rp 5.000.000 (penjualan tunai) dikurangi kas keluar Rp 7.500.000 = defisit kas Rp 2.500.000 meskipun laporan penjualan terlihat ramai. Mas Fajar lalu mengubah aturan: wajib DP 50% untuk order tempo dan batas pelunasan maksimal 7 hari. Kini kas masuk awal langsung bertambah Rp 3.500.000 (DP dari Rp 7 juta) menjadi Rp 8.500.000 -> arus kas minggu ini berbalik surplus Rp 1.000.000.",
         takeaway:
-          "Dengan mencatat tempo di Utang-Piutang dan membatasi tempo maksimal 7 hari atau DP 50%, perputaran Buku Kas kembali positif.",
+          "Mengubah kebijakan DP 50% dan disiplin mencatat tanggal jatuh tempo menyelamatkan kelancaran stok tanpa perlu meminjam uang berbunga.",
       },
     },
-    // 10. HPP dan harga jual lanjutan (PRO)
-    {
-      lessonId: "kembang-hpp-dan-harga-jual",
-      trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-operasional",
-      tier: "pro",
-      isPublished: true,
-      illustrationKey: "margin-tuning",
-      illustrationTitle: "Menjaga Margin Saat Biaya Naik",
-      illustrationCaption:
-        "Alih-alih langsung menaikkan harga secara drastis, kombinasikan peninjauan porsi, pembelian grosir, dan paket bundling.",
-      toolHref: "/kalkulator-hpp#kalkulator",
-      toolLabel: "Evaluasi di Kalkulator HPP",
-      sections: [
-        {
-          heading: "Audit HPP Berkala Setiap 3 Bulan",
-          body: "Harga bahan baku seperti gula, minyak, kemasan, atau ongkos kirim pemasok sering naik diam-diam 5%–10%. Jika harga jual tidak dievaluasi berkala, margin laba Anda tergerus tanpa terasa.",
-          bullets: [
-            "Periksa 3 bahan baku dengan porsi biaya terbesar pada produk terlaris Anda.",
-            "Hitung ulang HPP setiap kali ada kenaikan harga pemasok di atas 5%.",
-          ],
-        },
-        {
-          heading: "Strategi Menu & Bundling untuk Menjaga Cuan",
-          body: "Saat harga satu produk utama sulit dinaikkan, gabungkan dengan produk pendamping ber-margin tinggi (misalnya minuman atau saus tambahan) dalam satu paket hemat.",
-          bullets: [
-            "Paket bundling menaikkan total belanja per transaksi sekaligus menjaga persentase margin gabungan tetap sehat.",
-          ],
-        },
-      ],
-      caseStudy: {
-        title: "Kedai Ayam Geprek Hadapi Kenaikan Harga Cabai",
-        businessType: "Kuliner Harian",
-        scenario:
-          "Kenaikan harga cabai dan minyak membuat HPP seporsi nasi ayam geprek naik dari Rp 9.500 menjadi Rp 11.000, sementara harga jual Rp 15.000.",
-        calculation:
-          "Laba kotor turun dari Rp 5.500 menjadi Rp 4.000 per porsi. Kedai menambahkan paket 'Geprek + Es Teh' seharga Rp 18.000 (HPP Es Teh Rp 1.500) sehingga total HPP Rp 12.500 dan laba naik kembali ke Rp 5.500.",
-        takeaway:
-          "Pelanggan merasa mendapat nilai lebih lewat paket lengkap, sedangkan keuntungan usaha tetap terlindungi.",
-      },
-    },
-    // 11. Pengelolaan stok (PRO)
+
+    // 12. Mengelola Persediaan dan Stok Barang (PRO)
     {
       lessonId: "kembang-pengelolaan-stok",
       trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-operasional",
+      moduleId: "modul-kembang-kelola-usaha",
       tier: "pro",
       isPublished: true,
       illustrationKey: "stock-alert",
-      illustrationTitle: "Batas Aman Stok & Barang Mengendap",
+      illustrationTitle: "Kendali Stok Minimum & Prinsip FIFO",
       illustrationCaption:
-        "Tetapkan stok minimum agar tidak kehabisan produk terlaris, dan hindari menimbun barang lambat laku.",
+        "Mencatat stok mencegah kerugian akibat kehabisan produk unggulan maupun uang mengendap pada barang lambat laku.",
       toolHref: "/stok",
-      toolLabel: "Buka Manajemen Stok",
+      toolLabel: "Buka Manajemen Stok CuanKit",
       sections: [
         {
-          heading: "Bahaya Kehabisan Stok vs Kelebihan Stok",
-          body: "Kehabisan stok membuat pembeli pindah ke toko lain, sedangkan kelebihan stok mengikat uang tunai menjadi barang yang berisiko rusak, kedaluwarsa, atau ketinggalan tren.",
+          heading: "Mengapa Stok Barang Wajib Dicatat Rutin?",
+          body: "Stok barang adalah uang kas yang berwujud barang. Jika persediaan di rak atau kulkas tidak pernah dicatat, pemilik tidak akan sadar ketika terjadi penyusutan, salah hitung beli ulang, bahan kedaluwarsa, atau kebocoran stok.",
           bullets: [
-            "Gunakan aturan FIFO (First In, First Out): barang yang masuk duluan dijual lebih dulu.",
-            "Tetapkan angka Stok Minimum berdasarkan lama waktu pengiriman pemasok.",
+            "Setiap barang masuk dari pembelian dan barang keluar dari penjualan atau pemakaian dapur wajib diperbarui di Manajemen Stok.",
+            "Lakukan pengecekan fisik singkat (stok opname) minimal seminggu sekali untuk 10–20 barang terpenting.",
           ],
         },
         {
-          heading: "Membagi Barang dengan Prinsip 80/20",
-          body: "Biasanya 20% jenis produk menyumbang 80% pemasukan toko. Pastikan produk bintang tersebut selalu tersedia, sedangkan barang yang lambat berputar tidak perlu dibeli dalam jumlah besar.",
+          heading: "Menghindari Stok Habis dan Stok Menumpuk",
+          body: "Dua masalah klasik persediaan sama-sama merugikan usaha: kehabisan stok membuat pembeli kecewa lalu pindah ke pesaing, sedangkan kelebihan stok membekukan uang kas dan meningkatkan risiko rusak.",
           bullets: [
-            "Lakukan stok opname singkat seminggu sekali untuk mencocokkan fisik rak dan catatan sistem.",
+            "Terapkan FIFO (First In, First Out): barang atau bahan yang datang lebih awal diletakkan di depan untuk dijual atau dipakai lebih dulu.",
+            "Gunakan pola 80/20: fokuskan dana belanja terbesar pada 20% jenis produk unggulan yang menyumbang 80% pemasukan harian, bukan membeli rata untuk barang jarang laku.",
+            "Untuk barang yang mulai mengendap lama, cairkan lewat paket bundling atau promo khusus daripada dibiarkan menumpuk di gudang.",
+          ],
+        },
+        {
+          heading: "Cara Sederhana Menghitung Batas Stok Minimum",
+          body: "Agar tidak terlambat memesan ulang kepada pemasok, tetapkan angka Stok Minimum untuk setiap barang utama dengan rumus praktis berikut:",
+          bullets: [
+            "Stok Minimum = (Rata-rata pemakaian per hari × Lama kirim pemasok) + Stok pengaman.",
+            "Contoh: penjualan rata-rata tepung 15 kg/hari, waktu antar pemasok 3 hari, dan Anda ingin cadangan aman 20 kg. Maka Stok Minimum = (15 × 3) + 20 = 65 kg.",
+            "Begitu catatan di Manajemen Stok menyentuh angka 65 kg, segera lakukan pemesanan ulang.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Pengelolaan stok yang tertib menjaga penjualan berjalan mulus tanpa harus menumpuk barang berlebihan di rak.",
+          bullets: [
+            "Catat mutasi masuk, keluar, dan koreksi stok secara disiplin di Manajemen Stok CuanKit.",
+            "Pasang batas stok minimum pada produk terlaris agar tidak pernah menolak pesanan mendadak.",
           ],
         },
       ],
       caseStudy: {
-        title: "Toko Hijab & Aksesori Farah",
-        businessType: "Fesyen UMKM",
+        title: "Penataan Ulang Stok Toko Bahan Kue Cik Mei",
+        businessType: "Toko Bahan & Kemasan",
         scenario:
-          "Farah biasa menyetok semua 15 warna kerudung masing-masing 20 pcs. Akibatnya Rp 9 juta uang kas tertahan di 7 warna kurang diminati.",
+          "Toko Cik Mei sering kehabisan tepung terigu kemasan 1 kg di akhir pekan, sementara modal senilai Rp 3.200.000 justru menumpuk pada pewarna kue dan cetakan yang jarang terjual.",
         calculation:
-          "Setelah mengecek mutasi stok, 5 warna netral menyumbang 75% penjualan. Farah menyetok 30 pcs untuk warna favorit (batas minimum 8 pcs) dan hanya 5 pcs untuk warna musiman.",
+          "Cik Mei menghitung rata-rata penjualan tepung: 15 bungkus/hari, dengan waktu tunggu pengiriman distributor 3 hari dan stok pengaman 20 bungkus. Batas Stok Minimum diatur di Manajemen Stok = (15 × 3) + 20 = 65 bungkus. Sementara stok barang lambat laku ditahan agar tidak dibeli ulang sampai terjual habis.",
         takeaway:
-          "Modal yang sebelumnya mengendap Rp 4,5 juta bisa dialihkan untuk mempercepat perputaran produk terlaris.",
+          "Kas sebesar Rp 2.000.000 yang tadinya beku di barang lambat laku berhasil dialihkan untuk menjaga ketersediaan tepung, mentega, dan dus kue paling laris.",
       },
     },
-    // 12. Strategi penjualan (PRO)
+
+    // 13. Strategi Meningkatkan Penjualan dan Mendapatkan Pelanggan (PRO)
     {
       lessonId: "kembang-strategi-penjualan",
       trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-pertumbuhan",
+      moduleId: "modul-kembang-kelola-usaha",
       tier: "pro",
       isPublished: true,
       illustrationKey: "sales-funnel",
-      illustrationTitle: "Tiga Cara Menaikkan Penjualan Tanpa Tambah Iklan",
+      illustrationTitle: "Tiga Tuas Kenaikan Penjualan UMKM",
       illustrationCaption:
-        "Pertumbuhan omzet paling hemat biaya datang dari menaikkan nilai order dan mengajak pembeli lama kembali lagi.",
-      toolHref: "/generator-nota",
-      toolLabel: "Kelola Nota & Pelanggan",
-      sections: [
-        {
-          heading: "Tiga Tuas Kenaikan Omzet",
-          body: "Untuk menggandakan omzet, Anda tidak wajib menggandakan jumlah pembeli baru. Ada tiga jalur yang lebih hemat biaya pemasaran:",
-          bullets: [
-            "Naikkan jumlah pembeli baru lewat rekomendasi pelanggan puas.",
-            "Naikkan rata-rata nilai belanja (cross-sell/upsell ukuran besar atau produk pelengkap).",
-            "Naikkan frekuensi belanja ulang dengan pengingat rutin ke pelanggan lama.",
-          ],
-        },
-        {
-          heading: "Memanfaatkan Riwayat Transaksi untuk Follow Up",
-          body: "Pelanggan yang pernah puas bertransaksi dengan nota yang jelas jauh lebih mudah membeli lagi ketika diingatkan secara sopan saat ada stok baru atau promo berkala.",
-          bullets: [
-            "Simpan riwayat pelanggan beserta produk favoritnya untuk penawaran yang relevan.",
-          ],
-        },
-      ],
-      caseStudy: {
-        title: "Toko Kopi Bubuk Nusantara",
-        businessType: "Kopi Kemasan",
-        scenario:
-          "Rata-rata pelanggan membeli 1 bungkus kopi 250g seharga Rp 45.000 per kedatangan, dan jarang ditindaklanjuti setelah membayar.",
-        calculation:
-          "Dengan menawarkan kemasan 500g hemat Rp 82.000 serta mengirim pesan ramah di minggu ke-3 bagi pelanggan yang tercatat di riwayat nota, 30% pelanggan melakukan repeat order.",
-        takeaway:
-          "Omzet bulanan naik 38% tanpa biaya akuisisi pembeli baru.",
-      },
-    },
-    // 13. Pemasaran digital (PRO)
-    {
-      lessonId: "kembang-pemasaran-digital",
-      trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-pertumbuhan",
-      tier: "pro",
-      isPublished: true,
-      illustrationKey: "digital-catalog",
-      illustrationTitle: "Etalase Digital & Pemesanan Cepat",
-      illustrationCaption:
-        "Katalog yang rapi menghilangkan hambatan tanya-jawab panjang dan mempercepat transaksi via WhatsApp.",
+        "Menggabungkan etalase Katalog Digital yang jelas, penawaran paket bernilai lebih, dan tindak lanjut pelanggan lama menaikkan omzet secara hemat.",
       toolHref: "/katalog",
-      toolLabel: "Kelola Katalog Digital",
+      toolLabel: "Buka Katalog Digital CuanKit",
       sections: [
         {
-          heading: "Mengubah Chat Panjang Menjadi Order Instan",
-          body: "Banyak calon pelanggan mundur saat harus menanyakan harga satu per satu dan menunggu balasan foto produk di chat. Tautan katalog digital menyelesaikan masalah ini secara otomatis.",
+          heading: "Memahami Perilaku Pelanggan Sebelum Berpromosi",
+          body: "Banyak UMKM mengeluh promosi tidak membuahkan hasil padahal masalah utamanya adalah calon pembeli kesulitan melihat daftar produk, harga tidak ditulis jelas, atau harus menunggu balasan chat terlalu lama. Kemudahan berbelanja sering kali lebih menentukan daripada diskon besar.",
           bullets: [
-            "Gunakan foto produk dengan pencahayaan terang dan latar belakang bersih.",
-            "Tulis nama produk, harga per satuan, dan status stok tersedia dengan jujur.",
+            "Pembeli menyukai informasi lengkap dan transparan: foto jelas, nama produk, satuan, harga pasti, dan tombol pesan cepat.",
+            "Membalas pertanyaan dengan 1 tautan Katalog Digital CuanKit langsung memangkas keraguan pembeli.",
           ],
         },
         {
-          heading: "Menghubungkan Offline & Online dengan QR Code",
-          body: "Tempel QR Code etalase di meja kasir, spanduk, atau sisipkan kartu kecil di dalam paket pengiriman agar pembeli di toko fisik bisa melihat semua varian lain kapan saja.",
+          heading: "Promosi yang Efektif dan Terukur Tanpa Perang Harga",
+          body: "Obral harga murah terus-menerus merusak persepsi mutu dan menggerus laba. Terapkan promosi terukur yang justru meningkatkan total nilai belanja per transaksi:",
           bullets: [
-            "Satu tautan katalog bisa dibagikan ke bio media sosial, status WhatsApp, maupun grup komunitas.",
+            "Bundling (paket hemat): menggabungkan produk utama dengan produk pendamping bermargin baik agar nilai struk belanja naik.",
+            "Promo jam sepi atau minimal belanja: misalnya gratis minuman ukuran kecil untuk transaksi di atas Rp 50.000 pada pukul 14.00–16.00.",
+            "Ukur setiap promo: hitung apakah tambahan jumlah pembeli benar-benar menaikkan total laba bersih setelah potongan biaya promo.",
+          ],
+        },
+        {
+          heading: "Menjaga Pelanggan Agar Melakukan Pembelian Ulang",
+          body: "Biaya mempertahankan pelanggan lama jauh lebih hemat daripada terus mencari orang yang belum pernah mengenal toko Anda. Bangun pengalaman transaksi yang rapi dari awal hingga barang diterima.",
+          bullets: [
+            "Sertakan nota pembelian rapi dan ucapan terima kasih beserta tautan/QR Katalog Digital pada paket.",
+            "Catat pelanggan tetap untuk diberi informasi ramah saat stok produk favoritnya baru matang atau ada varian baru.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Kenaikan penjualan berkelanjutan datang dari kombinasi akses pemesanan yang mudah lewat katalog digital, penawaran paket cerdas, dan pelayanan konsisten yang membuat pelanggan nyaman kembali.",
+          bullets: [
+            "Rapikan foto, deskripsi, dan status stok produk Anda di Katalog Digital CuanKit.",
+            "Fokus pada peningkatan nilai order per transaksi dan repeat order pelanggan yang sudah puas.",
           ],
         },
       ],
       caseStudy: {
-        title: "Toko Kue Kering Dapur Laila",
-        businessType: "Hampers & Kue Kering",
+        title: "Katalog Digital & Paket Bundling Dapur Salsa",
+        businessType: "Kuliner Kemasan & Katering",
         scenario:
-          "Menjelang musim ramai, admin kewalahan mengirim 20 foto harga toples berulang kali di WhatsApp.",
+          "Sebelumnya admin Dapur Salsa kewalahan mengirim 15 foto menu satu per satu via chat sehingga banyak calon pembeli batal pesan. Rata-rata order hanya Rp 28.000 dengan 120 transaksi/bulan (omzet Rp 3.360.000).",
         calculation:
-          "Setelah menaruh semua produk ke Katalog Digital CuanKit dan membalas chat cukup dengan 1 tautan katalog, waktu respons turun dari 15 menit menjadi 1 menit dan tingkat jadi beli naik.",
+          "Dapur Salsa merapikan semua menu di Katalog Digital CuanKit dengan tombol order WhatsApp, menghadirkan paket '2 Botol Sambal + 1 Lauk Kering' Rp 68.000, dan mengirim pesan sapaan berkala setiap akhir pekan ke pelanggan lama. Hasilnya rata-rata belanja naik menjadi Rp 38.000 dan jumlah transaksi tumbuh ke 140/bulan: Rp 38.000 × 140 = Rp 5.320.000 (naik Rp 1.960.000 per bulan tanpa anggaran iklan besar).",
         takeaway:
-          "Etalase digital yang rapi membuat UMKM kecil tampil profesional layaknya toko besar.",
+          "Mempermudah proses lihat-pilih-pesan lewat katalog digital plus penawaran bundling menaikkan omzet sekaligus menghemat waktu pelayanan.",
       },
     },
-    // 14. Pengembangan usaha (PRO)
+
+    // 14. Mengembangkan Usaha Secara Bertahap (PRO)
     {
       lessonId: "kembang-pengembangan-usaha",
       trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-pertumbuhan",
+      moduleId: "modul-kembang-kelola-usaha",
       tier: "pro",
       isPublished: true,
       illustrationKey: "scale-roadmap",
-      illustrationTitle: "Indikator Kesiapan Ekspansi Usaha",
+      illustrationTitle: "Syarat Kesiapan Sebelum Ekspansi Skala Usaha",
       illustrationCaption:
-        "Ekspansi yang sehat bertumpu pada arus kas positif konsisten, SOP sederhana, dan cadangan dana aman.",
+        "Pembesaran skala usaha bertumpu pada konsistensi laba bersih, kapasitas penuh, SOP sederhana, dan penyangga dana cadangan.",
       toolHref: "/laporan",
-      toolLabel: "Buka Laporan Keuangan",
+      toolLabel: "Cek Laporan Keuangan CuanKit",
       sections: [
         {
-          heading: "Kapan Saat yang Tepat Membesar?",
-          body: "Menambah cabang, menyewa ruko lebih luas, atau merekrut karyawan sebelum fondasi kuat justru sering membuat laba bersih menyusut. Pastikan tiga syarat kesiapan ini terpenuhi lebih dulu.",
+          heading: "Kapan Usaha Perlu dan Siap Dikembangkan?",
+          body: "Membuka cabang baru, menyewa tempat lebih besar, atau menambah karyawan terlalu cepat saat fondasi usaha belum stabil sering membuat keuntungan justru berubah menjadi rugi. Pastikan usaha sudah memenuhi tiga tanda kesiapan nyata ini:",
           bullets: [
-            "Laba bersih positif konsisten minimal 3 hingga 6 bulan berturut-turut di laporan keuangan.",
-            "Kapasitas produksi saat ini sudah penuh (>80%) sehingga menolak banyak pesanan nyata.",
-            "Dana cadangan operasional cukup membiayai gaji dan sewa minimal 3 bulan pertama ekspansi.",
+            "Laba bersih dan arus kas positif tercatat konsisten minimal 3 hingga 6 bulan berturut-turut di Laporan Keuangan.",
+            "Permintaan pasar nyata sudah melebihi 80% kapasitas kerja saat ini sehingga Anda kerap terpaksa menolak pesanan.",
+            "Standar resep, daftar HPP, catatan stok, dan alur kerja harian sudah bisa ditulis ulang agar mudah dijalankan karyawan.",
           ],
         },
         {
-          heading: "Standarisasi Sebelum Duplikasi",
-          body: "Tuliskan takaran resep, standar pelayanan nota, dan batas stok minimum dalam catatan singkat agar kualitas tetap sama saat dikerjakan oleh tim baru.",
+          heading: "Mengukur Kemampuan Usaha Sebelum Ekspansi",
+          body: "Setiap ekspansi selalu menambah biaya tetap bulanan (sewa tempat baru, gaji pegawai baru, listrik tambahan). Sebelum menandatangani kontrak sewa atau membeli mesin besar, uji kemampuan usaha dengan dua hitungan sederhana:",
           bullets: [
-            "Kembangkan usaha bertahap: tambah jam buka atau titik titip jual sebelum menyewa tempat baru mahal.",
+            "Hitung BEP cabang atau alat baru: berapa penjualan harian tambahan yang wajib dicapai hanya untuk menutup biaya tetap baru tersebut?",
+            "Siapkan dana cadangan operasional minimal untuk 3 bulan pertama ekspansi agar usaha utama tidak ikut terseret bila cabang baru butuh waktu adaptasi.",
+          ],
+        },
+        {
+          heading: "Mengelola Risiko Pertumbuhan Secara Bertahap",
+          body: "Mengembangkan usaha tidak harus langsung melompat besar dengan utang tinggi. Gunakan tangga ekspansi bertahap agar risiko tetap terkendali:",
+          bullets: [
+            "Tahap 1: tambah jam buka, perkuat pesan-antar, atau tambah titik titip jual tanpa sewa kios baru.",
+            "Tahap 2: tambah alat produksi untuk mempercepat proses dapur yang paling lambat.",
+            "Tahap 3: buka satu titik jual tambahan dulu menggunakan sebagian laba ditahan, evaluasi 3–6 bulan hingga stabil sebelum menambah lagi.",
+          ],
+        },
+        {
+          heading: "Kesimpulan & Poin Penting",
+          body: "Usaha yang tumbuh bertahap berdasarkan data keuangan riil jauh lebih tahan banting dibanding usaha yang membesar secara terburu-buru.",
+          bullets: [
+            "Selalu baca Laporan Keuangan CuanKit untuk menguji arus kas dan margin sebelum menambah beban biaya tetap.",
+            "Lindungi usaha inti: pastikan dana ekspansi tidak mengganggu modal kerja operasional utama.",
           ],
         },
       ],
       caseStudy: {
-        title: "Kedai Bakmi Ekspansi ke Gerobak Kedua",
-        businessType: "Kuliner Waralaba Mandiri",
+        title: "Ekspansi Bertahap Gerai Terang Bulan Bang Rizal",
+        businessType: "Kuliner Sore & Malam",
         scenario:
-          "Pemilik kedai bakmi ingin langsung membuka 3 cabang baru sekaligus menggunakan pinjaman modal penuh.",
+          "Bang Rizal berniat menyewa ruko besar Rp 24.000.000/tahun plus merekrut 2 pegawai (gaji Rp 4.000.000/bulan) untuk cabang kedua dengan mengandalkan pinjaman penuh.",
         calculation:
-          "Setelah meninjau laporan arus kas dan cadangan modal, ia memilih membuka 1 gerobak kedua dulu memakai 60% akumulasi laba ditahan dan SOP takaran bumbu tertulis.",
+          "Setelah meninjau Laporan Keuangan, skema ruko tersebut menambah biaya tetap Rp 6.000.000/bulan (sewa Rp 2 juta + gaji Rp 4 juta). Dengan laba kotor Rp 10.000/loyang, cabang baru harus laku minimal 600 loyang/bulan (20 loyang/hari) hanya untuk impas. Bang Rizal memilih ekspansi bertahap: menyewa teras minimarket Rp 1.200.000/bulan dengan 1 pegawai Rp 2.000.000/bulan (biaya tetap Rp 3.200.000/bulan -> BEP turun menjadi 320 loyang/bulan atau ~11 loyang/hari), memakai dana cadangan operasi 3 bulan sebesar Rp 9.600.000 dari laba ditahan.",
         takeaway:
-          "Cabang kedua mencapai BEP dalam 4 bulan tanpa membebani kas cabang utama.",
+          "Ekspansi terukur menurunkan tekanan target harian hampir separuhnya dan membuat usaha utama tetap aman.",
       },
     },
   ],
+
+  // ===========================================================================
+  // KUIS PILIHAN GANDA: 14 MATERI × 5 SOAL = 70 SOAL LENGKAP (Lulus >= 70)
+  // ===========================================================================
   quizzes: [
-    // Quiz 1
+    // Quiz 1: Memahami Dasar-Dasar Kewirausahaan
     {
       lessonId: "mulai-mengenal-dunia-usaha",
       trackId: "mulai-usaha",
@@ -933,47 +1253,69 @@ export const KURIKULUM_AWAL_CUANKIT: AcademyCurriculumBundle = {
       passingScore: BATAS_LULUS_KUIS,
       questions: [
         {
-          question: "Jika warung menjual barang senilai total Rp 500.000 hari ini, angka Rp 500.000 disebut?",
-          options: ["Laba bersih", "Omzet penjualan", "Dana cadangan", "Modal tetap"],
-          correctIndex: 1,
-          explanation: "Omzet adalah total seluruh uang penjualan sebelum dikurangi modal bahan dan biaya operasional.",
+          question:
+            "Manakah pernyataan yang paling tepat menggambarkan ciri utama seorang wirausaha?",
+          options: [
+            "Menghadirkan produk atau jasa untuk menjawab kebutuhan nyata sambil mengelola modal dan risiko secara terukur",
+            "Selalu menunggu punya modal miliaran dan kantor besar sebelum mencoba berjualan",
+            "Menghindari pencatatan uang agar fokus berjualan saja",
+            "Memastikan setiap usaha baru pasti langsung untung di hari pertama",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Wirausaha memulai dari menjawab kebutuhan nyata secara bertahap serta mengelola modal, proses, dan risiko dengan catatan terukur.",
         },
         {
-          question: "Mengapa pemilik usaha tidak boleh mengambil seluruh uang dari laci kasir untuk belanja rumah tangga?",
+          question:
+            "Perbedaan mendasar antara bekerja sebagai karyawan dengan berdagang atau membangun usaha adalah?",
           options: [
-            "Agar uang kasir selalu tampak penuh",
-            "Karena sebagian besar uang tersebut harus diputar kembali untuk belanja stok besok",
-            "Karena kasir tidak boleh kosong di malam hari",
-            "Supaya harga jual produk otomatis turun",
+            "Karyawan menerima gaji tetap tanpa menanggung risiko modal stok tidak laku, sedangkan pelaku usaha mengelola modal dan risikonya sendiri",
+            "Karyawan wajib membeli stok barang jualan setiap minggu",
+            "Pelaku usaha tidak perlu melayani pelanggan dengan baik",
+            "Berdagang selalu lebih buruk daripada bekerja sebagai karyawan",
           ],
-          correctIndex: 1,
-          explanation: "Uang laci kasir berisi modal putar yang wajib digunakan membeli bahan/stok berikutnya agar usaha tidak macet.",
+          correctIndex: 0,
+          explanation:
+            "Pekerja menerima upah tetap atas waktu dan keahlian, sedangkan pelaku usaha menanggung pengelolaan modal, stok, sekaligus peluang hasil usaha.",
         },
         {
-          question: "Apa yang dimaksud dengan laba bersih usaha?",
+          question:
+            "Apa yang membedakan sekadar berdagang harian dengan membangun usaha jangka panjang?",
           options: [
-            "Total pemasukan sebelum dikurangi apa pun",
-            "Selisih harga jual dengan modal bahan saja",
-            "Sisa keuntungan setelah dikurangi modal bahan dan seluruh biaya operasional rutin",
-            "Pinjaman modal usaha yang belum terpakai",
+            "Membangun usaha menata merek, standar produk, pembukuan, dan sistem kerja agar berkelanjutan",
+            "Membangun usaha berarti melarang pembeli membayar tunai",
+            "Berdagang tidak boleh mengambil keuntungan sama sekali",
+            "Membangun usaha harus langsung merekrut 50 karyawan",
           ],
+          correctIndex: 0,
+          explanation:
+            "Membangun usaha berfokus pada sistem, kualitas konsisten, hubungan pelanggan, dan pencatatan keuangan rapi agar terus bertumbuh.",
+        },
+        {
+          question:
+            "Mas Dika meraih uang masuk Rp 360.000 dari jualan sore dengan total biaya bahan, kemasan, dan sewa harian Rp 230.000. Berapa laba bersihnya?",
+          options: ["Rp 360.000", "Rp 230.000", "Rp 130.000", "Rp 590.000"],
           correctIndex: 2,
-          explanation: "Laba bersih baru didapat setelah HPP dan semua biaya operasional (listrik, sewa, kemasan, dll) dikurangkan.",
+          explanation:
+            "Laba bersih = Omzet (Rp 360.000) dikurangi seluruh biaya bahan dan operasional harian (Rp 230.000) = Rp 130.000.",
         },
         {
-          question: "Langkah paling aman memperlakukan keuangan pribadi dan usaha sejak hari pertama adalah?",
+          question:
+            "Dari uang Rp 360.000 di laci kasir sore itu, mengapa Mas Dika wajib menyisihkan Rp 230.000 terlebih dahulu?",
           options: [
-            "Menyatukan semua uang dalam satu dompet agar praktis",
-            "Memisahkan rekening atau dompet khusus uang usaha dari uang rumah tangga",
-            "Menghitung uang hanya saat akhir tahun",
-            "Mengabaikan pengeluaran kecil di bawah Rp 10.000",
+            "Karena Rp 230.000 adalah dana pengganti modal bahan dan biaya harian untuk berjualan esok hari",
+            "Agar uang di laci kasir tidak pernah dipakai belanja bahan lagi",
+            "Karena Rp 230.000 adalah seluruh keuntungan pribadi pemilik",
+            "Supaya harga jual gorengan otomatis naik esok pagi",
           ],
-          correctIndex: 1,
-          explanation: "Memisahkan uang usaha sejak awal mencegah modal kerja ikut terpakai untuk kebutuhan pribadi.",
+          correctIndex: 0,
+          explanation:
+            "Menyisihkan bagian pengganti modal dan biaya menjaga putaran kas harian agar usaha tidak kehabisan dana belanja keesokan harinya.",
         },
       ],
     },
-    // Quiz 2
+
+    // Quiz 2: Menemukan Ide Usaha dari Masalah Sekitar
     {
       lessonId: "mulai-menemukan-ide-usaha",
       trackId: "mulai-usaha",
@@ -982,471 +1324,733 @@ export const KURIKULUM_AWAL_CUANKIT: AcademyCurriculumBundle = {
       passingScore: BATAS_LULUS_KUIS,
       questions: [
         {
-          question: "Sumber ide usaha yang paling berpeluang menghasilkan penjualan berulang berasal dari?",
+          question:
+            "Cara paling realistis bagi pemula untuk menemukan ide usaha yang cepat dibutuhkan pembeli adalah?",
           options: [
-            "Produk viral yang belum jelas pembelinya di sekitar",
-            "Masalah atau kebutuhan nyata yang sering dialami orang sekitar",
-            "Peralatan termahal yang ingin dibeli",
-            "Meniru semua produk pesaing tanpa perubahan",
-          ],
-          correctIndex: 1,
-          explanation: "Usaha yang menjawab kebutuhan harian sekitar lebih mudah mendapat pembeli pertama dan pembelian berulang.",
-        },
-        {
-          question: "Jika Anda menjalankan usaha sebagai sampingan dengan waktu terbatas, strategi paling aman adalah?",
-          options: [
-            "Menyewa ruko besar sejak minggu pertama",
-            "Membuat 20 variasi menu sekaligus setiap hari",
-            "Menggunakan sistem pre-order dengan 1–3 produk andalan dulu",
-            "Menyetok bahan segar sebanyak mungkin",
-          ],
-          correctIndex: 2,
-          explanation: "Sistem pre-order dan fokus pada sedikit produk andalan menekan risiko bahan sisa dan menyesuaikan waktu luang.",
-        },
-        {
-          question: "Mengapa penting menyaring ide usaha berdasarkan keahlian saat ini?",
-          options: [
-            "Supaya tidak perlu memasarkan produk",
-            "Agar eksekusi cepat dan tidak menanggung biaya coba-coba yang terlalu mahal",
-            "Agar harga jual bisa dua kali lipat pesaing",
-            "Supaya modal alat boleh 100% dari utang",
-          ],
-          correctIndex: 1,
-          explanation: "Memulai dari keahlian yang sudah dikuasai mempercepat produksi dengan kualitas terjaga dan risiko gagal lebih rendah.",
-        },
-        {
-          question: "Berapa jumlah produk fokus yang disarankan saat baru menguji ide usaha?",
-          options: [
-            "Minimal 25 produk agar lengkap",
-            "1 sampai 3 produk andalan yang paling dibutuhkan",
-            "Harus 10 kategori berbeda",
-            "Tidak perlu produk yang pasti, sesuaikan tiap hari",
-          ],
-          correctIndex: 1,
-          explanation: "Fokus pada 1–3 produk unggulan memudahkan pengendalian modal, stok, dan kualitas pelayanan awal.",
-        },
-      ],
-    },
-    // Quiz 3
-    {
-      lessonId: "mulai-analisis-peluang-usaha",
-      trackId: "mulai-usaha",
-      tier: "gratis",
-      isPublished: true,
-      passingScore: BATAS_LULUS_KUIS,
-      questions: [
-        {
-          question: "Apa arti dari titik impas (Break-Even Point / BEP) dalam analisis usaha?",
-          options: [
-            "Total keuntungan bersih setahun penuh",
-            "Jumlah penjualan minimal agar usaha tidak untung dan tidak rugi (biaya tertutup)",
-            "Harga jual tertinggi yang pernah dibayar pelanggan",
-            "Jumlah diskon maksimal yang boleh diberikan",
-          ],
-          correctIndex: 1,
-          explanation: "BEP menunjukkan batas minimal unit atau rupiah penjualan untuk menutup seluruh biaya tetap dan biaya variabel.",
-        },
-        {
-          question: "Jika sewa tempat Rp 1.000.000/bulan dan laba kotor per produk Rp 5.000, berapa minimal produk terjual agar sewa tertutup?",
-          options: ["100 unit/bulan", "150 unit/bulan", "200 unit/bulan", "500 unit/bulan"],
-          correctIndex: 2,
-          explanation: "Rp 1.000.000 dibagi laba kotor Rp 5.000/unit = 200 unit per bulan.",
-        },
-        {
-          question: "Jika hasil analisis menunjukkan target BEP melebihi potensi jumlah pembeli di lokasi incaran, apa langkah bijak?",
-          options: [
-            "Tetap nekat menyewa dengan harapan pembeli datang sendiri",
-            "Menurunkan biaya tetap (misal mulai dari rumah/online) atau mencari lokasi lebih tepat",
-            "Menghapus catatan biaya sewa dari perhitungan",
-            "Menurunkan harga di bawah HPP",
-          ],
-          correctIndex: 1,
-          explanation: "Menyesuaikan skema biaya tetap atau lokasi sebelum membuka usaha mencegah kerugian berkepanjangan.",
-        },
-        {
-          question: "Mengapa kita perlu mengamati alasan pembeli memilih produk kita dibanding pesaing?",
-          options: [
-            "Untuk menentukan nilai pembeda (keunggulan rasa, kecepatan, harga, atau kemasan)",
-            "Agar bisa melarang pesaing berjualan",
-            "Supaya tidak perlu menghitung modal awal",
-            "Agar nota penjualan bisa dicetak warna-warni",
+            "Mengamati masalah berulang dan kerepotan harian orang-orang di lingkungan sekitar",
+            "Menunggu produk impor unik tanpa mengecek apakah tetangga membutuhkannya",
+            "Menyewa ruko termahal terlebih dahulu baru memikirkan barang apa yang dijual",
+            "Membeli mesin produksi besar sebelum menguji permintaan",
           ],
           correctIndex: 0,
-          explanation: "Mengetahui pembeda yang jelas membuat calon pembeli punya alasan kuat memilih usaha Anda.",
-        },
-      ],
-    },
-    // Quiz 4
-    {
-      lessonId: "mulai-modal-dan-persiapan",
-      trackId: "mulai-usaha",
-      tier: "gratis",
-      isPublished: true,
-      passingScore: BATAS_LULUS_KUIS,
-      questions: [
-        {
-          question: "Kesalahan alokasi modal awal yang paling sering membuat usaha baru cepat kehabisan napas adalah?",
-          options: [
-            "Menyisihkan 20% dana cadangan",
-            "Menghabiskan hampir seluruh modal untuk alat & dekorasi mahal tanpa sisa dana putar",
-            "Memisahkan rekening pribadi dan toko",
-            "Membeli bahan baku untuk produksi gelombang pertama",
-          ],
-          correctIndex: 1,
-          explanation: "Tanpa menyisakan modal kerja dan dana cadangan, toko akan kesulitan belanja stok ulang saat penjualan awal masih pelan.",
+          explanation:
+            "Masalah yang sering dialami masyarakat sekitar (misal sarapan praktis atau jasa antar cepat) berpeluang menghasilkan pembelian berulang.",
         },
         {
-          question: "Apa fungsi utama dana cadangan (20%) saat menyiapkan modal usaha baru?",
+          question:
+            "Mengapa kebutuhan yang berulang (harian atau mingguan) lebih aman dijadikan usaha rintisan dibanding kebutuhan musiman sekali setahun?",
           options: [
-            "Untuk belanja keperluan pribadi pemilik",
-            "Sebagai penyangga biaya operasional saat penjualan minggu-minggu awal belum ramai",
-            "Untuk membagikan produk gratis ke semua orang",
-            "Untuk menaikkan harga jual produk",
-          ],
-          correctIndex: 1,
-          explanation: "Dana cadangan menjaga usaha tetap beroperasi stabil selama fase adaptasi awal pasar.",
-        },
-        {
-          question: "Manakah yang termasuk modal alat kerja, bukan bahan habis pakai?",
-          options: [
-            "Tepung terigu dan minyak goreng",
-            "Kotak kemasan sekali pakai dan stiker label",
-            "Kompor, timbangan digital, dan alat sealer",
-            "Gula pasir untuk adonan harian",
-          ],
-          correctIndex: 2,
-          explanation: "Alat kerja adalah peralatan investasi yang dipakai berulang kali, sedangkan tepung dan kemasan habis tiap penjualan.",
-        },
-        {
-          question: "Mengapa persiapan nota atau bukti transaksi perlu disiapkan sejak awal jualan?",
-          options: [
-            "Hanya dibutuhkan perusahaan besar berbadan PT",
-            "Agar transaksi tercatat rapi, profesional, dan membangun kepercayaan pelanggan",
-            "Supaya harga produk boleh tidak jelas",
-            "Untuk menggantikan fungsi kalkulator HPP",
-          ],
-          correctIndex: 1,
-          explanation: "Nota rapi memberi bukti pembayaran jelas dan melatih kebiasaan pembukuan tertib sejak hari pertama.",
-        },
-      ],
-    },
-    // Quiz 5
-    {
-      lessonId: "mulai-menghitung-hpp",
-      trackId: "mulai-usaha",
-      tier: "gratis",
-      isPublished: true,
-      passingScore: BATAS_LULUS_KUIS,
-      questions: [
-        {
-          question: "Komponen biaya manakah yang sering terlupa padahal wajib masuk perhitungan HPP satuan?",
-          options: [
-            "Kemasan, stiker label, saus pelengkap, dan porsi gas/listrik produksi",
-            "Cicilan rumah pribadi pemilik",
-            "Biaya liburan keluarga",
-            "Uang tabungan anak",
+            "Karena peluang mendapat pembeli yang memesan ulang lebih sering dan perputaran kas lebih cepat",
+            "Karena kebutuhan harian tidak membutuhkan perhitungan HPP",
+            "Karena kebutuhan musiman dilarang dijual oleh UMKM",
+            "Karena produk kebutuhan harian pasti tidak memiliki pesaing",
           ],
           correctIndex: 0,
-          explanation: "Kemasan dan energi produksi ikut terpakai untuk menghasilkan produk sehingga wajib masuk HPP.",
+          explanation:
+            "Kebutuhan berulang memicu pembelian ulang rutin sehingga arus kas usaha lebih stabil bagi perintis.",
         },
         {
-          question: "Total biaya 1 resep kue adalah Rp 120.000 dan menghasilkan 30 pcs layak jual. Berapa HPP per pcs?",
-          options: ["Rp 3.000", "Rp 4.000", "Rp 5.000", "Rp 6.000"],
-          correctIndex: 1,
-          explanation: "HPP per pcs = Rp 120.000 dibagi 30 pcs layak jual = Rp 4.000 per pcs.",
-        },
-        {
-          question: "Jika dari 1 adonan 25 pcs terdapat 1 pcs gagal/rusak, pembagi terbaik saat menghitung HPP adalah?",
+          question:
+            "Jika Anda ingin memulai usaha kuliner dari rumah sambil tetap bekerja atau mengurus keluarga, langkah uji coba teraman adalah?",
           options: [
-            "Dibagi 24 pcs layak jual agar biaya produk gagal tertanggung wajar",
-            "Dibagi 30 pcs supaya terlihat murah",
-            "Tidak usah dibagi",
-            "Dikalikan dua kali lipat",
+            "Membuka 20 menu sekaligus sejak hari pertama dengan stok bahan segar penuh",
+            "Menggunakan sistem pre-order dengan 1–3 menu andalan terlebih dahulu",
+            "Menyetok bahan untuk 30 hari penuh di kulkas baru",
+            "Mengambil pinjaman besar untuk renovasi dapur",
+          ],
+          correctIndex: 1,
+          explanation:
+            "Pre-order dengan 1–3 produk fokus menekan risiko sisa bahan terbuang dan menyesuaikan keterbatasan waktu serta modal.",
+        },
+        {
+          question:
+            "Bu Wati membuat 25 porsi nasi uduk pre-order dengan modal bahan + kotak Rp 7.500/porsi dan harga jual Rp 12.000/porsi. Berapa total omzet dan laba kotornya?",
+          options: [
+            "Omzet Rp 187.500 dan laba kotor Rp 112.500",
+            "Omzet Rp 300.000 dan laba kotor Rp 112.500",
+            "Omzet Rp 300.000 dan laba kotor Rp 187.500",
+            "Omzet Rp 250.000 dan laba kotor Rp 100.000",
+          ],
+          correctIndex: 1,
+          explanation:
+            "Omzet = 25 × Rp 12.000 = Rp 300.000. Total biaya bahan+kemasan = 25 × Rp 7.500 = Rp 187.500. Laba kotor = Rp 300.000 - Rp 187.500 = Rp 112.500.",
+        },
+        {
+          question:
+            "Pertanyaan saringan terpenting sebelum mengeksekusi sebuah ide yang muncul dari keluhan sekitar adalah?",
+          options: [
+            "Apakah keluhan ini rutin, sesuai kemampuan Anda, dan bisa diuji dalam skala kecil?",
+            "Apakah warna kemasan sudah lebih mencolok daripada pabrik besar?",
+            "Apakah pesaing sudah menutup tokonya semua?",
+            "Apakah ide tersebut bisa dijalankan tanpa mencatat pemasukan?",
           ],
           correctIndex: 0,
-          explanation: "Membagi total biaya dengan jumlah unit yang benar-benar bisa dijual memastikan risiko susut tidak memakan laba.",
-        },
-        {
-          question: "Apa akibatnya jika pelaku usaha menjual produk di bawah nilai HPP aslinya?",
-          options: [
-            "Semakin laris, semakin cepat kaya",
-            "Semakin banyak terjual justru modal kerja semakin cepat habis (rugi tiap unit)",
-            "HPP otomatis ikut turun mengikuti harga jual",
-            "Pelanggan pasti membayar lebih mahal nanti",
-          ],
-          correctIndex: 1,
-          explanation: "Harga di bawah HPP berarti setiap penjualan menimbulkan kerugian riil per satuan.",
-        },
-      ],
-    },
-    // Quiz 6
-    {
-      lessonId: "mulai-menentukan-harga-jual",
-      trackId: "mulai-usaha",
-      tier: "gratis",
-      isPublished: true,
-      passingScore: BATAS_LULUS_KUIS,
-      questions: [
-        {
-          question: "Apa bahayanya menentukan harga jual hanya karena ikut membanting harga pesaing tanpa menghitung HPP?",
-          options: [
-            "Pelanggan menjadi tidak mau bayar tunai",
-            "Bisa mengalami kerugian tersembunyi karena harga tidak menutup biaya produksi dan operasional",
-            "Nota penjualan tidak dapat dicetak",
-            "Stok barang menjadi bertambah sendiri",
-          ],
-          correctIndex: 1,
-          explanation: "Perang harga tanpa memahami HPP berisiko membuat usaha rugi atau kehabisan modal kerja.",
-        },
-        {
-          question: "Jika HPP produk Rp 10.000 dan Anda menginginkan laba kotor Rp 5.000/unit, berapa harga jualnya?",
-          options: ["Rp 12.500", "Rp 14.000", "Rp 15.000", "Rp 20.000"],
-          correctIndex: 2,
-          explanation: "Harga jual = HPP (Rp 10.000) + laba kotor yang ditargetkan (Rp 5.000) = Rp 15.000.",
-        },
-        {
-          question: "Mengapa harga di aplikasi pesan-antar atau skema reseller perlu dipertimbangkan terpisah?",
-          options: [
-            "Karena ada komisi platform atau margin reseller yang harus tetap menyisakan laba bagi Anda",
-            "Supaya harga sulit dibaca pelanggan",
-            "Karena aplikasi melarang perhitungan HPP",
-            "Untuk menghapus biaya kemasan",
-          ],
-          correctIndex: 0,
-          explanation: "Potongan komisi atau diskon reseller akan langsung memangkas laba jika belum diperhitungkan dalam struktur harga.",
-        },
-        {
-          question: "Apa keunggulan menawarkan paket isi banyak (bundling) dibanding obral diskon satuan secara terus-menerus?",
-          options: [
-            "Menurunkan nilai belanja pelanggan",
-            "Meningkatkan jumlah barang terjual per transaksi sambil menjaga total margin tetap aman",
-            "Menghilangkan kewajiban mencatat kas",
-            "Membuat HPP per unit naik tajam",
-          ],
-          correctIndex: 1,
-          explanation: "Bundling menaikkan nilai order rata-rata dan tetap menyisakan laba sehat.",
-        },
-      ],
-    },
-    // Quiz 7
-    {
-      lessonId: "mulai-memulai-pemasaran",
-      trackId: "mulai-usaha",
-      tier: "gratis",
-      isPublished: true,
-      passingScore: BATAS_LULUS_KUIS,
-      questions: [
-        {
-          question: "Siapakah target paling realistis untuk diajak mencoba produk pertama saat usaha baru rilis?",
-          options: [
-            "Hanya artis ibu kota",
-            "Lingkaran terdekat seperti keluarga, rekan kerja, tetangga, dan komunitas sekitar",
-            "Pembeli luar negeri saja",
-            "Menunggu 1 tahun tanpa promosi apa pun",
-          ],
-          correctIndex: 1,
-          explanation: "Lingkaran terdekat sudah mengenal Anda sehingga tingkat kepercayaan lebih tinggi untuk memberi pembelian awal dan masukan jujur.",
-        },
-        {
-          question: "Informasi wajib dalam pesan promosi awal agar calon pembeli cepat memutuskan membeli adalah?",
-          options: [
-            "Foto jelas, keunggulan produk, harga transparan, dan cara pesan mudah",
-            "Sejarah panjang berdirinya pabrik tepung",
-            "Daftar pengeluaran listrik pemilik",
-            "Kalimat panjang tanpa mencantumkan harga dan kontak",
-          ],
-          correctIndex: 0,
-          explanation: "Kejelasan produk, harga, dan tombol pesan mengurangi keraguan calon pembeli.",
-        },
-        {
-          question: "Apa manfaat meminta ulasan atau masukan dari 5–10 pembeli pertama?",
-          options: [
-            "Mengetahui bagian rasa, porsi, atau kemasan yang perlu diperbaiki sebelum promosi lebih luas",
-            "Untuk menaikkan HPP secara sepihak",
-            "Menghindari pembuatan nota",
-            "Agar tidak perlu melayani komplain",
-          ],
-          correctIndex: 0,
-          explanation: "Umpan balik pembeli awal membantu menyempurnakan produk lebih cepat.",
-        },
-        {
-          question: "Mengapa nama toko dan kontak harus tercantum pada kemasan atau nota?",
-          options: [
-            "Hanya sebagai hiasan tanpa fungsi",
-            "Supaya pembeli mudah menghubungi kembali saat ingin memesan ulang atau merekomendasikan ke teman",
-            "Agar berat kemasan bertambah",
-            "Supaya harga terlihat lebih mahal",
-          ],
-          correctIndex: 1,
-          explanation: "Identitas usaha yang jelas mempermudah pembelian berulang (repeat order).",
+          explanation:
+            "Saringan frekuensi masalah, kesiapan eksekusi, dan uji skala kecil mencegah kerugian besar di awal usaha.",
         },
       ],
     },
 
-    // ---- JALUR 2 QUIZZES ----
-    // Quiz 8
+    // Quiz 3: Mengenali Pelanggan dan Pasar
     {
-      lessonId: "kembang-fondasi-umkm",
+      lessonId: "mulai-mengenali-pelanggan-pasar",
+      trackId: "mulai-usaha",
+      tier: "gratis",
+      isPublished: true,
+      passingScore: BATAS_LULUS_KUIS,
+      questions: [
+        {
+          question:
+            "Mengapa jawaban 'target pelanggan saya adalah semua orang' justru menyulitkan usaha pemula?",
+          options: [
+            "Karena membuat penentuan harga, ukuran porsi, jam buka, dan pesan promosi menjadi kabur dan tidak fokus",
+            "Karena hukum melarang toko melayani lebih dari satu kelompok pembeli",
+            "Karena pembeli dewasa tidak boleh membeli minuman segar",
+            "Karena semua orang pasti punya daya beli dan selera sama persis",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Menentukan target pembeli spesifik memudahkan penyusunan harga, kemasan, lokasi, dan komunikasi agar langsung tepat sasaran.",
+        },
+        {
+          question:
+            "Tiga hal utama yang wajib dikenali dari calon pelanggan target adalah?",
+          options: [
+            "Kebutuhan utamanya, kebiasaan belanjanya, dan kisaran daya belinya",
+            "Nama lengkap orang tuanya, warna kesukaan, dan merek ponselnya",
+            "Jumlah tabungan pribadinya dan riwayat pendidikannya",
+            "Lokasi rumah distributor bahan baku dan jenis kendaraannya",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Memahami kebutuhan, kebiasaan belanja (jam & cara pesan), serta daya beli menentukan kecocokan produk dengan pasar.",
+        },
+        {
+          question:
+            "Jika target pembeli utama Anda adalah mahasiswa kos dengan jajan harian Rp 10.000–Rp 13.000, keputusan paling tepat saat merilis es kopi susu adalah?",
+          options: [
+            "Menghadirkan ukuran cup 12 oz seharga Rp 12.000 dengan metode bayar tunai & QRIS yang praktis",
+            "Memaksakan kemasan botol kaca 500 ml seharga Rp 28.000 tanpa opsi lebih hemat",
+            "Hanya menerima pesanan minimal 10 cup per transaksi",
+            "Membuka lapak hanya pada pukul 05.00–06.30 WIB",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Menyelaraskan ukuran porsi dan harga dengan daya beli harian target pasar mempercepat frekuensi pembelian.",
+        },
+        {
+          question:
+            "Rama menurunkan harga lewat ukuran cup lebih ringkas ke Rp 12.000 (HPP Rp 6.000) sehingga laku 45 cup/hari dibanding botol Rp 25.000 yang laku 6 botol/hari. Berapa omzet harian barunya?",
+          options: ["Rp 150.000", "Rp 270.000", "Rp 540.000", "Rp 600.000"],
+          correctIndex: 2,
+          explanation:
+            "Omzet baru = 45 cup × Rp 12.000 = Rp 540.000 per hari (dengan laba kotor Rp 270.000/hari).",
+        },
+        {
+          question:
+            "Langkah praktis terbaik sebelum mencetak ribuan kemasan atau menyewa kios untuk menguji kecocokan pasar adalah?",
+          options: [
+            "Mengamati dan menanyakan langsung masukan dari 10–15 calon pembeli di lingkungan target",
+            "Mengunci pintu toko sampai desain logo selesai 6 bulan lagi",
+            "Membeli stok bahan untuk 6 bulan pertama sekaligus",
+            "Mengabaikan komentar pembeli awal selama modal masih ada",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Menguji reaksi dan daya beli calon pembeli secara langsung meminimalkan risiko salah ukuran atau salah harga.",
+        },
+      ],
+    },
+
+    // Quiz 4: Menganalisis Peluang dan Risiko Usaha (PRO)
+    {
+      lessonId: "mulai-analisis-peluang-usaha",
+      trackId: "mulai-usaha",
+      tier: "pro",
+      isPublished: true,
+      passingScore: BATAS_LULUS_KUIS,
+      questions: [
+        {
+          question:
+            "Sebelum menyewa tempat usaha, mengapa Anda perlu mengamati lokasi selama 2–3 hari di jam ramai dan jam sepi?",
+          options: [
+            "Untuk memperkirakan jumlah calon pembeli nyata yang lewat dan menilai jam produktif penjualan",
+            "Hanya untuk mencari tahu siapa pemilik ruko tersebut",
+            "Agar bisa meniru persis seluruh daftar harga pesaing tanpa menghitung HPP",
+            "Supaya tidak perlu lagi menyiapkan dana cadangan usaha",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Observasi langsung membuktikan apakah potensi keramaian lokasi cukup menopang target penjualan minimal usaha Anda.",
+        },
+        {
+          question:
+            "Dalam analisis SWOT sederhana, manakah yang termasuk faktor internal 'Kelemahan' (Weakness) usaha baru?",
+          options: [
+            "Keterbatasan dana cadangan dan belum memiliki tenaga bantu saat pesanan ramai",
+            "Harga cabai di pasar induk naik saat musim hujan",
+            "Banyak pekerja kantor di ruko sebelah mencari makan siang cepat",
+            "Pesaing baru membuka gerai di jalan yang sama",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Kelemahan adalah keterbatasan internal yang berasal dari kondisi usaha Anda sendiri, sedangkan faktor pasar adalah peluang/ancaman.",
+        },
+        {
+          question:
+            "Sebuah lapak rice bowl memiliki biaya tetap Rp 1.500.000/bulan. Harga jual Rp 18.000 dan biaya bahan + kemasan Rp 10.500. Berapa minimal porsi terjual per bulan agar biaya tetap tertutup?",
+          options: [
+            "100 porsi/bulan",
+            "150 porsi/bulan",
+            "200 porsi/bulan",
+            "250 porsi/bulan",
+          ],
+          correctIndex: 2,
+          explanation:
+            "Margin kontribusi per porsi = Rp 18.000 - Rp 10.500 = Rp 7.500. BEP = Rp 1.500.000 ÷ Rp 7.500 = 200 porsi/bulan.",
+        },
+        {
+          question:
+            "Jika hasil hitung BEP menuntut minimal 50 porsi/hari namun lokasi incaran hanya dilalui 20 calon pembeli yang sesuai per hari, tindakan paling rasional adalah?",
+          options: [
+            "Menekan biaya tetap dengan memulai dari dapur rumah/online terlebih dahulu atau mencari lokasi lebih sesuai",
+            "Tetap menyewa lokasi tersebut dan berharap pembeli datang sendiri tanpa survei",
+            "Menghapus biaya sewa dari perhitungan pembukuan",
+            "Menjual semua porsi di bawah biaya bahan baku",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Menurunkan beban biaya tetap atau menyesuaikan lokasi sebelum kontrak sewa mencegah kerugian bulanan yang berat.",
+        },
+        {
+          question:
+            "Apa fungsi utama mempelajari keunggulan dan kekurangan pesaing di sekitar target pasar?",
+          options: [
+            "Menemukan celah nilai pembeda (misal porsi hemat, lebih cepat, atau varian unik) agar pembeli punya alasan memilih Anda",
+            "Supaya bisa menjual produk dengan harga jauh di bawah biaya produksi",
+            "Untuk menyalin merek dagang pesaing persis sama",
+            "Agar usaha Anda tidak perlu memikirkan kualitas rasa",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Memetakan pesaing membantu Anda menempatkan produk pada celah pasar yang paling dibutuhkan pelanggan.",
+        },
+      ],
+    },
+
+    // Quiz 5: Menghitung Modal Awal dan Biaya Operasional (PRO)
+    {
+      lessonId: "mulai-modal-dan-persiapan",
+      trackId: "mulai-usaha",
+      tier: "pro",
+      isPublished: true,
+      passingScore: BATAS_LULUS_KUIS,
+      questions: [
+        {
+          question:
+            "Manakah kelompok pengeluaran yang tepat masuk kategori Modal Investasi Alat (bukan modal kerja habis pakai)?",
+          options: [
+            "Meja booth lipat, mesin cup sealer, blender, dan timbangan digital",
+            "Bubuk minuman, susu cair, gula aren, dan sedotan plastik",
+            "Gelas plastik sekali pakai dan stiker merek harian",
+            "Tagihan kuota internet promosi minggu pertama",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Modal investasi adalah peralatan kerja tahan lama yang digunakan berulang kali untuk memproduksi atau melayani penjualan.",
+        },
+        {
+          question:
+            "Apa risiko terbesar jika 100% tabungan modal awal dihabiskan untuk membeli peralatan dan dekorasi toko yang mewah?",
+          options: [
+            "Usaha kekurangan modal kerja untuk belanja bahan baku dan kehabisan napas saat penjualan awal masih pelan",
+            "Harga jual produk otomatis meningkat dua kali lipat",
+            "Pelanggan tidak mau menerima nota penjualan",
+            "Biaya variabel bahan baku berubah menjadi nol",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Tanpa sisa modal kerja dan dana cadangan, usaha tidak punya kas untuk memutar produksi di minggu-minggu awal.",
+        },
+        {
+          question:
+            "Contoh pasangan biaya yang benar untuk Biaya Tetap dan Biaya Variabel dalam usaha minuman adalah?",
+          options: [
+            "Biaya Tetap: sewa teras bulanan; Biaya Variabel: bubuk minuman dan cup per pesanan",
+            "Biaya Tetap: bubuk minuman; Biaya Variabel: sewa teras bulanan",
+            "Biaya Tetap: sedotan plastik; Biaya Variabel: gaji admin bulanan tetap",
+            "Keduanya selalu tidak berubah meski jumlah penjualan nol atau ribuan",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Biaya tetap berjalan rutin tiap bulan tanpa tergantung volume jual, sedangkan biaya variabel naik-turun mengikuti jumlah unit.",
+        },
+        {
+          question:
+            "Nadia menyiapkan modal investasi alat Rp 2.200.000, modal bahan awal Rp 900.000, dan dana cadangan kas Rp 1.000.000. Berapa total modal awal yang perlu disiapkan?",
+          options: [
+            "Rp 3.100.000",
+            "Rp 3.200.000",
+            "Rp 4.100.000",
+            "Rp 2.200.000",
+          ],
+          correctIndex: 2,
+          explanation:
+            "Total modal awal = Modal Investasi (Rp 2.200.000) + Bahan Awal (Rp 900.000) + Cadangan Kas (Rp 1.000.000) = Rp 4.100.000.",
+        },
+        {
+          question:
+            "Mengapa menyisihkan sekitar 15%–25% sebagai dana cadangan operasional sangat dianjurkan saat baru merintis usaha?",
+          options: [
+            "Sebagai penyangga untuk membayar sewa dan belanja ulang bahan saat masa adaptasi awal belum ramai",
+            "Untuk digunakan berbelanja kebutuhan pribadi pemilik di akhir pekan",
+            "Agar pemilik boleh melupakan pencatatan biaya operasional",
+            "Supaya modal kerja tidak perlu dipakai membeli bahan baku",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Dana cadangan melindungi usaha dari macet operasional di minggu atau bulan pertama saat jumlah pelanggan masih bertumbuh.",
+        },
+      ],
+    },
+
+    // Quiz 6: Menghitung HPP Produk (PRO)
+    {
+      lessonId: "mulai-menghitung-hpp",
+      trackId: "mulai-usaha",
+      tier: "pro",
+      isPublished: true,
+      passingScore: BATAS_LULUS_KUIS,
+      questions: [
+        {
+          question:
+            "Apa pengertian Harga Pokok Produksi / Penjualan (HPP) yang paling tepat bagi UMKM?",
+          options: [
+            "Total biaya nyata bahan baku, kemasan, tenaga produksi langsung, dan overhead untuk menghasilkan satu unit produk siap jual",
+            "Hanya harga beli bahan baku utama di pasar sebelum ditambah kemasan dan gas",
+            "Harga jual tertinggi yang disarankan oleh pesaing terdekat",
+            "Total seluruh omzet penjualan toko dalam satu bulan",
+          ],
+          correctIndex: 0,
+          explanation:
+            "HPP mencakup seluruh komponen biaya langsung untuk membuat satu unit produk siap diserahkan ke pelanggan.",
+        },
+        {
+          question:
+            "Jika satu loyang brownies membutuhkan bahan Rp 58.000, kemasan Rp 14.000, serta gas dan tenaga produksi Rp 24.000 untuk menghasilkan 16 potong layak jual, berapa HPP per potong?",
+          options: ["Rp 4.500", "Rp 5.000", "Rp 6.000", "Rp 7.500"],
+          correctIndex: 2,
+          explanation:
+            "Total biaya batch = Rp 58.000 + Rp 14.000 + Rp 24.000 = Rp 96.000. Dibagi 16 potong = HPP Rp 6.000 per potong.",
+        },
+        {
+          question:
+            "Satu batch 20 botol kopi susu menghabiskan bahan Rp 104.000, botol & stiker Rp 36.000, dan es/listrik/tenaga racik Rp 20.000. Berapa HPP per botolnya?",
+          options: ["Rp 6.000", "Rp 7.000", "Rp 8.000", "Rp 9.000"],
+          correctIndex: 2,
+          explanation:
+            "Total biaya batch = Rp 104.000 + Rp 36.000 + Rp 20.000 = Rp 160.000. Dibagi 20 botol = HPP Rp 8.000 per botol.",
+        },
+        {
+          question:
+            "Mengapa ongkos tenaga kerja produksi dan porsi gas/listrik perlu ikut dihitung ke dalam HPP meski usaha dikerjakan sendiri di rumah?",
+          options: [
+            "Agar saat usaha berkembang dan mulai menggaji pegawai atau membayar listrik toko sendiri, struktur harga tidak langsung rugi",
+            "Supaya harga jual terlihat mahal tanpa alasan jelas",
+            "Karena listrik rumah tangga tidak pernah perlu dibayar",
+            "Agar pembeli bersedia membayar tanpa diberi nota",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Memasukkan nilai tenaga kerja dan overhead sejak awal menjaga struktur harga realistis dan berkelanjutan saat skala membesar.",
+        },
+        {
+          question:
+            "Jika satu kali masak menghasilkan 25 kue tetapi rata-rata 1 kue selalu rusak/terbuang saat dipanggang, pembagi unit terbaik untuk menghitung HPP adalah?",
+          options: [
+            "Dibagi 24 kue layak jual agar biaya susut tertutup wajar oleh unit yang terjual",
+            "Dibagi 30 kue supaya angka HPP tampak lebih kecil",
+            "Tidak perlu dibagi jumlah kue",
+            "Dikalikan jumlah hari dalam sebulan",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Membagi total biaya produksi dengan unit layak jual mencegah biaya produk rusak memakan laba bersih secara diam-diam.",
+        },
+      ],
+    },
+
+    // Quiz 7: Menentukan Harga Jual dan Menghitung Keuntungan (PRO)
+    {
+      lessonId: "mulai-menentukan-harga-jual",
+      trackId: "mulai-usaha",
+      tier: "pro",
+      isPublished: true,
+      passingScore: BATAS_LULUS_KUIS,
+      questions: [
+        {
+          question:
+            "Jika HPP produk Rp 13.000 dan harga jualnya Rp 20.000, berapa nilai laba kotor dan persentase margin kotor terhadap harga jual?",
+          options: [
+            "Laba kotor Rp 7.000 dan margin kotor 35%",
+            "Laba kotor Rp 7.000 dan margin kotor 53,8%",
+            "Laba kotor Rp 13.000 dan margin kotor 65%",
+            "Laba kotor Rp 5.000 dan margin kotor 25%",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Laba kotor = Rp 20.000 - Rp 13.000 = Rp 7.000. Margin kotor terhadap harga jual = Rp 7.000 ÷ Rp 20.000 = 35%.",
+        },
+        {
+          question:
+            "Apa perbedaan antara markup dan margin yang wajib dipahami saat ingin memberi diskon kepada pembeli?",
+          options: [
+            "Markup dihitung dari HPP, sedangkan margin dan potongan diskon selalu dihitung dari Harga Jual",
+            "Markup dihitung dari gaji karyawan, sedangkan margin dihitung dari sewa tempat",
+            "Markup dan margin nilainya selalu sama persis untuk semua harga",
+            "Diskon selalu dihitung dari biaya gas saja",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Karena diskon memotong Harga Jual, memahami margin (persen laba dari Harga Jual) mencegah diskon melebihi laba yang tersisa.",
+        },
+        {
+          question:
+            "Nasi bento memiliki HPP Rp 13.000 dan biaya operasional Rp 2.000/boks (total biaya Rp 15.000). Jika dijual Rp 20.000/boks untuk 100 boks, berapa laba bersihnya?",
+          options: [
+            "Rp 700.000",
+            "Rp 500.000",
+            "Rp 2.000.000",
+            "Rp 300.000",
+          ],
+          correctIndex: 1,
+          explanation:
+            "Laba bersih per boks = Rp 20.000 - Rp 13.000 (HPP) - Rp 2.000 (operasional) = Rp 5.000. Untuk 100 boks = Rp 500.000.",
+        },
+        {
+          question:
+            "Mengapa harga produk di aplikasi pesan-antar berpotongan komisi 20% perlu disesuaikan dibanding harga beli langsung di toko?",
+          options: [
+            "Agar potongan komisi platform tidak memangkas laba bersih per unit yang seharusnya menjadi hak usaha",
+            "Supaya pembeli aplikasi tidak pernah melihat foto menu",
+            "Karena HPP bahan baku otomatis naik di aplikasi",
+            "Untuk menghindari pembuatan struk atau nota transaksi",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Jika harga langsung Rp 20.000 (biaya penuh Rp 15.000) dipasang sama di aplikasi potongan 20%, penerimaan bersih turun ke Rp 16.000 dan laba menyusut drastis.",
+        },
+        {
+          question:
+            "Jika harga aplikasi dinaikkan menjadi Rp 25.000 dengan potongan komisi 20%, berapa uang bersih yang diterima sebelum dipotong biaya Rp 15.000?",
+          options: ["Rp 18.000", "Rp 20.000", "Rp 22.000", "Rp 15.000"],
+          correctIndex: 1,
+          explanation:
+            "Potongan 20% × Rp 25.000 = Rp 5.000. Maka uang yang diterima usaha = Rp 25.000 - Rp 5.000 = Rp 20.000 (laba bersih Rp 5.000 tetap utuh).",
+        },
+      ],
+    },
+
+    // Quiz 8: Mengapa Usaha Ramai Belum Tentu Untung? (GRATIS)
+    {
+      lessonId: "kembang-ramai-belum-untung",
       trackId: "kembangkan-usaha",
       tier: "gratis",
       isPublished: true,
       passingScore: BATAS_LULUS_KUIS,
       questions: [
         {
-          question: "Cara paling efektif agar uang kas usaha tidak bocor terpakai kebutuhan pribadi pemilik adalah?",
+          question:
+            "Mengapa sebuah warung atau toko yang antreannya panjang tetap berisiko merugi di akhir bulan?",
           options: [
-            "Menetapkan gaji pemilik secara tetap dan memisahkan rekening usaha",
-            "Mengambil uang laci kapan pun diperlukan asal ingat jumlahnya",
-            "Tidak pernah memeriksa saldo akhir minggu",
-            "Menggabungkan uang belanja dapur dan modal toko",
+            "Karena tingginya omzet tidak otomatis berarti harga jual cukup menutup HPP plus seluruh biaya operasional harian",
+            "Karena semakin banyak pembeli, semakin kecil uang masuk ke kasir",
+            "Karena pembeli yang antre tidak pernah membayar penuh",
+            "Karena warung ramai pasti dilarang menggunakan Buku Kas",
           ],
           correctIndex: 0,
-          explanation: "Menetapkan gaji tetap bagi pemilik mendisiplinkan arus kas tanpa mencampur uang pribadi dan usaha.",
+          explanation:
+            "Ramai baru menghasilkan omzet; bila margin per porsi lebih kecil daripada beban biaya tetap harian, usaha tetap defisit.",
         },
         {
-          question: "Kebiasaan menerbitkan nota pada setiap transaksi sangat membantu dalam hal?",
+          question:
+            "Warung Pak Agus menjual 90 porsi/hari @ Rp 15.000 dengan HPP riil Rp 12.200/porsi. Jika biaya sewa, pegawai, dan listrik harian Rp 265.000, bagaimana posisi keuangan hariannya?",
           options: [
-            "Mengurangi kualitas produk",
-            "Menghindari salah hitung, menjaga bukti bayar/DP, dan memudahkan rekap harian",
-            "Memperbanyak biaya sewa tempat",
-            "Menghapus keperluan stok barang",
+            "Untung bersih Rp 252.000 per hari",
+            "Minus (rugi) Rp 13.000 per hari karena laba kotor Rp 252.000 lebih kecil dari biaya harian Rp 265.000",
+            "Untung bersih Rp 1.350.000 per hari",
+            "Impas tepat Rp 0 tanpa untung dan tanpa rugi",
           ],
           correctIndex: 1,
-          explanation: "Nota menjadi bukti transaksi resmi antara penjual dan pembeli serta memudahkan pengecekan pembukuan.",
+          explanation:
+            "Laba kotor = 90 × (Rp 15.000 - Rp 12.200) = Rp 252.000. Dikurangi biaya tetap harian Rp 265.000 = minus Rp 13.000/hari.",
         },
         {
-          question: "Kapan sebaiknya pelaku UMKM melakukan evaluasi catatan mingguan singkat?",
+          question:
+            "Manakah kebiasaan yang paling sering menyebabkan kebocoran diam-diam pada usaha ramai?",
           options: [
-            "Hanya jika toko hampir bangkrut",
-            "Secara rutin seminggu sekali untuk meninjau omzet, biaya, stok, dan tagihan",
-            "Setiap 5 tahun sekali",
-            "Tidak perlu jika toko terlihat ramai",
-          ],
-          correctIndex: 1,
-          explanation: "Evaluasi rutin mingguan mendeteksi masalah kecil lebih dini sebelum membengkak.",
-        },
-        {
-          question: "Mengapa usaha yang ramai pembeli tetap bisa mengalami kebocoran kas?",
-          options: [
-            "Karena pengeluaran kecil tak tercatat dan pengambilan pribadi sering tidak disadari",
-            "Karena terlalu banyak pembeli membayar tunai",
-            "Karena memiliki rekening terpisah",
-            "Karena mencatat semua nota penjualan",
+            "Pengeluaran kecil seperti plastik, es, bensin, serta pengambilan kas harian tidak pernah dicatat dan takaran bahan tidak standar",
+            "Mencetak nota pembayaran untuk setiap transaksi pelanggan",
+            "Menimbang bahan baku per batch produksi",
+            "Menghitung ulang HPP tiap 3 bulan sekali",
           ],
           correctIndex: 0,
-          explanation: "Pengeluaran kecil berulang tanpa pencatatan menggerus kas tanpa terlihat.",
+          explanation:
+            "Pengeluaran tunai kecil tanpa catatan dan pemakaian bahan tanpa takaran menggerus laba tanpa terlihat di keramaian harian.",
+        },
+        {
+          question:
+            "Manfaat utama membiasakan pembuatan nota pada setiap pesanan pelanggan adalah?",
+          options: [
+            "Mencegah salah hitung total, menjaga bukti pembayaran/DP, dan memudahkan rekap pemasukan harian",
+            "Membuat harga produk tidak transparan bagi pembeli",
+            "Menghapus kebutuhan menghitung HPP dan stok",
+            "Menambah beban pajak pribadi tanpa alasan",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Nota memberi catatan akurat atas barang terjual dan nominal pembayaran sehingga kebocoran kas lebih mudah dideteksi.",
+        },
+        {
+          question:
+            "Langkah perbaikan pertama apabila mengetahui usaha Anda ramai namun laba bersih ternyata negatif adalah?",
+          options: [
+            "Mengaudit ulang HPP tiap menu, menertibkan pencatatan nota/kas harian, lalu meninjau harga jual atau efisiensi porsi/biaya",
+            "Menurunkan harga jual lebih murah lagi agar antrean makin panjang",
+            "Mengabaikan perhitungan biaya sewa dari pembukuan",
+            "Mengambil seluruh uang laci kasir untuk menutupi biaya",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Memperbaiki struktur biaya, takaran bahan, dan harga berbasis HPP membuat keramaian benar-benar berubah menjadi laba.",
         },
       ],
     },
-    // Quiz 9
+
+    // Quiz 9: Memisahkan Uang Pribadi dan Uang Usaha (GRATIS)
     {
-      lessonId: "kembang-pengelolaan-keuangan",
+      lessonId: "kembang-pisah-uang-usaha",
+      trackId: "kembangkan-usaha",
+      tier: "gratis",
+      isPublished: true,
+      passingScore: BATAS_LULUS_KUIS,
+      questions: [
+        {
+          question:
+            "Apa bahaya paling nyata jika pemilik UMKM terus mengambil uang belanja rumah tangga langsung dari laci kasir toko?",
+          options: [
+            "Modal kerja untuk kulakan stok barang perlahan terpakai tanpa sadar meski toko terlihat berjalan",
+            "Pelanggan menjadi tidak mau berbelanja menggunakan uang tunai",
+            "Rekening pribadi otomatis berubah menjadi rekening bisnis",
+            "Omzet harian toko langsung naik secara otomatis",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Mengambil uang laci sesuka hati membuat pengeluaran pribadi bisa melebihi laba bersih sehingga modal kerja toko ikut terkuras.",
+        },
+        {
+          question:
+            "Toko Ibu Ratna menghasilkan laba bersih Rp 2.900.000/bulan, namun ia mengambil Rp 120.000/hari (Rp 3.600.000/bulan) dari kasir untuk keperluan keluarga. Apa dampaknya?",
+          options: [
+            "Modal barang di rak toko berkurang Rp 700.000 setiap bulan",
+            "Toko memiliki sisa tabungan Rp 700.000 setiap bulan",
+            "Laba bersih toko otomatis naik menjadi Rp 3.600.000",
+            "Tidak ada dampak selama masih ada pembeli",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Pengambilan Rp 3.600.000 melebihi laba bersih Rp 2.900.000 sebesar Rp 700.000, yang langsung memotong dana kulakan barang.",
+        },
+        {
+          question:
+            "Cara paling sehat bagi pemilik UMKM untuk menikmati hasil usaha tanpa merusak modal putar adalah?",
+          options: [
+            "Memisahkan rekening/dompet usaha dan menetapkan gaji pemilik dalam nominal tetap sesuai kemampuan laba",
+            "Tidak pernah mengambil gaji sepeser pun selama 5 tahun meski sangat untung",
+            "Mengambil seluruh uang masuk hari Sabtu dan Minggu untuk belanja pribadi",
+            "Menggunakan satu rekening pribadi untuk semua transaksi keluarga dan supplier",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Rekening terpisah dan gaji pemilik yang tetap mendisiplinkan arus kas pribadi maupun perkembangan modal usaha.",
+        },
+        {
+          question:
+            "Jika dalam keadaan mendesak pemilik menyuntikkan uang tabungan pribadi atau mengambil dana usaha di luar gaji, bagaimana harus dicatat di Buku Kas?",
+          options: [
+            "Tetap dicatat jelas sebagai 'Suntikan Modal' atau 'Prive Pemilik' agar saldo kas selalu cocok",
+            "Tidak perlu dicatat agar laporan terlihat rapi",
+            "Dicatat sebagai penjualan produk ke pelanggan",
+            "Dihapus pada akhir minggu",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Mencatat prive atau suntikan modal menjaga akurasi saldo kas dan membedakan uang hasil jualan dengan uang pemilik.",
+        },
+        {
+          question:
+            "Manfaat jangka panjang memiliki rekening dan Buku Kas usaha yang terpisah dari uang rumah tangga adalah?",
+          options: [
+            "Kesehatan usaha mudah terbaca, pembayaran supplier lancar, dan rekam jejak keuangan siap bila ingin ekspansi atau bermitra",
+            "Menghilangkan kewajiban mengelola persediaan barang",
+            "Membuat harga jual semua produk sama rata",
+            "Menghapus risiko kenaikan harga bahan di pasar",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Pembukuan usaha yang bersih menjadi dasar pengambilan keputusan bisnis yang akurat dan terpercaya.",
+        },
+      ],
+    },
+
+    // Quiz 10: Mengenali Biaya dan Menghitung Keuntungan Usaha (GRATIS)
+    {
+      lessonId: "kembang-biaya-dan-keuntungan",
+      trackId: "kembangkan-usaha",
+      tier: "gratis",
+      isPublished: true,
+      passingScore: BATAS_LULUS_KUIS,
+      questions: [
+        {
+          question:
+            "Manakah perbedaan yang benar antara Biaya Tetap dan Biaya Variabel dalam operasional bulanan UMKM?",
+          options: [
+            "Biaya tetap nilainya rutin berapapun jumlah penjualan (sewa, gaji tetap), sedangkan biaya variabel berubah mengikuti jumlah produk terjual",
+            "Biaya tetap hanya dibayar saat toko ramai, sedangkan biaya variabel dibayar saat toko tutup",
+            "Biaya tetap selalu lebih kecil dari biaya kemasan satuan",
+            "Biaya variabel hanya terdiri dari sewa ruko dan cicilan gerobak",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Sewa kios dan gaji tetap terus berjalan tiap bulan, sedangkan bahan baku dan kemasan naik-turun sejalan dengan jumlah unit.",
+        },
+        {
+          question:
+            "Urutan rumus yang benar untuk menghitung Laba Bersih bulanan usaha adalah?",
+          options: [
+            "Omzet − Total HPP = Laba Kotor; kemudian Laba Kotor − Biaya Tetap & Operasional = Laba Bersih",
+            "Omzet + Biaya Tetap = Laba Kotor; kemudian dikurangi Biaya Variabel = Laba Bersih",
+            "HPP − Omzet = Laba Bersih",
+            "Laba Kotor × Jumlah Hari Kerja = Laba Bersih",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Penjualan dikurangi HPP menghasilkan Laba Kotor, lalu Laba Kotor dikurangi seluruh biaya tetap dan operasional menghasilkan Laba Bersih.",
+        },
+        {
+          question:
+            "Kedai Segar menjual 1.500 cup @ Rp 10.000 (HPP/biaya variabel Rp 4.800/cup). Jika total biaya tetap & operasional Rp 4.300.000, berapa Laba Kotor dan Laba Bersihnya?",
+          options: [
+            "Laba Kotor Rp 7.800.000 dan Laba Bersih Rp 3.500.000",
+            "Laba Kotor Rp 7.200.000 dan Laba Bersih Rp 2.900.000",
+            "Laba Kotor Rp 15.000.000 dan Laba Bersih Rp 7.800.000",
+            "Laba Kotor Rp 10.700.000 dan Laba Bersih Rp 4.300.000",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Omzet Rp 15.000.000 - HPP Rp 7.200.000 = Laba Kotor Rp 7.800.000. Dikurangi biaya tetap Rp 4.300.000 = Laba Bersih Rp 3.500.000.",
+        },
+        {
+          question:
+            "Dari kasus Kedai Segar di atas (Omzet Rp 15.000.000 dan Laba Kotor Rp 7.800.000), berapa persentase margin kotornya?",
+          options: ["23,3%", "48%", "52%", "78%"],
+          correctIndex: 2,
+          explanation:
+            "Margin kotor = Laba Kotor (Rp 7.800.000) ÷ Omzet (Rp 15.000.000) = 52%.",
+        },
+        {
+          question:
+            "Mengapa penting memantau perkembangan Laba Bersih setiap bulan, bukan hanya Laba Kotor saja?",
+          options: [
+            "Karena pembengkakan biaya tetap seperti sewa, gaji, listrik, atau iklan berlebih bisa membuat laba kotor habis dan usaha sebenarnya tipis atau rugi",
+            "Karena Laba Kotor selalu lebih kecil daripada Laba Bersih",
+            "Karena Laba Bersih tidak dipengaruhi oleh harga bahan baku",
+            "Supaya toko tidak perlu menghitung jumlah barang yang terjual",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Laba bersih memperlihatkan sisa keuntungan sesungguhnya setelah seluruh beban rutin bulanan dibayarkan.",
+        },
+      ],
+    },
+
+    // Quiz 11: Mengelola Arus Kas dan Utang-Piutang (PRO)
+    {
+      lessonId: "kembang-arus-kas-utang-piutang",
       trackId: "kembangkan-usaha",
       tier: "pro",
       isPublished: true,
       passingScore: BATAS_LULUS_KUIS,
       questions: [
         {
-          question: "Apa perbedaan utama antara omzet penjualan dengan arus kas (cashflow) masuk?",
+          question:
+            "Mengapa usaha yang laporan penjualannya untung tetap bisa kehabisan uang tunai untuk membeli stok?",
           options: [
-            "Tidak ada perbedaan sama sekali",
-            "Omzet mencakup penjualan tempo yang belum cair, sedangkan arus kas masuk hanya mencatat uang yang benar-benar diterima",
-            "Arus kas selalu lebih besar dari harga jual",
-            "Omzet hanya menghitung pembayaran QRIS",
-          ],
-          correctIndex: 1,
-          explanation: "Penjualan tempo baru menjadi uang tunai siap pakai setelah pelanggan melunasi tagihannya.",
-        },
-        {
-          question: "Mengapa toko yang terlihat untung bisa kehabisan uang tunai untuk kulakan stok?",
-          options: [
-            "Terlalu banyak piutang belum dibayar pelanggan atau uang menumpuk di barang yang tidak laku",
-            "Karena seluruh pembeli membayar tunai di muka",
-            "Karena toko selalu mencatat pemasukan di Buku Kas",
-            "Karena margin produk sangat tinggi",
+            "Karena sebagian penjualan masih berupa piutang tempo yang belum dibayar atau kas terikat di barang menumpuk",
+            "Karena semua pembeli langsung membayar tunai saat memesan",
+            "Karena pemilik mencatat seluruh arus masuk dan keluar di Buku Kas",
+            "Karena harga jual terlalu jauh di atas HPP",
           ],
           correctIndex: 0,
-          explanation: "Piutang macet dan stok berlebih membekukan uang tunai usaha.",
+          explanation:
+            "Penjualan tempo belum menghasilkan uang tunai; jika kas keluar lebih cepat dari pelunasan piutang, toko mengalami defisit kas.",
         },
         {
-          question: "Bagaimana menjaga posisi arus kas tetap aman saat berhadapan dengan pelanggan tempo dan pemasok?",
+          question:
+            "Mas Fajar menjual Rp 12.000.000 minggu ini (Rp 5.000.000 tunai dan Rp 7.000.000 tempo 14 hari), sedangkan kas keluar kulakan & operasional Rp 7.500.000. Bagaimana posisi arus kas minggunya?",
           options: [
-            "Membiarkan tempo pelanggan tak terbatas waktunya",
-            "Memastikan pelunasan piutang lebih cepat atau memakai DP sebelum jatuh tempo bayar pemasok",
-            "Tidak pernah mencatat tanggal jatuh tempo",
-            "Menggunakan dana pajak untuk belanja pribadi",
+            "Surplus kas Rp 4.500.000",
+            "Defisit kas Rp 2.500.000 karena uang tunai masuk baru Rp 5.000.000 sementara keluar Rp 7.500.000",
+            "Surplus kas Rp 2.000.000",
+            "Impas Rp 0",
           ],
           correctIndex: 1,
-          explanation: "Menyamakan ritme uang masuk lebih cepat dari uang keluar mencegah defisit kas.",
+          explanation:
+            "Arus kas riil = kas tunai masuk (Rp 5.000.000) - kas keluar (Rp 7.500.000) = defisit Rp 2.500.000.",
         },
         {
-          question: "Tujuan mencatat metode bayar (Tunai, Transfer, QRIS) di Buku Kas Harian adalah?",
+          question:
+            "Setelah Mas Fajar mewajibkan DP 50% untuk pesanan tempo Rp 7.000.000 tersebut, berapa total kas masuk minggu itu?",
           options: [
-            "Supaya saldo fisik laci dan saldo bank mudah dicocokkan saat tutup toko",
-            "Agar pelanggan tidak bisa membayar lewat transfer",
-            "Menghilangkan biaya kemasan",
-            "Mengganti nama produk",
+            "Rp 5.000.000",
+            "Rp 7.500.000",
+            "Rp 8.500.000",
+            "Rp 12.000.000",
+          ],
+          correctIndex: 2,
+          explanation:
+            "Penjualan tunai Rp 5.000.000 + DP 50% (Rp 3.500.000) = kas masuk Rp 8.500.000, berbalik surplus Rp 1.000.000.",
+        },
+        {
+          question:
+            "Aturan sehat dalam menyelaraskan piutang pelanggan dengan utang jatuh tempo ke pemasok adalah?",
+          options: [
+            "Waktu penagihan piutang pelanggan harus lebih cepat daripada jadwal jatuh tempo bayar ke pemasok",
+            "Memberi tempo pelanggan 30 hari meski pemasok menagih tunai setiap 3 hari",
+            "Tidak pernah menuliskan tanggal jatuh tempo di nota pelanggan",
+            "Membayar pemasok dengan menunda pencatatan buku kas",
           ],
           correctIndex: 0,
-          explanation: "Pemisahan metode bayar mempercepat rekonsiliasi uang tunai di laci dan mutasi rekening.",
+          explanation:
+            "Uang masuk yang lebih cepat daripada kewajiban bayar keluar menjaga kas tetap cair tanpa mengandalkan utang tambahan.",
+        },
+        {
+          question:
+            "Kebiasaan terbaik untuk mencegah piutang pelanggan lupa ditagih atau menumpuk tak terkendali adalah?",
+          options: [
+            "Mencatat nama, nominal, DP, dan jatuh tempo di Utang-Piutang serta mengingatkan sopan sebelum jatuh tempo",
+            "Mengingat semua utang pelanggan hanya lewat ingatan pemilik",
+            "Memberi tempo tanpa batas waktu kepada pembeli baru",
+            "Menghapus nota pesanan yang belum lunas",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Pencatatan jatuh tempo dan cicilan yang disiplin memudahkan penagihan tepat waktu sambil tetap menjaga hubungan baik.",
         },
       ],
     },
-    // Quiz 10
-    {
-      lessonId: "kembang-hpp-dan-harga-jual",
-      trackId: "kembangkan-usaha",
-      tier: "pro",
-      isPublished: true,
-      passingScore: BATAS_LULUS_KUIS,
-      questions: [
-        {
-          question: "Kapan pelaku UMKM wajib menghitung ulang HPP produknya?",
-          options: [
-            "Tidak perlu selama harga bahan naik di bawah 50%",
-            "Secara berkala tiap beberapa bulan atau segera saat harga bahan utama pemasok naik signifikan (>5%)",
-            "Hanya saat mengganti logo toko",
-            "Setelah menutup toko",
-          ],
-          correctIndex: 1,
-          explanation: "Audit HPP berkala melindungi margin usaha dari kenaikan harga bahan yang bertahap.",
-        },
-        {
-          question: "Jika harga jual menu utama sulit dinaikkan langsung karena persaingan, strategi alternatif yang efektif menjaga laba adalah?",
-          options: [
-            "Menjual lebih murah lagi tanpa batas",
-            "Membuat paket bundling dengan produk pelengkap ber-margin sehat seperti minuman",
-            "Mengurangi jumlah produk yang dijual tanpa memberitahu nota",
-            "Menghapus pencatatan biaya kemasan",
-          ],
-          correctIndex: 1,
-          explanation: "Bundling meningkatkan omzet per pelanggan serta mengangkat rata-rata laba kotor per transaksi.",
-        },
-        {
-          question: "Apa langkah cepat menekan biaya bahan baku tanpa menurunkan kualitas rasa?",
-          options: [
-            "Membeli bahan yang kedaluwarsa",
-            "Menjajaki pembelian grosir lebih efisien untuk bahan inti atau menekan sisa bahan terbuang",
-            "Mengurangi pelayanan ke pembeli",
-            "Menghapus nota penjualan",
-          ],
-          correctIndex: 1,
-          explanation: "Efisiensi pembelian bahan inti dan pengurangan limbah dapur menjaga kualitas sekaligus memperbaiki margin.",
-        },
-        {
-          question: "Saat harga bahan naik Rp 1.500/unit namun tidak dievaluasi, dampak setelah menjual 500 unit adalah?",
-          options: [
-            "Tidak berpengaruh apa-apa",
-            "Keuntungan usaha diam-diam berkurang Rp 750.000",
-            "Stok barang bertambah 500 unit",
-            "Laba otomatis naik Rp 750.000",
-          ],
-          correctIndex: 1,
-          explanation: "Selisih kecil Rp 1.500 x 500 unit menghasilkan penurunan laba signifikan sebesar Rp 750.000.",
-        },
-      ],
-    },
-    // Quiz 11
+
+    // Quiz 12: Mengelola Persediaan dan Stok Barang (PRO)
     {
       lessonId: "kembang-pengelolaan-stok",
       trackId: "kembangkan-usaha",
@@ -1455,52 +2059,74 @@ export const KURIKULUM_AWAL_CUANKIT: AcademyCurriculumBundle = {
       passingScore: BATAS_LULUS_KUIS,
       questions: [
         {
-          question: "Apa arti prinsip FIFO dalam pengelolaan stok bahan atau barang dagangan?",
+          question:
+            "Apa risiko utama jika pelaku UMKM membiarkan stok barang menumpuk terlalu banyak di gudang untuk barang yang lambat laku?",
           options: [
-            "Barang termahal dijual paling akhir",
-            "Barang yang masuk lebih dulu dikeluarkan atau dijual lebih dulu",
-            "Semua barang dicampur tanpa tanggal masuk",
-            "Menjual hanya saat stok hampir habis semua",
+            "Uang kas usaha membeku menjadi barang mengendap dan berisiko rusak atau kedaluwarsa",
+            "Penjualan harian otomatis meningkat tajam",
+            "Margin kotor per unit bertambah dua kali lipat",
+            "Waktu pengiriman pemasok menjadi lebih cepat",
           ],
-          correctIndex: 1,
-          explanation: "FIFO (First In, First Out) mencegah barang lama mengendap terlalu lama hingga rusak atau kedaluwarsa.",
+          correctIndex: 0,
+          explanation:
+            "Kelebihan stok mengikat uang tunai yang seharusnya bisa diputar membeli barang terlaris atau membiayai operasional.",
         },
         {
-          question: "Mengapa penentuan batas Stok Minimum penting di Manajemen Stok?",
+          question:
+            "Apa makna penerapan metode FIFO (First In, First Out) dalam penyimpanan stok bahan atau barang dagangan?",
           options: [
-            "Supaya gudang selalu penuh sesak",
-            "Memberi peringatan pesan ulang sebelum produk terlaris benar-benar habis saat menunggu pengiriman pemasok",
-            "Agar harga jual turun",
-            "Supaya tidak perlu menghitung barang masuk",
+            "Barang yang masuk lebih dulu diletakkan di depan untuk dikeluarkan atau dijual lebih dulu",
+            "Barang yang paling baru datang wajib dijual lebih dulu daripada stok lama",
+            "Barang termurah selalu dibuang paling akhir",
+            "Semua barang digabung tanpa memeriksa tanggal kedaluwarsa",
           ],
-          correctIndex: 1,
-          explanation: "Stok minimum memberi waktu jeda aman untuk memesan ulang barang sebelum rak kosong.",
+          correctIndex: 0,
+          explanation:
+            "FIFO memastikan stok lama terjual lebih dulu sebelum menurun kualitasnya atau melewati tanggal kedaluwarsa.",
         },
         {
-          question: "Dalam prinsip stok 80/20, alokasi modal belanja terbesar sebaiknya diarahkan ke?",
+          question:
+            "Penjualan tepung rata-rata 15 bungkus/hari, waktu kirim distributor 3 hari, dan stok pengaman diinginkan 20 bungkus. Berapa batas Stok Minimum yang harus dipasang?",
           options: [
-            "Barang musiman yang hanya laku 1 pcs per bulan",
-            "20% jenis produk unggulan yang menyumbang mayoritas (80%) penjualan harian",
-            "Semua barang dalam jumlah sama rata meskipun jarang laku",
-            "Kemasan ukuran tidak terpakai",
+            "35 bungkus",
+            "45 bungkus",
+            "65 bungkus",
+            "85 bungkus",
           ],
-          correctIndex: 1,
-          explanation: "Memfokuskan kas pada produk cepat berputar mencegah uang membeku di barang lambat laku.",
+          correctIndex: 2,
+          explanation:
+            "Stok Minimum = (Pemakaian harian 15 × Waktu tunggu 3 hari) + Stok pengaman 20 = 45 + 20 = 65 bungkus.",
         },
         {
-          question: "Bagaimana cara mengurangi barang mengendap lama di gudang agar segera berubah menjadi uang kas?",
+          question:
+            "Dalam prinsip pengendalian stok 80/20, prioritas alokasi modal belanja persediaan sebaiknya difokuskan pada?",
           options: [
-            "Membiarkannya menumpuk hingga tahun depan",
-            "Menjadikannya paket bundling atau promo khusus untuk mempercepat perputaran",
-            "Membeli lebih banyak barang yang sama",
-            "Menghapus catatan pembeliannya",
+            "20% jenis produk unggulan yang menyumbang sekitar 80% penjualan harian toko",
+            "Membeli jumlah stok sama rata untuk seluruh barang termasuk yang laku 1 pcs per bulan",
+            "Membeli barang musiman sepanjang tahun tanpa melihat mutasi",
+            "Mengosongkan stok barang terlaris demi mengisi produk baru",
           ],
-          correctIndex: 1,
-          explanation: "Promo terukur atau bundling mencairkan kembali barang mengendap menjadi kas produktif.",
+          correctIndex: 0,
+          explanation:
+            "Menjaga ketersediaan produk cepat berputar memaksimalkan omzet harian dengan perputaran kas yang sehat.",
+        },
+        {
+          question:
+            "Cara cerdas mencairkan barang lama yang sudah mengendap di Manajemen Stok kembali menjadi uang tunai adalah?",
+          options: [
+            "Menjadikannya paket bundling menarik bersama produk laris atau promo terbatas yang tetap aman secara kas",
+            "Membiarkannya di pojok gudang hingga beberapa tahun",
+            "Membeli lebih banyak barang serupa dari pemasok",
+            "Menghapus data barang tersebut dari catatan stok",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Bundling atau promo terukur membantu mengonversi stok mengendap kembali menjadi modal kerja tunai.",
         },
       ],
     },
-    // Quiz 12
+
+    // Quiz 13: Strategi Meningkatkan Penjualan dan Mendapatkan Pelanggan (PRO)
     {
       lessonId: "kembang-strategi-penjualan",
       trackId: "kembangkan-usaha",
@@ -1509,101 +2135,74 @@ export const KURIKULUM_AWAL_CUANKIT: AcademyCurriculumBundle = {
       passingScore: BATAS_LULUS_KUIS,
       questions: [
         {
-          question: "Strategi menaikkan omzet yang paling hemat biaya dibanding mencari pelanggan baru terus-menerus adalah?",
+          question:
+            "Hambatan paling sering yang membuat calon pembeli online batal memesan dari UMKM meskipun produknya menarik adalah?",
           options: [
-            "Menaikkan nilai belanja per transaksi dan mendorong repeat order pelanggan lama",
-            "Mengganti nama toko setiap minggu",
-            "Menjual seluruh stok tanpa nota",
-            "Menghentikan layanan tanya jawab pembeli",
+            "Foto tidak jelas, harga tidak ditulis terbuka, dan proses bertanya di chat terlalu lama",
+            "Pembeli sudah menerima tautan Katalog Digital dengan tombol pesan cepat",
+            "Toko menyertakan nota pembelian yang rapi",
+            "Harga produk dicantumkan secara transparan",
           ],
           correctIndex: 0,
-          explanation: "Pelanggan yang sudah pernah membeli jauh lebih murah dan mudah diajak membeli kembali.",
+          explanation:
+            "Kejelasan foto, daftar harga transparan, dan kemudahan order lewat Katalog Digital mempercepat keputusan membeli.",
         },
         {
-          question: "Contoh penerapan upsell yang tepat saat pelanggan ingin membeli kopi Rp 12.000 adalah?",
+          question:
+            "Contoh strategi promosi terukur yang menaikkan nilai belanja tanpa merusak citra mutu produk adalah?",
           options: [
-            "Menolak melayani pembelian satu gelas",
-            "Menawarkan ukuran besar atau paket + camilan seharga Rp 18.000 dengan harga lebih hemat",
-            "Menghapus harga dari daftar menu",
-            "Mengurangi ukuran gelas secara diam-diam",
+            "Menawarkan paket bundling produk utama + pelengkap dengan harga paket bernilai lebih hemat",
+            "Mengobral diskon 60% setiap hari di bawah HPP",
+            "Mengurangi kualitas bahan baku tanpa memberitahu pelanggan",
+            "Menyembunyikan harga hingga barang selesai dikirim",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Bundling membuat pembeli membeli lebih banyak item per transaksi sementara total margin tetap terjaga.",
+        },
+        {
+          question:
+            "Dapur Salsa menaikkan rata-rata order dari Rp 28.000 (120 order/bulan) menjadi Rp 38.000 (140 order/bulan) setelah memakai katalog dan bundling. Berapa kenaikan omzet bulanannya?",
+          options: [
+            "Rp 1.200.000",
+            "Rp 1.960.000",
+            "Rp 3.360.000",
+            "Rp 5.320.000",
           ],
           correctIndex: 1,
-          explanation: "Upsell/cross-sell menawarkan nilai tambah nyata kepada pelanggan sekaligus menaikkan nominal nota.",
+          explanation:
+            "Omzet baru = Rp 38.000 × 140 = Rp 5.320.000. Omzet lama = Rp 28.000 × 120 = Rp 3.360.000. Kenaikannya = Rp 1.960.000/bulan.",
         },
         {
-          question: "Bagaimana memanfaatkan data riwayat nota penjualan untuk meningkatkan loyalitas?",
+          question:
+            "Mengapa merawat pelanggan lama agar melakukan pembelian ulang lebih hemat daripada terus beriklan mencari pembeli baru?",
           options: [
-            "Membagikan nomor telepon pelanggan ke pihak luar",
-            "Menghubungi pelanggan lama secara sopan ketika stok produk favoritnya kembali tersedia atau ada promo khusus",
-            "Menghapus semua riwayat nota setelah transaksi selesai",
-            "Mengubah total tagihan nota lama tanpa konfirmasi",
+            "Karena pelanggan yang sudah puas lebih mudah memesan kembali tanpa biaya akuisisi mahal serta sering merekomendasikan ke kenalan",
+            "Karena pelanggan lama bersedia membayar dua kali lipat tanpa melihat barang",
+            "Karena pelanggan baru tidak boleh membeli dari katalog digital",
+            "Karena pelanggan lama tidak pernah membutuhkan nota",
           ],
-          correctIndex: 1,
-          explanation: "Pengingat relevan berdasarkan riwayat pembelian membangun kedekatan dan memicu pembelian ulang.",
+          correctIndex: 0,
+          explanation:
+            "Kepercayaan yang sudah terbangun membuat repeat order jauh lebih mudah tercapai dengan biaya pemasaran rendah.",
         },
         {
-          question: "Jika rata-rata belanja naik dari Rp 25.000 menjadi Rp 35.000 untuk 100 transaksi/bulan, tambahan omzetnya adalah?",
-          options: ["Rp 500.000", "Rp 1.000.000", "Rp 1.500.000", "Rp 3.500.000"],
-          correctIndex: 1,
-          explanation: "Selisih Rp 10.000 x 100 transaksi = tambahan omzet Rp 1.000.000 per bulan.",
+          question:
+            "Langkah sederhana untuk menghubungkan pembeli langsung di toko fisik dengan Katalog Digital Anda agar mudah memesan ulang adalah?",
+          options: [
+            "Menampilkan QR Code Katalog Digital di meja kasir, kemasan, atau kartu kecil di dalam paket",
+            "Melarang pelanggan toko fisik memesan lewat WhatsApp",
+            "Mengganti tautan katalog setiap hari agar sulit ditemukan",
+            "Menghapus foto produk yang paling laku dari etalase",
+          ],
+          correctIndex: 0,
+          explanation:
+            "QR Code memudahkan pelanggan fisik menyimpan etalase toko Anda untuk order ulang dari rumah kapan saja.",
         },
       ],
     },
-    // Quiz 13
-    {
-      lessonId: "kembang-pemasaran-digital",
-      trackId: "kembangkan-usaha",
-      tier: "pro",
-      isPublished: true,
-      passingScore: BATAS_LULUS_KUIS,
-      questions: [
-        {
-          question: "Keuntungan utama memiliki Katalog Digital yang terhubung dengan WhatsApp dibanding kirim foto satu per satu di chat?",
-          options: [
-            "Pelanggan dapat langsung melihat daftar produk, harga, dan stok terbaru lalu order cepat dalam sekali klik",
-            "Mengharuskan pelanggan datang ke toko fisik dulu",
-            "Membatasi jumlah produk maksimal hanya 1 barang",
-            "Menghapus informasi harga produk",
-          ],
-          correctIndex: 0,
-          explanation: "Katalog digital memangkas waktu tanya jawab dan membuat proses order jauh lebih praktis dan profesional.",
-        },
-        {
-          question: "Elemen visual paling penting agar foto produk di Katalog Digital terlihat meyakinkan?",
-          options: [
-            "Foto buram dan gelap agar misterius",
-            "Pencahayaan terang, produk fokus jelas, serta keterangan satuan/harga yang akurat",
-            "Menampilkan foto produk toko lain",
-            "Menghilangkan deskripsi produk sama sekali",
-          ],
-          correctIndex: 1,
-          explanation: "Foto jujur dengan cahaya baik dan harga jelas langsung meningkatkan kepercayaan calon pembeli online.",
-        },
-        {
-          question: "Bagaimana cara cerdas menghubungkan pembeli toko fisik agar ikut melihat katalog online Anda?",
-          options: [
-            "Menempelkan QR Code Katalog Digital di meja kasir atau menyisipkan kartu tautan di paket",
-            "Melarang pembeli menggunakan ponsel di toko",
-            "Menyembunyikan link katalog agar eksklusif",
-            "Hanya melayani pesan lewat surat pos",
-          ],
-          correctIndex: 0,
-          explanation: "QR Code memudahkan pelanggan fisik menyimpan etalase toko Anda untuk order ulang dari rumah.",
-        },
-        {
-          question: "Mengapa status ketersediaan stok di katalog harus diperbarui ketika barang sedang habis?",
-          options: [
-            "Agar pelanggan tidak kecewa memesan barang yang ternyata kosong",
-            "Supaya semua barang terlihat habis",
-            "Agar harga otomatis berlipat ganda",
-            "Karena katalog tidak boleh memuat gambar",
-          ],
-          correctIndex: 0,
-          explanation: "Informasi stok yang jujur menjaga reputasi dan kecepatan pelayanan toko Anda.",
-        },
-      ],
-    },
-    // Quiz 14
+
+    // Quiz 14: Mengembangkan Usaha Secara Bertahap (PRO)
     {
       lessonId: "kembang-pengembangan-usaha",
       trackId: "kembangkan-usaha",
@@ -1612,91 +2211,184 @@ export const KURIKULUM_AWAL_CUANKIT: AcademyCurriculumBundle = {
       passingScore: BATAS_LULUS_KUIS,
       questions: [
         {
-          question: "Manakah indikator paling sehat bahwa usaha sudah siap melakukan ekspansi atau menambah alat produksi?",
+          question:
+            "Indikator terpenting yang menunjukkan sebuah UMKM sudah layak mempertimbangkan ekspansi skala usaha adalah?",
           options: [
-            "Sekadar ikut-ikutan pesaing yang membuka cabang",
-            "Laba bersih & arus kas positif konsisten beberapa bulan serta permintaan mulai melebihi kapasitas saat ini",
-            "Omzet sedang turun drastis dan stok menumpuk",
-            "Belum pernah mencatat Buku Kas sama sekali",
-          ],
-          correctIndex: 1,
-          explanation: "Ekspansi aman dilakukan saat model usaha utama sudah terbukti untung konsisten dan kapasitas penuh.",
-        },
-        {
-          question: "Mengapa SOP tertulis (takaran resep, alur stok, standar pelayanan) penting sebelum merekrut karyawan baru?",
-          options: [
-            "Agar kualitas produk dan layanan tetap konsisten meski tidak dikerjakan langsung oleh pemilik",
-            "Untuk memperlambat proses produksi",
-            "Supaya harga bahan baku menjadi rahasia pemilik saja",
-            "Agar tidak perlu membuat laporan keuangan",
+            "Laba bersih & arus kas positif konsisten 3–6 bulan, kapasitas produksi >80% penuh, dan SOP dasar sudah terdokumentasi",
+            "Pesaing baru saja membuka cabang sehingga kita wajib ikut membuka tiga cabang sekaligus",
+            "Omzet sedang turun sehingga berharap cabang baru menutupi kerugian cabang lama",
+            "Belum memiliki laporan keuangan atau catatan Buku Kas sama sekali",
           ],
           correctIndex: 0,
-          explanation: "Standarisasi tertulis memudahkan pelatihan tim baru sekaligus menjaga standar rasa dan layanan.",
+          explanation:
+            "Ekspansi yang sehat bertumpu pada bukti profitabilitas konsisten, permintaan nyata penuh, dan kesiapan standar kerja.",
         },
         {
-          question: "Bagaimana cara paling aman membiayai pembukaan titik jual kedua bagi UMKM?",
+          question:
+            "Bang Rizal memilih skema cabang kedua dengan biaya tetap Rp 3.200.000/bulan (dibanding ruko Rp 6.000.000/bulan). Dengan laba kotor Rp 10.000/loyang, berapa BEP minimal cabang baru itu?",
           options: [
-            "Membuka 5 cabang sekaligus memakai pinjaman berbunga tinggi tanpa cadangan",
-            "Bertahap memakai sebagian laba ditahan setelah menyiapkan dana cadangan operasional minimal 3 bulan",
-            "Menghabiskan seluruh modal kerja cabang utama",
-            "Berhenti mencatat pengeluaran di cabang pertama",
+            "200 loyang/bulan",
+            "320 loyang/bulan",
+            "600 loyang/bulan",
+            "1.000 loyang/bulan",
           ],
           correctIndex: 1,
-          explanation: "Ekspansi bertahap dengan penyangga dana cadangan melindungi usaha utama dari risiko gagal arus kas.",
+          explanation:
+            "BEP = Biaya tetap Rp 3.200.000 ÷ Laba kotor Rp 10.000/loyang = 320 loyang/bulan (sekitar 11 loyang/hari).",
         },
         {
-          question: "Dalam Laporan Keuangan, data terpenting sebelum menambah biaya tetap (sewa tempat/gaji baru) adalah?",
+          question:
+            "Dengan biaya tetap cabang baru Rp 3.200.000/bulan, berapa dana cadangan operasional minimal untuk penyangga 3 bulan pertama ekspansi?",
           options: [
-            "Memastikan margin kontribusi dan arus kas bulanan mampu menanggung tambahan biaya tetap serta tetap menyisakan laba",
-            "Jumlah pengikut media sosial saja",
-            "Warna cat dinding toko baru",
-            "Jumlah nota yang dibatalkan",
+            "Rp 3.200.000",
+            "Rp 6.400.000",
+            "Rp 9.600.000",
+            "Rp 12.800.000",
+          ],
+          correctIndex: 2,
+          explanation:
+            "Cadangan operasional 3 bulan = 3 × Rp 3.200.000 = Rp 9.600.000 untuk menjaga stabilitas kas selama adaptasi awal.",
+        },
+        {
+          question:
+            "Mengapa pengembangan usaha sebaiknya dilakukan bertahap (misal tambah alat produksi atau 1 titik kecil dulu) dibanding ekspansi besar mendadak?",
+          options: [
+            "Agar risiko beban biaya tetap tetap terkendali dan usaha utama tidak ikut terganggu jika hasil awal belum sesuai perkiraan",
+            "Supaya tidak pernah mempunyai pelanggan baru",
+            "Agar pemilik tidak perlu membaca Laporan Keuangan",
+            "Karena penambahan alat kecil tidak perlu dihitung manfaatnya",
           ],
           correctIndex: 0,
-          explanation: "Setiap tambahan biaya tetap harus diuji dengan kemampuan laba kotor dan arus kas agar usaha tidak terbebani.",
+          explanation:
+            "Pertumbuhan bertahap memberi ruang uji coba nyata dan melindungi kas usaha inti dari kegagalan serentak.",
+        },
+        {
+          question:
+            "Fungsi SOP tertulis (takaran resep, standar stok, dan pelayanan nota) sebelum merekrut karyawan baru atau membuka cabang adalah?",
+          options: [
+            "Memastikan mutu produk, takaran HPP, dan kecepatan pelayanan tetap seragam meski tidak ditangani langsung pemilik",
+            "Memperlambat proses belanja bahan baku",
+            "Menghilangkan kewajiban mencatat transaksi di Buku Kas",
+            "Memastikan harga jual berbeda-beda untuk setiap pegawai",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Standar tertulis menjaga kualitas produk dan akurasi biaya agar usaha tetap dipercaya pelanggan saat tim bertambah.",
         },
       ],
     },
   ],
+
+  // ===========================================================================
+  // 10 BADGE PENCAPAIAN RESMI (Otomatis terbuka saat kuis materi syarat lulus)
+  // ===========================================================================
   badges: [
     {
-      id: "badge-perintis-fondasi",
-      title: "Perintis Usaha Siap",
-      description: "Menyelesaikan Modul 1 (Fondasi, Ide & Persiapan Modal) jalur Mulai Usaha.",
+      id: "badge-penjelajah-usaha",
+      title: "Penjelajah Usaha",
+      description: "Menyelesaikan materi dasar kewirausahaan dan memahami siklus omzet vs laba bersih.",
       iconKey: "compass",
       trackId: "mulai-usaha",
-      moduleId: "modul-mulai-fondasi",
-      requiredLessonIds: MULAI_LESSON_IDS.slice(0, 4),
+      moduleId: "modul-mulai-dunia-usaha",
+      requiredLessonIds: ["mulai-mengenal-dunia-usaha"],
       isActive: true,
     },
     {
-      id: "badge-lulus-mulai-usaha",
-      title: "Lulus Jalur Mulai Usaha",
-      description: "Menuntaskan seluruh 7 materi dan kuis Jalur Mulai Usaha CuanKit Academy.",
+      id: "badge-penemu-ide",
+      title: "Penemu Ide",
+      description: "Menyelesaikan materi pencarian ide usaha dari kebutuhan dan masalah sekitar.",
+      iconKey: "sparkles",
+      trackId: "mulai-usaha",
+      moduleId: "modul-mulai-dunia-usaha",
+      requiredLessonIds: ["mulai-menemukan-ide-usaha"],
+      isActive: true,
+    },
+    {
+      id: "badge-pengamat-pasar",
+      title: "Pengamat Pasar",
+      description: "Menyelesaikan materi mengenali profil calon pelanggan, kebiasaan, dan daya beli pasar.",
+      iconKey: "compass",
+      trackId: "mulai-usaha",
+      moduleId: "modul-mulai-dunia-usaha",
+      requiredLessonIds: ["mulai-mengenali-pelanggan-pasar"],
+      isActive: true,
+    },
+    {
+      id: "badge-perencana-usaha",
+      title: "Perencana Usaha",
+      description: "Menyelesaikan materi analisis peluang, pemetaan pesaing, SWOT, dan risiko usaha.",
+      iconKey: "shield",
+      trackId: "mulai-usaha",
+      moduleId: "modul-mulai-fondasi-usaha",
+      requiredLessonIds: ["mulai-analisis-peluang-usaha"],
+      isActive: true,
+    },
+    {
+      id: "badge-pengelola-modal",
+      title: "Pengelola Modal",
+      description: "Menyelesaikan materi perhitungan modal investasi, modal kerja, dan biaya operasional.",
+      iconKey: "shield",
+      trackId: "mulai-usaha",
+      moduleId: "modul-mulai-fondasi-usaha",
+      requiredLessonIds: ["mulai-modal-dan-persiapan"],
+      isActive: true,
+    },
+    {
+      id: "badge-ahli-hpp",
+      title: "Ahli HPP",
+      description: "Menyelesaikan materi perhitungan Harga Pokok Produksi (HPP) per satuan secara akurat.",
       iconKey: "award",
       trackId: "mulai-usaha",
-      moduleId: "",
-      requiredLessonIds: MULAI_LESSON_IDS,
+      moduleId: "modul-mulai-fondasi-usaha",
+      requiredLessonIds: ["mulai-menghitung-hpp"],
       isActive: true,
     },
     {
-      id: "badge-pengelola-rapi",
-      title: "Pengelola Kas & Stok",
-      description: "Menyelesaikan Modul 3 pengelolaan UMKM, Buku Kas, HPP lanjutan, dan Stok.",
+      id: "badge-penentu-harga",
+      title: "Penentu Harga",
+      description: "Menyelesaikan materi penentuan harga jual rasional, margin, dan simulasi keuntungan.",
+      iconKey: "trophy",
+      trackId: "mulai-usaha",
+      moduleId: "modul-mulai-fondasi-usaha",
+      requiredLessonIds: ["mulai-menentukan-harga-jual"],
+      isActive: true,
+    },
+    {
+      id: "badge-pengelola-keuangan",
+      title: "Pengelola Keuangan",
+      description: "Menuntaskan fondasi pengelolaan kas, pemisahan uang pribadi, laba rugi, dan arus kas-piutang.",
       iconKey: "shield",
       trackId: "kembangkan-usaha",
-      moduleId: "modul-kembang-operasional",
-      requiredLessonIds: KEMBANG_LESSON_IDS.slice(0, 4),
+      moduleId: "modul-kembang-kelola-usaha",
+      requiredLessonIds: [
+        "kembang-ramai-belum-untung",
+        "kembang-pisah-uang-usaha",
+        "kembang-biaya-dan-keuntungan",
+        "kembang-arus-kas-utang-piutang",
+      ],
       isActive: true,
     },
     {
-      id: "badge-umkm-naik-kelas",
-      title: "UMKM Naik Kelas",
-      description: "Menuntaskan seluruh 7 materi dan kuis Jalur Kembangkan Usaha CuanKit Academy.",
+      id: "badge-pengelola-stok",
+      title: "Pengelola Stok",
+      description: "Menyelesaikan materi pengelolaan persediaan, metode FIFO, dan batas stok minimum.",
+      iconKey: "award",
+      trackId: "kembangkan-usaha",
+      moduleId: "modul-kembang-kelola-usaha",
+      requiredLessonIds: ["kembang-pengelolaan-stok"],
+      isActive: true,
+    },
+    {
+      id: "badge-pengembang-usaha",
+      title: "Pengembang Usaha",
+      description: "Menuntaskan strategi peningkatan penjualan serta rencana pengembangan usaha bertahap.",
       iconKey: "trophy",
       trackId: "kembangkan-usaha",
-      moduleId: "",
-      requiredLessonIds: KEMBANG_LESSON_IDS,
+      moduleId: "modul-kembang-kelola-usaha",
+      requiredLessonIds: [
+        "kembang-strategi-penjualan",
+        "kembang-pengembangan-usaha",
+      ],
       isActive: true,
     },
   ],

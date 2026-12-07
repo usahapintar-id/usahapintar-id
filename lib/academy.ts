@@ -520,7 +520,6 @@ export async function kirimJawabanKuis(params: {
     quiz,
     answers,
     tracks,
-    modules,
     badges,
   } = params;
 
@@ -659,36 +658,17 @@ export async function kirimJawabanKuis(params: {
       }
     : existingProgress;
 
-  // Terbitkan sertifikat otomatis jika seluruh materi wajib modul/jalur sudah lulus
+  // Terbitkan sertifikat otomatis tingkat jalur setelah seluruh materi & kuis jalur selesai + lulus
   const newCertificates: AcademyCertificate[] = [];
   if (evaluasi.passed) {
-    const parentModule = modules.find((m) => m.id === lesson.moduleId);
     const parentTrack = tracks.find((t) => t.id === lesson.trackId);
+    const completedSet = new Set(nextCompleted);
+    const semuaMateriJalurDibacaDanLulus =
+      parentTrack &&
+      hitungProgresJalur(parentTrack, nextPassed).lulusSemua &&
+      parentTrack.requiredLessonIds.every((id) => completedSet.has(id));
 
-    if (parentModule && hitungProgresModul(parentModule, nextPassed).lulusSemua) {
-      const certNum = buatNomorSertifikat(uid, "modul", parentModule.id);
-      const certRef = doc(db, "academyCertificates", certNum);
-      const certSnap = await getDoc(certRef);
-      if (!certSnap.exists()) {
-        const certData: Omit<AcademyCertificate, "issuedAt"> = {
-          certNumber: certNum,
-          ownerId: uid,
-          recipientName: safeName,
-          recipientEmail: safeEmail,
-          programType: "modul",
-          programId: parentModule.id,
-          programTitle: parentModule.title,
-          trackTitle: parentTrack?.title || "CuanKit Academy",
-          isRevoked: false,
-          disclaimerText: DISCLAIMER_SERTIFIKAT_RESMI,
-          issuedBy: "system",
-        };
-        await setDoc(certRef, { ...certData, issuedAt: serverTimestamp() });
-        newCertificates.push(certData);
-      }
-    }
-
-    if (parentTrack && hitungProgresJalur(parentTrack, nextPassed).lulusSemua) {
+    if (parentTrack && semuaMateriJalurDibacaDanLulus) {
       const certNum = buatNomorSertifikat(uid, "jalur", parentTrack.id);
       const certRef = doc(db, "academyCertificates", certNum);
       const certSnap = await getDoc(certRef);
@@ -748,66 +728,239 @@ export async function muatSertifikatByNomor(
 
 // ---- Admin CMS Operations (Strictly protected by isAdmin() in Firestore Rules) ----
 
-export async function publikasikanKurikulumAwalAdmin(seed: {
-  tracks: Omit<AcademyTrack, "createdAt" | "updatedAt">[];
-  modules: Omit<AcademyModule, "createdAt" | "updatedAt">[];
-  lessons: Omit<AcademyLesson, "createdAt" | "updatedAt">[];
-  contents: Omit<AcademyLessonContent, "updatedAt">[];
-  quizzes: Omit<AcademyQuiz, "updatedAt">[];
-  badges: Omit<AcademyBadge, "createdAt" | "updatedAt">[];
-}): Promise<number> {
-  const batch = writeBatch(db);
-  let ops = 0;
+export interface HasilPublikasiKurikulum {
+  totalOps: number;
+  createdCount: number;
+  updatedCount: number;
+  removedCount: number;
+}
+
+export async function publikasikanKurikulumAwalAdmin(
+  seed: {
+    tracks: Omit<AcademyTrack, "createdAt" | "updatedAt">[];
+    modules: Omit<AcademyModule, "createdAt" | "updatedAt">[];
+    lessons: Omit<AcademyLesson, "createdAt" | "updatedAt">[];
+    contents: Omit<AcademyLessonContent, "updatedAt">[];
+    quizzes: Omit<AcademyQuiz, "updatedAt">[];
+    badges: Omit<AcademyBadge, "createdAt" | "updatedAt">[];
+  },
+  legacyIdsToClean?: {
+    modules?: string[];
+    lessons?: string[];
+    badges?: string[];
+  }
+): Promise<HasilPublikasiKurikulum> {
+  const [
+    snapTracks,
+    snapModules,
+    snapLessons,
+    snapContents,
+    snapQuizzes,
+    snapBadges,
+  ] = await Promise.all([
+    getDocs(collection(db, "academyTracks")),
+    getDocs(collection(db, "academyModules")),
+    getDocs(collection(db, "academyLessons")),
+    getDocs(collection(db, "academyLessonContents")),
+    getDocs(collection(db, "academyQuizzes")),
+    getDocs(collection(db, "academyBadges")),
+  ]);
+
+  const existingTracks = new Map<string, Timestamp | undefined>();
+  snapTracks.docs.forEach((d) =>
+    existingTracks.set(d.id, d.data().createdAt as Timestamp | undefined)
+  );
+
+  const existingModules = new Map<string, Timestamp | undefined>();
+  snapModules.docs.forEach((d) =>
+    existingModules.set(d.id, d.data().createdAt as Timestamp | undefined)
+  );
+
+  const existingLessons = new Map<string, Timestamp | undefined>();
+  snapLessons.docs.forEach((d) =>
+    existingLessons.set(d.id, d.data().createdAt as Timestamp | undefined)
+  );
+
+  const existingContents = new Set(snapContents.docs.map((d) => d.id));
+  const existingQuizzes = new Set(snapQuizzes.docs.map((d) => d.id));
+
+  const existingBadges = new Map<string, Timestamp | undefined>();
+  snapBadges.docs.forEach((d) =>
+    existingBadges.set(d.id, d.data().createdAt as Timestamp | undefined)
+  );
+
+  type BatchOp =
+    | {
+        type: "set";
+        ref: ReturnType<typeof doc>;
+        data: Record<string, unknown>;
+      }
+    | { type: "delete"; ref: ReturnType<typeof doc> };
+
+  const pendingOps: BatchOp[] = [];
+  let createdCount = 0;
+  let updatedCount = 0;
+  let removedCount = 0;
 
   for (const t of seed.tracks) {
-    batch.set(doc(db, "academyTracks", t.id), {
-      ...t,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+    const prevCreatedAt = existingTracks.get(t.id);
+    if (prevCreatedAt) updatedCount++;
+    else createdCount++;
+    pendingOps.push({
+      type: "set",
+      ref: doc(db, "academyTracks", t.id),
+      data: {
+        ...t,
+        createdAt: prevCreatedAt ?? serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      },
     });
-    ops++;
-  }
-  for (const m of seed.modules) {
-    batch.set(doc(db, "academyModules", m.id), {
-      ...m,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    ops++;
-  }
-  for (const l of seed.lessons) {
-    batch.set(doc(db, "academyLessons", l.id), {
-      ...l,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    ops++;
-  }
-  for (const c of seed.contents) {
-    batch.set(doc(db, "academyLessonContents", c.lessonId), {
-      ...c,
-      updatedAt: serverTimestamp(),
-    });
-    ops++;
-  }
-  for (const q of seed.quizzes) {
-    batch.set(doc(db, "academyQuizzes", q.lessonId), {
-      ...q,
-      updatedAt: serverTimestamp(),
-    });
-    ops++;
-  }
-  for (const b of seed.badges) {
-    batch.set(doc(db, "academyBadges", b.id), {
-      ...b,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    ops++;
   }
 
-  await batch.commit();
-  return ops;
+  for (const m of seed.modules) {
+    const prevCreatedAt = existingModules.get(m.id);
+    if (prevCreatedAt) updatedCount++;
+    else createdCount++;
+    pendingOps.push({
+      type: "set",
+      ref: doc(db, "academyModules", m.id),
+      data: {
+        ...m,
+        createdAt: prevCreatedAt ?? serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      },
+    });
+  }
+
+  for (const l of seed.lessons) {
+    const prevCreatedAt = existingLessons.get(l.id);
+    if (prevCreatedAt) updatedCount++;
+    else createdCount++;
+    pendingOps.push({
+      type: "set",
+      ref: doc(db, "academyLessons", l.id),
+      data: {
+        ...l,
+        createdAt: prevCreatedAt ?? serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      },
+    });
+  }
+
+  for (const c of seed.contents) {
+    if (existingContents.has(c.lessonId)) updatedCount++;
+    else createdCount++;
+    pendingOps.push({
+      type: "set",
+      ref: doc(db, "academyLessonContents", c.lessonId),
+      data: {
+        ...c,
+        updatedAt: serverTimestamp(),
+      },
+    });
+  }
+
+  for (const q of seed.quizzes) {
+    if (existingQuizzes.has(q.lessonId)) updatedCount++;
+    else createdCount++;
+    pendingOps.push({
+      type: "set",
+      ref: doc(db, "academyQuizzes", q.lessonId),
+      data: {
+        ...q,
+        updatedAt: serverTimestamp(),
+      },
+    });
+  }
+
+  for (const b of seed.badges) {
+    const prevCreatedAt = existingBadges.get(b.id);
+    if (prevCreatedAt) updatedCount++;
+    else createdCount++;
+    pendingOps.push({
+      type: "set",
+      ref: doc(db, "academyBadges", b.id),
+      data: {
+        ...b,
+        createdAt: prevCreatedAt ?? serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      },
+    });
+  }
+
+  // Bersihkan ID draft kurikulum lama hanya jika eksis di Firestore (progres/kuis/sertifikat user tetap aman)
+  if (legacyIdsToClean) {
+    const seedModuleIds = new Set(seed.modules.map((m) => m.id));
+    const seedLessonIds = new Set(seed.lessons.map((l) => l.id));
+    const seedBadgeIds = new Set(seed.badges.map((b) => b.id));
+
+    for (const oldModId of legacyIdsToClean.modules ?? []) {
+      if (!seedModuleIds.has(oldModId) && existingModules.has(oldModId)) {
+        pendingOps.push({
+          type: "delete",
+          ref: doc(db, "academyModules", oldModId),
+        });
+        removedCount++;
+      }
+    }
+
+    for (const oldLessonId of legacyIdsToClean.lessons ?? []) {
+      if (!seedLessonIds.has(oldLessonId)) {
+        if (existingLessons.has(oldLessonId)) {
+          pendingOps.push({
+            type: "delete",
+            ref: doc(db, "academyLessons", oldLessonId),
+          });
+          removedCount++;
+        }
+        if (existingContents.has(oldLessonId)) {
+          pendingOps.push({
+            type: "delete",
+            ref: doc(db, "academyLessonContents", oldLessonId),
+          });
+          removedCount++;
+        }
+        if (existingQuizzes.has(oldLessonId)) {
+          pendingOps.push({
+            type: "delete",
+            ref: doc(db, "academyQuizzes", oldLessonId),
+          });
+          removedCount++;
+        }
+      }
+    }
+
+    for (const oldBadgeId of legacyIdsToClean.badges ?? []) {
+      if (!seedBadgeIds.has(oldBadgeId) && existingBadges.has(oldBadgeId)) {
+        pendingOps.push({
+          type: "delete",
+          ref: doc(db, "academyBadges", oldBadgeId),
+        });
+        removedCount++;
+      }
+    }
+  }
+
+  const CHUNK_SIZE = 400;
+  for (let i = 0; i < pendingOps.length; i += CHUNK_SIZE) {
+    const chunk = pendingOps.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    for (const op of chunk) {
+      if (op.type === "set") {
+        batch.set(op.ref, op.data);
+      } else {
+        batch.delete(op.ref);
+      }
+    }
+    await batch.commit();
+  }
+
+  return {
+    totalOps: pendingOps.length,
+    createdCount,
+    updatedCount,
+    removedCount,
+  };
 }
 
 export async function simpanTrackAdmin(

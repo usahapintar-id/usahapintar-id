@@ -472,6 +472,16 @@ export default function AcademyLessonClient({ lessonId }: { lessonId: string }) 
                   </Link>
                 )}
 
+                {lesson.id === "kembang-arus-kas-utang-piutang" && (
+                  <Link
+                    href="/utang-piutang"
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-forest/30 bg-forest-soft px-4 py-2 font-body text-xs font-semibold text-forest-dark transition hover:bg-forest hover:text-white"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Kelola Utang-Piutang CuanKit</span>
+                  </Link>
+                )}
+
                 <button
                   type="button"
                   disabled={readBusy || sudahBaca}

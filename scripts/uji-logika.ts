@@ -355,26 +355,137 @@ ok(
     rulesSrc.includes("request.auth.token.email.lower() == 'cuantrick@gmail.com'")
 );
 
-// ---- CuanKit Academy: Kurikulum, Akses Gratis/Pro/Admin, Kuis >= 70, Progres, Badge & Sertifikat ----
+// ---- CuanKit Academy: Kurikulum Lengkap (14 Materi, 70 Soal, 10 Badge, 2 Sertifikat Jalur) ----
+const academySrc = baca("lib/academy.ts");
+const expectedBadgeTitles = [
+  "Penjelajah Usaha",
+  "Penemu Ide",
+  "Pengamat Pasar",
+  "Perencana Usaha",
+  "Pengelola Modal",
+  "Ahli HPP",
+  "Penentu Harga",
+  "Pengelola Keuangan",
+  "Pengelola Stok",
+  "Pengembang Usaha",
+];
+
+const totalSoalAcademy = KURIKULUM_AWAL_CUANKIT.quizzes.reduce(
+  (sum, q) => sum + q.questions.length,
+  0
+);
+const gratisCount = KURIKULUM_AWAL_CUANKIT.lessons.filter(
+  (l) => l.tier === "gratis"
+).length;
+const proCount = KURIKULUM_AWAL_CUANKIT.lessons.filter(
+  (l) => l.tier === "pro"
+).length;
+
 ok(
-  "Kurikulum awal CuanKit Academy memuat 2 jalur (Mulai Usaha & Kembangkan Usaha), 4 modul, 14 materi, 14 isi & kuis, dan 4 badge",
+  "Kurikulum lengkap CuanKit Academy memuat 2 jalur, 4 modul, 14 materi (6 Gratis, 8 Pro), 70 soal kuis, dan 10 badge",
   KURIKULUM_AWAL_CUANKIT.tracks.length === 2 &&
     KURIKULUM_AWAL_CUANKIT.tracks[0].title === "Mulai Usaha" &&
     KURIKULUM_AWAL_CUANKIT.tracks[1].title === "Kembangkan Usaha" &&
     KURIKULUM_AWAL_CUANKIT.modules.length === 4 &&
     KURIKULUM_AWAL_CUANKIT.lessons.length === 14 &&
+    gratisCount === 6 &&
+    proCount === 8 &&
     KURIKULUM_AWAL_CUANKIT.contents.length === 14 &&
     KURIKULUM_AWAL_CUANKIT.quizzes.length === 14 &&
-    KURIKULUM_AWAL_CUANKIT.badges.length === 4
+    totalSoalAcademy === 70 &&
+    KURIKULUM_AWAL_CUANKIT.badges.length === 10 &&
+    expectedBadgeTitles.every((title) =>
+      KURIKULUM_AWAL_CUANKIT.badges.some((b) => b.title === title)
+    ),
+  {
+    lessons: KURIKULUM_AWAL_CUANKIT.lessons.length,
+    gratisCount,
+    proCount,
+    totalSoalAcademy,
+    badges: KURIKULUM_AWAL_CUANKIT.badges.length,
+  }
+);
+
+const lessonIdsSet = new Set(KURIKULUM_AWAL_CUANKIT.lessons.map((l) => l.id));
+const moduleIdsSet = new Set(KURIKULUM_AWAL_CUANKIT.modules.map((m) => m.id));
+const trackIdsSet = new Set(KURIKULUM_AWAL_CUANKIT.tracks.map((t) => t.id));
+
+const allBoundsValid =
+  lessonIdsSet.size === 14 &&
+  moduleIdsSet.size === 4 &&
+  trackIdsSet.size === 2 &&
+  new Set(KURIKULUM_AWAL_CUANKIT.badges.map((b) => b.id)).size === 10 &&
+  KURIKULUM_AWAL_CUANKIT.lessons.every(
+    (l) =>
+      trackIdsSet.has(l.trackId) &&
+      moduleIdsSet.has(l.moduleId) &&
+      l.title.length >= 1 &&
+      l.title.length <= 140 &&
+      l.summary.length >= 1 &&
+      l.summary.length <= 320 &&
+      l.objective.length <= 320 &&
+      l.toolHref.length <= 120 &&
+      l.toolLabel.length <= 80 &&
+      l.illustrationKey.length <= 60 &&
+      l.durationMinutes >= 3 &&
+      l.durationMinutes <= 5
+  ) &&
+  KURIKULUM_AWAL_CUANKIT.contents.every(
+    (c) =>
+      lessonIdsSet.has(c.lessonId) &&
+      c.sections.length >= 1 &&
+      c.sections.length <= 10 &&
+      c.sections.every((s) => s.heading.length > 0 && s.body.length > 40 && s.bullets.length >= 1) &&
+      c.illustrationTitle.length <= 120 &&
+      c.illustrationCaption.length <= 240 &&
+      Object.keys(c.caseStudy).length === 5
+  ) &&
+  KURIKULUM_AWAL_CUANKIT.quizzes.every(
+    (q) =>
+      lessonIdsSet.has(q.lessonId) &&
+      !("moduleId" in q) &&
+      q.questions.length === 5 &&
+      q.passingScore === BATAS_LULUS_KUIS &&
+      q.questions.every(
+        (qq) =>
+          qq.question.length >= 3 &&
+          qq.question.length <= 300 &&
+          qq.options.length === 4 &&
+          qq.options.every((opt) => opt.length > 0) &&
+          qq.correctIndex >= 0 &&
+          qq.correctIndex <= 3 &&
+          qq.explanation.length >= 1 &&
+          qq.explanation.length <= 400
+      )
+  ) &&
+  KURIKULUM_AWAL_CUANKIT.badges.every(
+    (b) =>
+      b.title.length >= 1 &&
+      b.title.length <= 100 &&
+      b.description.length <= 240 &&
+      b.requiredLessonIds.length >= 1 &&
+      b.requiredLessonIds.every((lid) => lessonIdsSet.has(lid))
+  );
+
+ok(
+  "Seluruh 14 materi, 70 soal kuis, dan 10 badge memenuhi batas panjang & skema Firestore Rules",
+  allBoundsValid
 );
 
 ok(
-  "Semua 14 materi Academy terhubung rapi dan mengintegrasikan 6 tools utama CuanKit",
-  ["/kalkulator-hpp#kalkulator", "/analisis-usaha", "/generator-nota", "/buku-kas", "/stok", "/katalog"].every(
-    (href) => KURIKULUM_AWAL_CUANKIT.lessons.some((l) => l.toolHref === href)
-  ) &&
-    KURIKULUM_AWAL_CUANKIT.lessons.every((l) => l.durationMinutes >= 3 && l.durationMinutes <= 5) &&
-    KURIKULUM_AWAL_CUANKIT.quizzes.every((q) => q.questions.length === 4 && q.passingScore === BATAS_LULUS_KUIS)
+  "Semua materi Academy terhubung ke tools CuanKit terkait (termasuk Utang-Piutang)",
+  [
+    "/simulasi",
+    "/analisis-usaha",
+    "/kalkulator-bep",
+    "/kalkulator-hpp#kalkulator",
+    "/generator-nota",
+    "/buku-kas",
+    "/stok",
+    "/katalog",
+    "/laporan",
+  ].every((href) => KURIKULUM_AWAL_CUANKIT.lessons.some((l) => l.toolHref === href)) &&
+    baca("components/AcademyLessonClient.tsx").includes('"/utang-piutang"')
 );
 
 ok(
@@ -388,39 +499,55 @@ ok(
 
 const sampleQuiz = KURIKULUM_AWAL_CUANKIT.quizzes[0].questions;
 const jawabanBenarSemua = sampleQuiz.map((q) => q.correctIndex);
-const jawabanTigaBenar = sampleQuiz.map((q, idx) => (idx === 0 ? (q.correctIndex + 1) % 4 : q.correctIndex));
-const jawabanDuaBenar = sampleQuiz.map((q, idx) => (idx < 2 ? (q.correctIndex + 1) % 4 : q.correctIndex));
+const jawabanEmpatBenar = sampleQuiz.map((q, idx) =>
+  idx === 0 ? ((q.correctIndex + 1) % 4) : q.correctIndex
+);
+const jawabanTigaBenar = sampleQuiz.map((q, idx) =>
+  idx < 2 ? ((q.correctIndex + 1) % 4) : q.correctIndex
+);
 ok(
-  "Penilaian kuis Academy: >= 70 lulus (100% dan 75%), < 70 belum lulus (50%)",
+  "Penilaian kuis 5 soal Academy: >= 70 lulus (100 dan 80), < 70 belum lulus (60)",
   nilaiKuisAcademy(sampleQuiz, jawabanBenarSemua).score === 100 &&
     nilaiKuisAcademy(sampleQuiz, jawabanBenarSemua).passed &&
-    nilaiKuisAcademy(sampleQuiz, jawabanTigaBenar).score === 75 &&
-    nilaiKuisAcademy(sampleQuiz, jawabanTigaBenar).passed &&
-    nilaiKuisAcademy(sampleQuiz, jawabanDuaBenar).score === 50 &&
-    !nilaiKuisAcademy(sampleQuiz, jawabanDuaBenar).passed
+    nilaiKuisAcademy(sampleQuiz, jawabanEmpatBenar).score === 80 &&
+    nilaiKuisAcademy(sampleQuiz, jawabanEmpatBenar).passed &&
+    nilaiKuisAcademy(sampleQuiz, jawabanTigaBenar).score === 60 &&
+    !nilaiKuisAcademy(sampleQuiz, jawabanTigaBenar).passed
 );
 
 const mod1 = KURIKULUM_AWAL_CUANKIT.modules[0];
 const track1 = KURIKULUM_AWAL_CUANKIT.tracks[0];
+const track2 = KURIKULUM_AWAL_CUANKIT.tracks[1];
 const progModSebagian = hitungProgresModul(mod1, mod1.lessonIds.slice(0, 2));
 const progModPenuh = hitungProgresModul(mod1, mod1.lessonIds);
-const progTrackPenuh = hitungProgresJalur(track1, track1.requiredLessonIds);
+const progTrack1Penuh = hitungProgresJalur(track1, track1.requiredLessonIds);
+const progTrack2Penuh = hitungProgresJalur(track2, track2.requiredLessonIds);
 const badgeTerbuka = evaluasiBadgeTerbuka(
   KURIKULUM_AWAL_CUANKIT.badges.map((b) => ({ ...b })),
-  mod1.lessonIds,
+  ["mulai-mengenal-dunia-usaha"],
   []
 );
 ok(
-  "Progres modul, jalur, badge otomatis, dan nomor sertifikat terverifikasi",
-  progModSebagian.persen === 50 &&
+  "Progres modul (3/3), jalur (7/7), badge otomatis, nomor sertifikat jalur, dan sinkronisasi bebas duplikasi terverifikasi",
+  progModSebagian.persen === 67 &&
     !progModSebagian.lulusSemua &&
     progModPenuh.persen === 100 &&
     progModPenuh.lulusSemua &&
-    progTrackPenuh.persen === 100 &&
-    progTrackPenuh.lulusSemua &&
-    badgeTerbuka.some((b) => b.id === "badge-perintis-fondasi") &&
-    /^CKA-[JM]-[A-Z0-9]{10}$/.test(buatNomorSertifikat("user123", "jalur", "mulai-usaha")) &&
-    DISCLAIMER_SERTIFIKAT_RESMI.includes("bukan sertifikasi kompetensi resmi")
+    progTrack1Penuh.total === 7 &&
+    progTrack1Penuh.lulusSemua &&
+    progTrack2Penuh.total === 7 &&
+    progTrack2Penuh.lulusSemua &&
+    badgeTerbuka.some((b) => b.id === "badge-penjelajah-usaha") &&
+    /^CKA-J-[A-Z0-9]{10}$/.test(buatNomorSertifikat("user123", "jalur", "mulai-usaha")) &&
+    DISCLAIMER_SERTIFIKAT_RESMI.includes("bukan sertifikasi kompetensi resmi") &&
+    !academySrc
+      .slice(
+        academySrc.indexOf("export async function kirimJawabanKuis"),
+        academySrc.indexOf("export async function muatSertifikatByNomor")
+      )
+      .includes('programType: "modul"') &&
+    academySrc.includes("prevCreatedAt ?? serverTimestamp()") &&
+    baca("components/AdminAcademyPanel.tsx").includes("LEGACY_ACADEMY_IDS_TO_CLEAN")
 );
 
 ok(

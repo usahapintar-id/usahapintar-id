@@ -49,7 +49,10 @@ import {
   type AcademyTrack,
   type AcademyUserProgress,
 } from "@/lib/academy";
-import { KURIKULUM_AWAL_CUANKIT } from "@/lib/academyCurriculum";
+import {
+  KURIKULUM_AWAL_CUANKIT,
+  LEGACY_ACADEMY_IDS_TO_CLEAN,
+} from "@/lib/academyCurriculum";
 
 type AdminTab = "kurikulum" | "materi" | "progres" | "badge" | "sertifikat";
 
@@ -279,10 +282,13 @@ export default function AdminAcademyPanel() {
     setBusy(true);
     setPesan(null);
     try {
-      const count = await publikasikanKurikulumAwalAdmin(KURIKULUM_AWAL_CUANKIT);
+      const res = await publikasikanKurikulumAwalAdmin(
+        KURIKULUM_AWAL_CUANKIT,
+        LEGACY_ACADEMY_IDS_TO_CLEAN
+      );
       setPesan({
         tipe: "sukses",
-        teks: `Kurikulum awal CuanKit Academy berhasil dipublikasikan ke Firestore (${count} dokumen: 2 jalur, 4 modul, 14 materi beserta kuis, dan 4 badge).`,
+        teks: `Kurikulum CuanKit Academy berhasil disinkronkan ke Firestore (${res.createdCount} dibuat, ${res.updatedCount} diperbarui, ${res.removedCount} draft lama dibersihkan: 2 jalur, 4 modul, 14 materi, 70 soal kuis, dan 10 badge). Progres peserta tetap aman.`,
       });
       await muatSemuaAdmin();
     } catch (err) {
@@ -291,7 +297,7 @@ export default function AdminAcademyPanel() {
         teks:
           err instanceof Error
             ? err.message
-            : "Gagal mempublikasikan kurikulum awal.",
+            : "Gagal menyinkronkan kurikulum lengkap CuanKit Academy.",
       });
     } finally {
       setBusy(false);
@@ -780,7 +786,7 @@ export default function AdminAcademyPanel() {
               <span>
                 {busy
                   ? "Menyinkronkan..."
-                  : "Publikasikan Kurikulum Awal (2 Jalur · 14 Materi)"}
+                  : "Publikasikan / Sinkronkan Kurikulum Lengkap (14 Materi · 70 Soal · 10 Badge)"}
               </span>
             </button>
 
@@ -797,6 +803,17 @@ export default function AdminAcademyPanel() {
             </button>
           </div>
         </div>
+
+        {!loading && (lessons.length < 14 || badges.length < 10) && (
+          <div className="mt-4 rounded-xl border border-brass/30 bg-brass-soft/50 px-4 py-3 font-body text-xs text-ink">
+            <strong>Status Kurikulum Firestore:</strong> Saat ini tersimpan{" "}
+            <strong>{lessons.length}</strong> materi dan{" "}
+            <strong>{badges.length}</strong> badge. Klik tombol{" "}
+            <strong>Publikasikan / Sinkronkan Kurikulum Lengkap</strong> di atas
+            untuk memperbarui Firestore menjadi 2 jalur, 4 modul, 14 materi, 70
+            soal kuis, dan 10 badge tanpa menghapus progres peserta.
+          </div>
+        )}
 
         {/* Tabs */}
         <div className="mt-5 flex flex-wrap gap-2 border-t border-ink/10 pt-4">

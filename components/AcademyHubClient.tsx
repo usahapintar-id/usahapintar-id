@@ -157,9 +157,10 @@ export default function AcademyHubClient() {
               Belajar Usaha, Selangkah Lebih Maju.
             </h2>
             <p className="mt-2 font-body text-sm leading-relaxed text-muted">
-              Materi ringkas 3–5 menit dengan ilustrasi konsep, studi kasus nyata,
-              kuis pemahaman, serta badge dan sertifikat internal yang terhubung
-              langsung ke kalkulator &amp; alat pencatatan CuanKit.
+              Pusat pembelajaran praktis bagi calon wirausaha dan pelaku UMKM
+              untuk memahami, memulai, mengelola, serta mengembangkan usaha
+              secara bertahap lewat materi singkat 3–5 menit, ilustrasi, contoh
+              kasus, kuis, badge pencapaian, dan sertifikat penyelesaian.
             </p>
           </div>
 
@@ -226,10 +227,10 @@ export default function AcademyHubClient() {
               Badge Diraih
             </p>
             <p className="mt-1 font-mono text-lg font-bold tabular-nums text-ink">
-              {earnedBadgeIds.length}/{badges.length || 4}
+              {earnedBadgeIds.length}/{badges.length || 10}
             </p>
             <p className="mt-0.5 font-body text-[11px] text-muted">
-              Otomatis saat modul/jalur lulus
+              Otomatis terbuka saat kuis materi lulus
             </p>
           </div>
 
@@ -579,6 +580,12 @@ export default function AcademyHubClient() {
                               unlocked ? "text-brass" : "text-muted"
                             }`}
                           />
+                        ) : badge.iconKey === "award" ? (
+                          <Award
+                            className={`h-4 w-4 shrink-0 ${
+                              unlocked ? "text-forest" : "text-muted"
+                            }`}
+                          />
                         ) : badge.iconKey === "shield" ? (
                           <Shield
                             className={`h-4 w-4 shrink-0 ${
@@ -634,7 +641,7 @@ export default function AcademyHubClient() {
                 <div className="mt-4 rounded-xl border border-ink/10 bg-paper p-4">
                   <p className="font-body text-xs leading-relaxed text-muted">
                     {user
-                      ? "Selesaikan seluruh materi dan lulus kuis (nilai minimal 70) pada satu modul atau jalur pembelajaran untuk membuka sertifikat CuanKit Academy secara otomatis."
+                      ? "Selesaikan seluruh 7 materi dan lulus kuis (nilai minimal 70) pada satu jalur pembelajaran untuk membuka sertifikat penyelesaian CuanKit Academy secara otomatis."
                       : "Masuk dengan akun Google untuk menyimpan hasil kuis, badge, dan menerbitkan sertifikat penyelesaian."}
                   </p>
                 </div>
