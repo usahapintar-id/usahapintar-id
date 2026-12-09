@@ -57,6 +57,11 @@
           "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
           "description": "ID profil usaha aktif terakhir yang dipilih pengguna (opsional/kosong jika belum memilih)."
         },
+        "onboardingStatus": {
+          "type": "string",
+          "enum": ["not_started", "in_progress", "skipped", "completed"],
+          "description": "Status alur panduan onboarding awal pengguna baru (opsional agar kompatibel dengan profil lama)."
+        },
         "plan": {
           "type": "string",
           "enum": ["gratis", "premium"],

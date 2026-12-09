@@ -17,6 +17,7 @@ const JUDUL_HALAMAN: Array<{ prefix: string; title: string }> = [
   { prefix: "/produk", title: "Data Produk" },
   { prefix: "/paket", title: "Profil & Paket" },
   { prefix: "/profil", title: "Profil & Paket" },
+  { prefix: "/bantuan", title: "Bantuan & Panduan" },
   { prefix: "/buku-kas", title: "Buku Kas Harian" },
   { prefix: "/generator-nota", title: "Buat Nota" },
   { prefix: "/stok", title: "Stok Barang" },
@@ -82,8 +83,16 @@ export default function Header() {
           </p>
         </div>
 
-        {/* Kanan: Notifikasi nyata + Profil pengguna */}
+        {/* Kanan: Bantuan + Notifikasi nyata + Profil pengguna */}
         <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/bantuan"
+            aria-label="Bantuan dan panduan"
+            className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl border border-ink/10 bg-surface px-2.5 font-body text-xs font-semibold text-ink transition hover:border-forest/30 hover:text-forest sm:px-3"
+          >
+            <span>Bantuan</span>
+          </Link>
+
           <NotificationBell />
 
           <Link

@@ -33,6 +33,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/profil-usaha", priority: 0.8 },
     { path: "/produk", priority: 0.8 },
     { path: "/usaha-saya", priority: 0.6 },
+    { path: "/bantuan", priority: 0.7 },
     { path: "/tentang", priority: 0.5 },
     { path: "/privasi", priority: 0.3 },
   ].map((p) => ({

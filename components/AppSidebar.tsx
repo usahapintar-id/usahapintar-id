@@ -14,6 +14,7 @@ import {
   FileSpreadsheet,
   GraduationCap,
   HandCoins,
+  HelpCircle,
   Home,
   LayoutGrid,
   LineChart,
@@ -55,6 +56,7 @@ const ICON_MAP: Record<NavigasiIconKey, LucideIcon> = {
   bookOpen: BookOpen,
   fileSpreadsheet: FileSpreadsheet,
   layoutGrid: LayoutGrid,
+  helpCircle: HelpCircle,
 };
 
 function cocokRute(pathname: string, href: string): boolean {

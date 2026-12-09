@@ -66,10 +66,15 @@ import { filterUtangByUsaha } from "../lib/utangPiutang";
 import { filterKatalogByUsaha } from "../lib/katalog";
 import { filterResepByUsaha } from "../lib/skalaProduksi";
 import {
+  apakahHarusTampilOnboarding,
+  apakahPenggunaLama,
+  geserTanggalISO,
   hitungRingkasanUsahaDashboard,
   KELOMPOK_NAVIGASI_CUANKIT,
+  pilihDaftarRekomendasiAcademyDashboard,
   pilihRekomendasiAcademyDashboard,
   susunInformasiUsahaDashboard,
+  tentukanKondisiOperasionalDashboard,
 } from "../lib/dashboard";
 import { dirtyDozenCases } from "../firestore.rules.test";
 
@@ -195,7 +200,7 @@ const og = denganOG({ title: "Tentang Kami", description: "Deskripsi uji.", alte
 const ogx = og.openGraph as unknown as { title: string; description: string; url: string; images: { url: string; width: number }[] };
 ok("denganOG mengisi judul, deskripsi, url, dan gambar", ogx.title === "Tentang Kami | CuanKit" && ogx.description === "Deskripsi uji." && ogx.url === "/tentang" && ogx.images[0].url === "/opengraph-image.png" && ogx.images[0].width === 1200, og);
 ok("denganOG mempertahankan title/description/alternates asli", og.title === "Tentang Kami" && og.description === "Deskripsi uji." && (og.alternates as { canonical: string }).canonical === "/tentang");
-const halaman = ["alat", "analisis-usaha", "artikel", "buku-kas", "generator-nota", "kalkulator-bep", "kalkulator-gaji", "kalkulator-hpp", "kalkulator-pinjaman", "katalog", "laporan", "paket", "peta-musiman", "privasi", "produk", "produk-digital", "profil-usaha", "simulasi", "skala-produksi", "stok", "target-cuan", "template-usaha", "tentang", "usaha-saya", "utang-piutang"];
+const halaman = ["alat", "analisis-usaha", "artikel", "bantuan", "buku-kas", "generator-nota", "kalkulator-bep", "kalkulator-gaji", "kalkulator-hpp", "kalkulator-pinjaman", "katalog", "laporan", "paket", "peta-musiman", "privasi", "produk", "produk-digital", "profil-usaha", "simulasi", "skala-produksi", "stok", "target-cuan", "template-usaha", "tentang", "usaha-saya", "utang-piutang"];
 const belumOG = halaman.filter((h) => !baca(`app/${h}/page.tsx`).includes("denganOG("));
 ok("semua halaman memakai denganOG (judul pratinjau link benar)", belumOG.length === 0, belumOG);
 ok("CuanKit 2.0: tanpa fitur AI & harga Pro Rp19.900/bln atau Rp199.000/thn", !existsSync("app/asisten-ai/page.tsx") && !existsSync("app/api/ai/analisis/route.ts") && HARGA_PREMIUM_BULANAN === 19900 && HARGA_PREMIUM_TAHUNAN === 199000 && DAFTAR_PRODUK_DIGITAL.length >= 3);
@@ -988,15 +993,34 @@ const sampelTxDash = [
   },
 ];
 
-const ringHariIni = hitungRingkasanUsahaDashboard(sampelTxDash, "hari_ini", "2026-12-08");
-const ringBulanIni = hitungRingkasanUsahaDashboard(sampelTxDash, "bulan_ini", "2026-12-08");
+const sampelTxDash7Hari = [
+  ...sampelTxDash,
+  {
+    id: "tx-4-lama",
+    ownerId: "u1",
+    businessId: usahaA.id,
+    type: "masuk" as const,
+    amount: 999000,
+    category: "Penjualan Harian",
+    date: "2026-11-30",
+    paymentMethod: "tunai" as const,
+    description: "Transaksi bulan sebelumnya",
+  },
+];
+const ringHariIni = hitungRingkasanUsahaDashboard(sampelTxDash7Hari, "hari_ini", "2026-12-08");
+const ring7Hari = hitungRingkasanUsahaDashboard(sampelTxDash7Hari, "7_hari", "2026-12-08");
+const ringBulanIni = hitungRingkasanUsahaDashboard(sampelTxDash7Hari, "bulan_ini", "2026-12-08");
 
 ok(
-  "Tes 13 (Dashboard 3.0 Ringkasan & Informasi): periode Hari Ini vs Bulan Ini akurat, tidak menyebut laba bersih semu, & info kondisional",
+  "Tes 13 (Dashboard 3.0 Ringkasan & Informasi): periode Hari Ini, 7 Hari Terakhir, Bulan Ini akurat, tidak menyebut laba bersih semu, & tanpa filler",
   ringHariIni.totalPemasukan === 250000 &&
     ringHariIni.totalPengeluaran === 90000 &&
     ringHariIni.selisihKas === 160000 &&
     ringHariIni.jumlahTransaksi === 2 &&
+    ring7Hari.totalPemasukan === 650000 &&
+    ring7Hari.totalPengeluaran === 90000 &&
+    ring7Hari.jumlahTransaksi === 3 &&
+    ring7Hari.labelPeriode === "7 Hari Terakhir" &&
     ringBulanIni.totalPemasukan === 650000 &&
     ringBulanIni.totalPengeluaran === 90000 &&
     ringBulanIni.selisihKas === 560000 &&
@@ -1004,8 +1028,23 @@ ok(
     !ringHariIni.labelSelisih.toLowerCase().includes("laba bersih") &&
     ringHariIni.penjelasanSelisih.includes("Bukan laba bersih penuh") &&
     susunInformasiUsahaDashboard({
-      productsCount: 0,
-      activeProductsCount: 0,
+      productsCount: 1,
+      activeProductsCount: 1,
+      products: [
+        {
+          id: "p-lengkap",
+          ownerId: "u1",
+          businessId: usahaA.id,
+          name: "Es Teh Manis",
+          category: "Minuman",
+          unit: "cup",
+          sku: "ETM-1",
+          hpp: 2000,
+          sellPrice: 5000,
+          notes: "",
+          isActive: true,
+        },
+      ],
       inventory: [],
       debts: [],
       isProActive: true,
@@ -1014,6 +1053,21 @@ ok(
     susunInformasiUsahaDashboard({
       productsCount: 2,
       activeProductsCount: 2,
+      products: [
+        {
+          id: "p-belum-lengkap",
+          ownerId: "u1",
+          businessId: usahaA.id,
+          name: "Kopi Susu",
+          category: "Minuman",
+          unit: "cup",
+          sku: "KS-1",
+          hpp: 0,
+          sellPrice: 0,
+          notes: "",
+          isActive: true,
+        },
+      ],
       inventory: [
         {
           id: "i1",
@@ -1148,6 +1202,95 @@ ok(
     baca("components/AppSidebar.tsx").includes("print:hidden") &&
     baca("components/Footer.tsx").includes("print:hidden") &&
     baca("components/MobileNav.tsx").includes("print:hidden")
+);
+
+// --- TES 17: CUANKIT 3.0 ONBOARDING PERSISTEN, LEGACY PROTECTION, KONDISI DASHBOARD, & MENU BANTUAN ---
+const onbSrc = baca("components/OnboardingPanduan.tsx");
+const bantuanSrc = baca("app/bantuan/page.tsx");
+const daftarRekGratis = pilihDaftarRekomendasiAcademyDashboard({
+  effectivePlan: "gratis",
+  hasBusiness: true,
+  hasProducts: false,
+  hasTransactions: false,
+  maxItems: 2,
+});
+const daftarRekPro = pilihDaftarRekomendasiAcademyDashboard({
+  effectivePlan: "premium",
+  hasBusiness: true,
+  hasProducts: true,
+  hasTransactions: true,
+  maxItems: 2,
+});
+
+ok(
+  "Tes 17 (CuanKit 3.0 Onboarding, Kondisi Dashboard & Bantuan): onboarding baru/in_progress/skip/selesai, pengguna lama aman, & rekomendasi 1-2 materi",
+  // 1. Pengguna baru belum ada usaha -> tampil onboarding
+  apakahHarusTampilOnboarding({
+    onboardingStatus: "not_started",
+    businessesCount: 0,
+    legacyBusinessName: "",
+  }) === true &&
+    // 2. Setelah Langkah 2 membuat usaha saat masih in_progress -> lanjut Langkah 3-5
+    apakahHarusTampilOnboarding({
+      onboardingStatus: "in_progress",
+      businessesCount: 1,
+      legacyBusinessName: "",
+    }) === true &&
+    // 3. Skip & Completed tetap tersimpan (tidak muncul lagi saat login ulang)
+    apakahHarusTampilOnboarding({
+      onboardingStatus: "skipped",
+      businessesCount: 0,
+      legacyBusinessName: "",
+    }) === false &&
+    apakahHarusTampilOnboarding({
+      onboardingStatus: "completed",
+      businessesCount: 1,
+      legacyBusinessName: "",
+    }) === false &&
+    // 4. Pengguna lama (onboardingStatus undefined atau sudah punya usaha/nama usaha lama) tidak dipaksa onboarding
+    apakahPenggunaLama({
+      onboardingStatus: undefined,
+      businessesCount: 1,
+      legacyBusinessName: "",
+    }) === true &&
+    apakahHarusTampilOnboarding({
+      onboardingStatus: undefined,
+      businessesCount: 1,
+      legacyBusinessName: "",
+    }) === false &&
+    apakahHarusTampilOnboarding({
+      onboardingStatus: undefined,
+      businessesCount: 0,
+      legacyBusinessName: "Warung Lama",
+    }) === false &&
+    // 5. Dapat dibuka ulang kapan saja dari menu Bantuan (?panduan=1)
+    apakahHarusTampilOnboarding({
+      onboardingStatus: "completed",
+      businessesCount: 1,
+      legacyBusinessName: "",
+      forceOpen: true,
+    }) === true &&
+    // 6. Kondisi operasional 4 state
+    tentukanKondisiOperasionalDashboard({ hasBusiness: false, hasProducts: false, hasTransactions: false }) === "belum_ada_usaha" &&
+    tentukanKondisiOperasionalDashboard({ hasBusiness: true, hasProducts: false, hasTransactions: false }) === "usaha_tanpa_produk_transaksi" &&
+    tentukanKondisiOperasionalDashboard({ hasBusiness: true, hasProducts: true, hasTransactions: false }) === "usaha_ada_produk_tanpa_transaksi" &&
+    tentukanKondisiOperasionalDashboard({ hasBusiness: true, hasProducts: true, hasTransactions: true }) === "operasional_aktif" &&
+    // 7. Pergeseran tanggal 7 hari terakhir aman lintas bulan
+    geserTanggalISO("2026-12-02", -6) === "2026-11-26" &&
+    // 8. Rekomendasi Academy 1-2 materi & bebas paywall untuk Gratis
+    daftarRekGratis.length === 2 &&
+    daftarRekGratis.every((r) => r.tier === "gratis") &&
+    daftarRekPro.length === 2 &&
+    // 9. File UI, Blueprint, & Rules sinkron
+    onbSrc.includes("Selamat datang di CuanKit!") &&
+    onbSrc.includes("Mulai Sekarang") &&
+    onbSrc.includes("Nanti Saja") &&
+    onbSrc.includes("Selesai &amp; Masuk Dashboard") &&
+    bantuanSrc.includes("/?panduan=1") &&
+    providerSrc.includes("simpanStatusOnboarding") &&
+    "onboardingStatus" in blueprint.entities.UserProfile.properties &&
+    rulesSrc === draftRulesSrc &&
+    rulesSrc.includes("'onboardingStatus'")
 );
 
 console.log(gagal === 0 ? "\nSEMUA TES LULUS" : `\n${gagal} TES GAGAL`);

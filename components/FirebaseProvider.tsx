@@ -56,6 +56,12 @@ export function sanitasiPhotoUrl(url?: string | null): string {
   return trimmed.slice(0, 500);
 }
 
+export type OnboardingStatus =
+  | "not_started"
+  | "in_progress"
+  | "skipped"
+  | "completed";
+
 export interface UserProfileData {
   uid: string;
   displayName: string;
@@ -66,6 +72,7 @@ export interface UserProfileData {
   businessAddress: string;
   businessLogoData: string;
   activeBusinessId?: string;
+  onboardingStatus?: OnboardingStatus;
   plan: PaketTier;
   subscriptionStatus?: StatusLangganan;
   subscriptionStartAt?: Timestamp | null;
@@ -103,6 +110,7 @@ interface FirebaseContextValue {
   simpanProfilToko: (input: ProfilTokoInput) => Promise<void>;
   switchActiveBusiness: (business: BusinessProfileRecord) => Promise<void>;
   imporUsahaDariAkunLama: () => Promise<string | null>;
+  simpanStatusOnboarding: (status: OnboardingStatus) => Promise<void>;
 }
 
 const FirebaseContext = createContext<FirebaseContextValue | undefined>(
@@ -182,6 +190,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
             businessPhone: "",
             businessAddress: "",
             businessLogoData: "",
+            onboardingStatus: "not_started",
             plan: "gratis",
             subscriptionStatus: "none",
             subscriptionStartAt: null,
@@ -464,6 +473,23 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     });
   }, [user, profile, businesses]);
 
+  const simpanStatusOnboarding = useCallback(
+    async (status: OnboardingStatus) => {
+      if (!user) return;
+      const userPath = `users/${user.uid}`;
+      const userRef = doc(db, "users", user.uid);
+      try {
+        await updateDoc(userRef, {
+          onboardingStatus: status,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, userPath);
+      }
+    },
+    [user]
+  );
+
   return (
     <FirebaseContext.Provider
       value={{
@@ -485,6 +511,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         simpanProfilToko,
         switchActiveBusiness,
         imporUsahaDariAkunLama,
+        simpanStatusOnboarding,
       }}
     >
       {children}

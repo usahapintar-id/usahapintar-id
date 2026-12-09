@@ -1,11 +1,12 @@
 import type { CashTransactionRecord } from "@/lib/bukuKas";
+import type { BusinessProductRecord } from "@/lib/produkUsaha";
 import type { InventoryItemRecord } from "@/lib/stok";
 import type { DebtRecord } from "@/lib/utangPiutang";
 import type { PaketTier } from "@/lib/paket";
 import { tanggalHariIniISO } from "@/lib/paket";
 import { KURIKULUM_AWAL_CUANKIT } from "@/lib/academyCurriculum";
 
-export type PeriodeRingkasanDashboard = "hari_ini" | "bulan_ini";
+export type PeriodeRingkasanDashboard = "hari_ini" | "7_hari" | "bulan_ini";
 
 export interface RingkasanUsahaDashboard {
   periode: PeriodeRingkasanDashboard;
@@ -25,6 +26,16 @@ export function tentukanSapaanWaktu(jam = new Date().getHours()): string {
   return "Selamat malam";
 }
 
+export function geserTanggalISO(tanggalISO: string, selisihHari: number): string {
+  const match = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(tanggalISO);
+  if (!match) return tanggalHariIniISO();
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const utcMs = Date.UTC(y, m - 1, d) + selisihHari * 86_400_000;
+  return new Date(utcMs).toISOString().slice(0, 10);
+}
+
 export function hitungRingkasanUsahaDashboard(
   transactions: CashTransactionRecord[],
   periode: PeriodeRingkasanDashboard,
@@ -34,10 +45,15 @@ export function hitungRingkasanUsahaDashboard(
     ? tanggalAcuan
     : tanggalHariIniISO();
   const bulanAcuan = safeTanggal.slice(0, 7);
+  const awal7Hari = geserTanggalISO(safeTanggal, -6);
 
   const terfilter =
     periode === "hari_ini"
       ? transactions.filter((tx) => tx.date === safeTanggal)
+      : periode === "7_hari"
+      ? transactions.filter(
+          (tx) => tx.date >= awal7Hari && tx.date <= safeTanggal
+        )
       : transactions.filter((tx) => tx.date.slice(0, 7) === bulanAcuan);
 
   let totalPemasukan = 0;
@@ -67,9 +83,16 @@ export function hitungRingkasanUsahaDashboard(
   const penjelasanSelisih =
     "Selisih uang masuk dan keluar di Buku Kas. Bukan laba bersih penuh jika modal pokok (HPP) dan biaya tetap belum dicatat seluruhnya.";
 
+  const labelPeriode =
+    periode === "hari_ini"
+      ? "Hari Ini"
+      : periode === "7_hari"
+      ? "7 Hari Terakhir"
+      : "Bulan Ini";
+
   return {
     periode,
-    labelPeriode: periode === "hari_ini" ? "Hari Ini" : "Bulan Ini",
+    labelPeriode,
     totalPemasukan,
     totalPengeluaran,
     selisihKas,
@@ -94,6 +117,7 @@ export interface InfoUsahaItem {
 export function susunInformasiUsahaDashboard(params: {
   productsCount: number;
   activeProductsCount: number;
+  products?: BusinessProductRecord[];
   inventory: InventoryItemRecord[];
   debts: DebtRecord[];
   isProActive: boolean;
@@ -101,7 +125,7 @@ export function susunInformasiUsahaDashboard(params: {
 }): InfoUsahaItem[] {
   const {
     productsCount,
-    activeProductsCount,
+    products = [],
     inventory,
     debts,
     isProActive,
@@ -196,19 +220,26 @@ export function susunInformasiUsahaDashboard(params: {
     }
   }
 
-  if (productsCount > 0) {
-    items.push({
-      id: "ringkasan-produk",
-      jenis: "produk",
-      tingkat: "info",
-      judul: `${activeProductsCount} produk aktif terdaftar`,
-      detail:
-        activeProductsCount < productsCount
-          ? `Dari total ${productsCount} produk usaha, siap dipakai di Nota, Stok, dan Katalog.`
-          : "Siap dipilih otomatis saat membuat nota, stok, dan katalog.",
-      href: "/produk",
-      ctaLabel: "Lihat Produk",
-    });
+  // Produk belum lengkap (harga jual 0 atau HPP 0) — hanya muncul jika memang ada yang perlu dilengkapi
+  if (productsCount > 0 && products.length > 0) {
+    const produkBelumLengkap = products.filter(
+      (p) => (Number(p.sellPrice) || 0) <= 0 || (Number(p.hpp) || 0) <= 0
+    );
+    if (produkBelumLengkap.length > 0) {
+      const contoh = produkBelumLengkap
+        .slice(0, 2)
+        .map((p) => p.name)
+        .join(", ");
+      items.push({
+        id: "produk-belum-lengkap",
+        jenis: "produk",
+        tingkat: "perhatian",
+        judul: `${produkBelumLengkap.length} produk belum lengkap datanya`,
+        detail: `${contoh}${produkBelumLengkap.length > 2 ? ", dan lainnya" : ""} belum memiliki HPP atau harga jual.`,
+        href: "/produk",
+        ctaLabel: "Lengkapi",
+      });
+    }
   }
 
   return items;
@@ -225,14 +256,15 @@ export interface RekomendasiAcademyDashboard {
   alasan: string;
 }
 
-export function pilihRekomendasiAcademyDashboard(params: {
+export function pilihDaftarRekomendasiAcademyDashboard(params: {
   effectivePlan: PaketTier;
   passedLessonIds?: string[];
   completedLessonIds?: string[];
   hasBusiness: boolean;
   hasProducts: boolean;
   hasTransactions: boolean;
-}): RekomendasiAcademyDashboard {
+  maxItems?: number;
+}): RekomendasiAcademyDashboard[] {
   const {
     effectivePlan,
     passedLessonIds = [],
@@ -240,6 +272,7 @@ export function pilihRekomendasiAcademyDashboard(params: {
     hasBusiness,
     hasProducts,
     hasTransactions,
+    maxItems = 2,
   } = params;
 
   const isPro = effectivePlan === "premium";
@@ -249,46 +282,186 @@ export function pilihRekomendasiAcademyDashboard(params: {
     KURIKULUM_AWAL_CUANKIT.tracks.map((t) => [t.id, t.title])
   );
 
-  // Pelaku usaha yang sudah punya bisnis & aktivitas operasional lebih relevan ke jalur Kembangkan Usaha,
-  // sedangkan pemula/usaha baru lebih relevan ke jalur Mulai Usaha.
-  const utamakanKembangkan = hasBusiness && (hasTransactions || hasProducts);
-  const trackPrioritas = utamakanKembangkan
-    ? ["kembangkan-usaha", "mulai-usaha"]
-    : ["mulai-usaha", "kembangkan-usaha"];
+  // Prioritas materi sesuai kondisi usaha pengguna (aturan sederhana, tanpa AI/LLM)
+  let prioritasIds: string[];
+  let alasanUtama: string;
 
-  const kandidatTerurut = [...lessons].sort((a, b) => {
-    const idxA = trackPrioritas.indexOf(a.trackId);
-    const idxB = trackPrioritas.indexOf(b.trackId);
-    if (idxA !== idxB) return idxA - idxB;
-    return a.order - b.order;
-  });
+  if (!hasBusiness) {
+    prioritasIds = isPro
+      ? [
+          "mulai-mengenal-dunia-usaha",
+          "mulai-modal-dan-persiapan",
+          "mulai-menghitung-hpp",
+          "mulai-menemukan-ide-usaha",
+        ]
+      : [
+          "mulai-mengenal-dunia-usaha",
+          "mulai-mengenali-pelanggan-pasar",
+          "mulai-menemukan-ide-usaha",
+        ];
+    alasanUtama =
+      "Langkah awal memahami dasar usaha sebelum mulai berjualan.";
+  } else if (!hasProducts) {
+    prioritasIds = isPro
+      ? [
+          "mulai-menghitung-hpp",
+          "mulai-menentukan-harga-jual",
+          "kembang-biaya-dan-keuntungan",
+        ]
+      : [
+          "kembang-biaya-dan-keuntungan",
+          "mulai-mengenali-pelanggan-pasar",
+          "kembang-ramai-belum-untung",
+        ];
+    alasanUtama =
+      "Membantu Anda menghitung modal produk dan menentukan harga jual yang sehat.";
+  } else if (!hasTransactions) {
+    prioritasIds = isPro
+      ? [
+          "kembang-pisah-uang-usaha",
+          "kembang-arus-kas-utang-piutang",
+          "mulai-menentukan-harga-jual",
+        ]
+      : [
+          "kembang-pisah-uang-usaha",
+          "kembang-ramai-belum-untung",
+          "kembang-biaya-dan-keuntungan",
+        ];
+    alasanUtama =
+      "Bekal praktis sebelum mencatat penjualan dan pengeluaran usaha harian.";
+  } else {
+    prioritasIds = isPro
+      ? [
+          "kembang-arus-kas-utang-piutang",
+          "kembang-pengelolaan-stok",
+          "kembang-strategi-penjualan",
+          "kembang-pengembangan-usaha",
+        ]
+      : [
+          "kembang-ramai-belum-untung",
+          "kembang-pisah-uang-usaha",
+          "kembang-biaya-dan-keuntungan",
+        ];
+    alasanUtama =
+      "Cocok untuk merapikan kas, stok, dan strategi peningkatan penjualan.";
+  }
 
-  // Pengguna Gratis hanya direkomendasikan materi Gratis agar bisa langsung dibaca tanpa mentok paywall
-  const kandidatBisaDiakses = kandidatTerurut.filter(
+  const kandidatBisaDiakses = lessons.filter(
     (l) => isPro || l.tier === "gratis"
   );
 
-  const dipilih =
-    kandidatBisaDiakses.find((l) => !doneSet.has(l.id)) ??
-    kandidatBisaDiakses[0] ??
-    lessons[0];
+  const dipilih: typeof lessons = [];
+  for (const id of prioritasIds) {
+    const found = kandidatBisaDiakses.find(
+      (l) => l.id === id && !doneSet.has(l.id)
+    );
+    if (found && !dipilih.some((x) => x.id === found.id)) {
+      dipilih.push(found);
+    }
+    if (dipilih.length >= maxItems) break;
+  }
 
-  const alasan = utamakanKembangkan
-    ? "Cocok untuk merapikan kas, harga jual, dan stok usaha yang sudah berjalan."
-    : hasBusiness
-    ? "Panduan praktis membangun fondasi usaha dan menentukan harga jual yang sehat."
-    : "Langkah awal memahami perhitungan usaha sebelum mulai berjualan.";
+  // Lengkapi hingga maksimal maxItems dari materi yang belum selesai
+  if (dipilih.length < maxItems) {
+    for (const l of kandidatBisaDiakses) {
+      if (!doneSet.has(l.id) && !dipilih.some((x) => x.id === l.id)) {
+        dipilih.push(l);
+      }
+      if (dipilih.length >= maxItems) break;
+    }
+  }
 
-  return {
-    lessonId: dipilih.id,
-    trackTitle: trackMap.get(dipilih.trackId) || "CuanKit Academy",
-    title: dipilih.title,
-    summary: dipilih.summary,
-    durationMinutes: dipilih.durationMinutes,
-    tier: dipilih.tier,
-    href: `/academy/belajar/${dipilih.id}`,
-    alasan,
-  };
+  // Fallback bila semua materi selesai
+  if (dipilih.length === 0 && kandidatBisaDiakses.length > 0) {
+    dipilih.push(...kandidatBisaDiakses.slice(0, maxItems));
+  }
+
+  return dipilih.slice(0, maxItems).map((item, idx) => ({
+    lessonId: item.id,
+    trackTitle: trackMap.get(item.trackId) || "CuanKit Academy",
+    title: item.title,
+    summary: item.summary,
+    durationMinutes: item.durationMinutes,
+    tier: item.tier,
+    href: `/academy/belajar/${item.id}`,
+    alasan:
+      idx === 0
+        ? alasanUtama
+        : "Materi lanjutan yang selaras untuk memperkuat pengelolaan usaha Anda.",
+  }));
+}
+
+export function pilihRekomendasiAcademyDashboard(params: {
+  effectivePlan: PaketTier;
+  passedLessonIds?: string[];
+  completedLessonIds?: string[];
+  hasBusiness: boolean;
+  hasProducts: boolean;
+  hasTransactions: boolean;
+}): RekomendasiAcademyDashboard {
+  const list = pilihDaftarRekomendasiAcademyDashboard({
+    ...params,
+    maxItems: 1,
+  });
+  return list[0];
+}
+
+export type StatusOnboardingPanduan =
+  | "not_started"
+  | "in_progress"
+  | "skipped"
+  | "completed";
+
+export function apakahPenggunaLama(params: {
+  onboardingStatus?: StatusOnboardingPanduan;
+  businessesCount: number;
+  legacyBusinessName?: string;
+}): boolean {
+  const { onboardingStatus, businessesCount, legacyBusinessName } = params;
+  if (onboardingStatus === undefined || onboardingStatus === "not_started") {
+    return businessesCount > 0 || (legacyBusinessName ?? "").trim() !== "";
+  }
+  return false;
+}
+
+export function apakahHarusTampilOnboarding(params: {
+  onboardingStatus?: StatusOnboardingPanduan;
+  businessesCount: number;
+  legacyBusinessName?: string;
+  forceOpen?: boolean;
+}): boolean {
+  const { onboardingStatus, businessesCount, legacyBusinessName, forceOpen } =
+    params;
+  if (forceOpen) return true;
+  if (onboardingStatus === "completed" || onboardingStatus === "skipped") {
+    return false;
+  }
+  if (onboardingStatus === "in_progress") {
+    return true;
+  }
+  return !apakahPenggunaLama({
+    onboardingStatus,
+    businessesCount,
+    legacyBusinessName,
+  });
+}
+
+export type KondisiOperasionalDashboard =
+  | "belum_ada_usaha"
+  | "usaha_tanpa_produk_transaksi"
+  | "usaha_ada_produk_tanpa_transaksi"
+  | "operasional_aktif";
+
+export function tentukanKondisiOperasionalDashboard(params: {
+  hasBusiness: boolean;
+  hasProducts: boolean;
+  hasTransactions: boolean;
+}): KondisiOperasionalDashboard {
+  const { hasBusiness, hasProducts, hasTransactions } = params;
+  if (!hasBusiness) return "belum_ada_usaha";
+  if (!hasProducts && !hasTransactions) return "usaha_tanpa_produk_transaksi";
+  if (hasProducts && !hasTransactions) return "usaha_ada_produk_tanpa_transaksi";
+  return "operasional_aktif";
 }
 
 export type NavigasiIconKey =
@@ -312,7 +485,8 @@ export type NavigasiIconKey =
   | "compass"
   | "bookOpen"
   | "fileSpreadsheet"
-  | "layoutGrid";
+  | "layoutGrid"
+  | "helpCircle";
 
 export interface NavigasiItem {
   href: string;
@@ -341,6 +515,7 @@ export const KELOMPOK_NAVIGASI_CUANKIT: KelompokNavigasi[] = [
       { href: "/", label: "Beranda", icon: "home" },
       { href: "/profil-usaha", label: "Profil Usaha", icon: "building" },
       { href: "/paket", label: "Profil & Paket", icon: "user" },
+      { href: "/bantuan", label: "Bantuan", icon: "helpCircle" },
     ],
   },
   {

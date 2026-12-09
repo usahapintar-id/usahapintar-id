@@ -31,6 +31,9 @@ export default function Footer() {
           <Link href="/alat" className="transition hover:text-forest">
             Semua Tools
           </Link>
+          <Link href="/bantuan" className="transition hover:text-forest">
+            Bantuan
+          </Link>
           <Link href="/tentang" className="transition hover:text-forest">
             Tentang
           </Link>
