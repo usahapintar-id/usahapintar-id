@@ -18,8 +18,8 @@ export default function AcademyCertificatePage({
   return (
     <main>
       <Header />
-      <section className="px-4 py-6 sm:px-6 sm:py-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="px-4 py-6 sm:px-6 sm:py-8 print:m-0 print:p-0">
+        <div className="mx-auto max-w-6xl print:m-0 print:max-w-none">
           <AcademyCertificateClient certNumber={params.certNumber} />
         </div>
       </section>

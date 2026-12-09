@@ -24,6 +24,7 @@ const config: Config = {
       },
       fontFamily: {
         display: ['"Plus Jakarta Sans"', '"Fraunces"', "sans-serif"],
+        serif: ['"Fraunces"', "Georgia", "serif"],
         body: ['"Plus Jakarta Sans"', "-apple-system", "BlinkMacSystemFont", '"Segoe UI"', "sans-serif"],
         mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },

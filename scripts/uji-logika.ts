@@ -1116,6 +1116,40 @@ ok(
     lessonClientSrc.includes("formatPesanErrorAcademy(")
 );
 
+// --- TES 16: REDESAIN SERTIFIKAT CUANKIT ACADEMY (A4 LANDSCAPE, LOGO RESMI, QR & PRINT) ---
+const certClientSrc = baca("components/AcademyCertificateClient.tsx");
+const certPageSrc = baca("app/academy/sertifikat/[certNumber]/page.tsx");
+const twConfigSrc = baca("tailwind.config.ts");
+
+ok(
+  "Tes 16 (Redesain Sertifikat CuanKit Academy): logo resmi /logo-mark.png, palet hijau-gading-emas, A4 landscape PDF/cetak, & verifikasi utuh",
+  certClientSrc.includes('src="/logo-mark.png"') &&
+    existsSync("public/logo-mark.png") &&
+    certClientSrc.includes("CUANKIT ACADEMY") &&
+    certClientSrc.includes("SERTIFIKAT PENYELESAIAN PEMBELAJARAN") &&
+    certClientSrc.includes("SERTIFIKAT") &&
+    certClientSrc.includes("Diberikan kepada") &&
+    certClientSrc.includes("cert.recipientName") &&
+    certClientSrc.includes("cert.programTitle") &&
+    certClientSrc.includes("cert.certNumber") &&
+    certClientSrc.includes("#14532D") &&
+    certClientSrc.includes("#FBF8F0") &&
+    certClientSrc.includes("CuanKit Academy") &&
+    certClientSrc.includes("muatSertifikatByNomor(certNumber)") &&
+    certClientSrc.includes("/academy/sertifikat/${certNumber}") &&
+    certClientSrc.includes("QRCode.toDataURL") &&
+    certClientSrc.includes('orientation: "landscape"') &&
+    certClientSrc.includes('format: "a4"') &&
+    certClientSrc.includes("size: A4 landscape;") &&
+    certClientSrc.includes("aspect-[297/210]") &&
+    certPageSrc.includes("print:p-0") &&
+    twConfigSrc.includes("serif:") &&
+    baca("components/Header.tsx").includes("print:hidden") &&
+    baca("components/AppSidebar.tsx").includes("print:hidden") &&
+    baca("components/Footer.tsx").includes("print:hidden") &&
+    baca("components/MobileNav.tsx").includes("print:hidden")
+);
+
 console.log(gagal === 0 ? "\nSEMUA TES LULUS" : `\n${gagal} TES GAGAL`);
 process.exit(gagal ? 1 : 0);
 
