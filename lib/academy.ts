@@ -447,6 +447,19 @@ export async function muatProgresUserAcademy(uid: string): Promise<{
   }
 }
 
+export function sanitasiIdentitasPeserta(
+  userEmail: string,
+  userName: string
+): { safeEmail: string; safeName: string } {
+  const emailTrimmed = (userEmail || "").trim();
+  const safeEmail = (
+    emailTrimmed.length >= 3 ? emailTrimmed : "pengguna@cuankit.id"
+  ).slice(0, 160);
+  const nameTrimmed = (userName || "").trim();
+  const safeName = (nameTrimmed || "Peserta CuanKit").slice(0, 100);
+  return { safeEmail, safeName };
+}
+
 export async function tandaiMateriSelesaiBaca(params: {
   uid: string;
   userEmail: string;
@@ -454,9 +467,17 @@ export async function tandaiMateriSelesaiBaca(params: {
   lessonId: string;
 }): Promise<AcademyUserProgress> {
   const { uid, userEmail, userName, lessonId } = params;
+  const { safeEmail, safeName } = sanitasiIdentitasPeserta(userEmail, userName);
   const ref = doc(db, "academyUserProgress", uid);
-  const snap = await getDoc(ref);
-  const existing = snap.exists() ? (snap.data() as AcademyUserProgress) : null;
+  const progressPath = `academyUserProgress/${uid}`;
+
+  let existing: AcademyUserProgress | null = null;
+  try {
+    const snap = await getDoc(ref);
+    existing = snap.exists() ? (snap.data() as AcademyUserProgress) : null;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, progressPath);
+  }
 
   const completedSet = new Set(existing?.completedLessonIds ?? []);
   if (completedSet.has(lessonId) && existing) {
@@ -466,8 +487,8 @@ export async function tandaiMateriSelesaiBaca(params: {
   const nextCompleted = [...Array.from(completedSet), lessonId];
   const payload: AcademyUserProgress = {
     uid,
-    userEmail: (userEmail || "pengguna@cuankit.id").slice(0, 160),
-    userName: (userName || "Peserta CuanKit").slice(0, 100),
+    userEmail: safeEmail,
+    userName: safeName,
     completedLessonIds: nextCompleted,
     passedLessonIds: existing?.passedLessonIds ?? [],
     earnedBadgeIds: existing?.earnedBadgeIds ?? [],
@@ -476,19 +497,27 @@ export async function tandaiMateriSelesaiBaca(params: {
     lastEarnedBadgeId: existing?.lastEarnedBadgeId ?? "",
   };
 
-  if (!existing) {
-    await setDoc(ref, {
-      ...payload,
-      updatedAt: serverTimestamp(),
-    });
-  } else {
-    await updateDoc(ref, {
-      userEmail: payload.userEmail,
-      userName: payload.userName,
-      completedLessonIds: payload.completedLessonIds,
-      lastCompletedLessonId: payload.lastCompletedLessonId,
-      updatedAt: serverTimestamp(),
-    });
+  try {
+    if (!existing) {
+      await setDoc(ref, {
+        ...payload,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        userEmail: payload.userEmail,
+        userName: payload.userName,
+        completedLessonIds: payload.completedLessonIds,
+        lastCompletedLessonId: payload.lastCompletedLessonId,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      existing ? OperationType.UPDATE : OperationType.CREATE,
+      progressPath
+    );
   }
   return payload;
 }
@@ -523,25 +552,31 @@ export async function kirimJawabanKuis(params: {
     badges,
   } = params;
 
-  const safeEmail = (userEmail || "pengguna@cuankit.id").slice(0, 160);
-  const safeName = (userName || "Peserta CuanKit").slice(0, 100);
+  const { safeEmail, safeName } = sanitasiIdentitasPeserta(userEmail, userName);
   const evaluasi = nilaiKuisAcademy(quiz.questions, answers, quiz.passingScore);
 
   const stateId = buatQuizStateId(uid, lesson.id);
+  const statePath = `academyQuizStates/${stateId}`;
+  const progressPath = `academyUserProgress/${uid}`;
   const stateRef = doc(db, "academyQuizStates", stateId);
   const progressRef = doc(db, "academyUserProgress", uid);
 
-  const [stateSnap, progressSnap] = await Promise.all([
-    getDoc(stateRef),
-    getDoc(progressRef),
-  ]);
-
-  const existingState = stateSnap.exists()
-    ? (stateSnap.data() as Omit<AcademyQuizState, "id">)
-    : null;
-  const existingProgress = progressSnap.exists()
-    ? (progressSnap.data() as AcademyUserProgress)
-    : null;
+  let existingState: Omit<AcademyQuizState, "id"> | null = null;
+  let existingProgress: AcademyUserProgress | null = null;
+  try {
+    const [stateSnap, progressSnap] = await Promise.all([
+      getDoc(stateRef),
+      getDoc(progressRef),
+    ]);
+    existingState = stateSnap.exists()
+      ? (stateSnap.data() as Omit<AcademyQuizState, "id">)
+      : null;
+    existingProgress = progressSnap.exists()
+      ? (progressSnap.data() as AcademyUserProgress)
+      : null;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, statePath);
+  }
 
   const nextAttemptCount = existingState ? existingState.attemptCount + 1 : 1;
   const nextBestScore = existingState
@@ -634,18 +669,26 @@ export async function kirimJawabanKuis(params: {
     }
   }
 
-  await batch.commit();
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, statePath);
+  }
 
   // Jika ada badge kedua/ketiga yang terbuka bersamaan (misal modul + jalur lulus serentak)
   let finalBadges = [...nextEarnedAfterFirst];
   for (let i = 1; i < unlockedBadges.length; i++) {
     const extraBadge = unlockedBadges[i];
     finalBadges = [...finalBadges, extraBadge.id];
-    await updateDoc(progressRef, {
-      earnedBadgeIds: finalBadges,
-      lastEarnedBadgeId: extraBadge.id,
-      updatedAt: serverTimestamp(),
-    });
+    try {
+      await updateDoc(progressRef, {
+        earnedBadgeIds: finalBadges,
+        lastEarnedBadgeId: extraBadge.id,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, progressPath);
+    }
   }
 
   const finalProgress: AcademyUserProgress | null = shouldWriteProgress
@@ -670,24 +713,29 @@ export async function kirimJawabanKuis(params: {
 
     if (parentTrack && semuaMateriJalurDibacaDanLulus) {
       const certNum = buatNomorSertifikat(uid, "jalur", parentTrack.id);
+      const certPath = `academyCertificates/${certNum}`;
       const certRef = doc(db, "academyCertificates", certNum);
-      const certSnap = await getDoc(certRef);
-      if (!certSnap.exists()) {
-        const certData: Omit<AcademyCertificate, "issuedAt"> = {
-          certNumber: certNum,
-          ownerId: uid,
-          recipientName: safeName,
-          recipientEmail: safeEmail,
-          programType: "jalur",
-          programId: parentTrack.id,
-          programTitle: `Jalur ${parentTrack.title}`,
-          trackTitle: parentTrack.title,
-          isRevoked: false,
-          disclaimerText: DISCLAIMER_SERTIFIKAT_RESMI,
-          issuedBy: "system",
-        };
-        await setDoc(certRef, { ...certData, issuedAt: serverTimestamp() });
-        newCertificates.push(certData);
+      try {
+        const certSnap = await getDoc(certRef);
+        if (!certSnap.exists()) {
+          const certData: Omit<AcademyCertificate, "issuedAt"> = {
+            certNumber: certNum,
+            ownerId: uid,
+            recipientName: safeName,
+            recipientEmail: safeEmail,
+            programType: "jalur",
+            programId: parentTrack.id,
+            programTitle: `Jalur ${parentTrack.title}`,
+            trackTitle: parentTrack.title,
+            isRevoked: false,
+            disclaimerText: DISCLAIMER_SERTIFIKAT_RESMI,
+            issuedBy: "system",
+          };
+          await setDoc(certRef, { ...certData, issuedAt: serverTimestamp() });
+          newCertificates.push(certData);
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, certPath);
       }
     }
   }

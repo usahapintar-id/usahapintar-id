@@ -26,6 +26,7 @@ import {
   hitungProgresJalur,
   hitungProgresModul,
   nilaiKuisAcademy,
+  sanitasiIdentitasPeserta,
 } from "../lib/academy";
 import { KURIKULUM_AWAL_CUANKIT } from "../lib/academyCurriculum";
 import {
@@ -1087,6 +1088,32 @@ ok(
     !dashSrc.includes("const sapaanWaktu = tentukanSapaanWaktu()") &&
     !dashSrc.includes("const tanggalHariIni = tanggalHariIniISO()") &&
     dashSrc.includes('useState("Halo")')
+);
+
+// --- TES 15: AUDIT PERBAIKAN PERMISSION-DENIED KUIS ACADEMY & SINKRONISASI RULES ---
+const draftRulesSrc = baca("DRAFT_firestore.rules");
+const lessonClientSrc = baca("components/AcademyLessonClient.tsx");
+const quizStateGetBlockMatch = rulesSrc.match(/match \/academyQuizStates\/\{stateId\}[\s\S]*?allow list:/);
+const quizStateGetBlock = quizStateGetBlockMatch ? quizStateGetBlockMatch[0] : "";
+const identitasKosong = sanitasiIdentitasPeserta("   ", "");
+const identitasPanjang = sanitasiIdentitasPeserta("a".repeat(200) + "@cuankit.id", "B".repeat(150));
+
+ok(
+  "Tes 15 (Perbaikan Bug Kuis Academy): academyQuizStates allow get aman saat resource == null, DRAFT sinkron, sanitasi identitas, & error UI bersih",
+  rulesSrc === draftRulesSrc &&
+    quizStateGetBlock.includes("resource == null") &&
+    quizStateGetBlock.includes("isValidId(request.auth.uid)") &&
+    quizStateGetBlock.includes("stateId.matches('^' + request.auth.uid + '__[a-zA-Z0-9_\\\\-]+$')") &&
+    quizStateGetBlock.includes("resource != null && existing().ownerId == request.auth.uid") &&
+    ["A06", "A07", "A08"].every((id) => dirtyDozenCases.some((c) => c.id === id)) &&
+    identitasKosong.safeEmail === "pengguna@cuankit.id" &&
+    identitasKosong.safeName === "Peserta CuanKit" &&
+    identitasPanjang.safeEmail.length <= 160 &&
+    identitasPanjang.safeName.length <= 100 &&
+    academySrc.includes("handleFirestoreError(err, OperationType.GET, statePath)") &&
+    academySrc.includes("handleFirestoreError(err, OperationType.WRITE, statePath)") &&
+    lessonClientSrc.includes('code.includes("permission-denied") && lesson.tier === "pro"') &&
+    lessonClientSrc.includes("formatPesanErrorAcademy(")
 );
 
 console.log(gagal === 0 ? "\nSEMUA TES LULUS" : `\n${gagal} TES GAGAL`);

@@ -41,6 +41,35 @@ import {
   type HasilEvaluasiKuis,
 } from "@/lib/academy";
 
+function formatPesanErrorAcademy(err: unknown, fallback: string): string {
+  if (err instanceof Error) {
+    const raw = err.message.trim();
+    if (raw.startsWith("{")) {
+      try {
+        const parsed = JSON.parse(raw) as { error?: string };
+        const pesan = (parsed.error || "").toLowerCase();
+        if (
+          pesan.includes("permission-denied") ||
+          pesan.includes("missing or insufficient permissions")
+        ) {
+          return "Akses ke server ditolak (permission-denied). Pastikan Anda login dengan akun Google terverifikasi dan memiliki hak akses materi ini.";
+        }
+        return fallback;
+      } catch {
+        return fallback;
+      }
+    }
+    if (
+      raw.toLowerCase().includes("permission-denied") ||
+      raw.toLowerCase().includes("missing or insufficient permissions")
+    ) {
+      return "Akses ke server ditolak (permission-denied). Pastikan Anda login dengan akun Google terverifikasi dan memiliki hak akses materi ini.";
+    }
+    return raw || fallback;
+  }
+  return fallback;
+}
+
 export default function AcademyLessonClient({ lessonId }: { lessonId: string }) {
   const {
     user,
@@ -183,7 +212,7 @@ export default function AcademyLessonClient({ lessonId }: { lessonId: string }) 
           typeof err === "object" && err !== null && "code" in err
             ? String((err as { code?: unknown }).code)
             : "";
-        if (code.includes("permission-denied")) {
+        if (code.includes("permission-denied") && lesson.tier === "pro") {
           setProDitolakServer(true);
         } else {
           setErrorMsg(
@@ -271,11 +300,7 @@ export default function AcademyLessonClient({ lessonId }: { lessonId: string }) 
       });
       setProgress(next);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : "Gagal menyimpan status selesai membaca."
-      );
+      setErrorMsg(formatPesanErrorAcademy(err, "Gagal menyimpan status selesai membaca."));
     } finally {
       setReadBusy(false);
     }
@@ -324,11 +349,7 @@ export default function AcademyLessonClient({ lessonId }: { lessonId: string }) 
       setNewlyIssuedCerts(res.newCertificates);
       setSudahDikirim(true);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : "Gagal menyimpan hasil kuis ke Firestore."
-      );
+      setErrorMsg(formatPesanErrorAcademy(err, "Gagal menyimpan hasil kuis ke Firestore."));
     } finally {
       setQuizBusy(false);
     }
