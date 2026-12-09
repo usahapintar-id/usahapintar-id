@@ -10,7 +10,8 @@ export default function Footer() {
             CuanKit — Tools Cerdas, Usaha Makin Cuan
           </p>
           <p className="mt-0.5 font-body text-[11px] text-muted">
-            © {new Date().getFullYear()} CuanKit.id
+            © <span suppressHydrationWarning>{new Date().getFullYear()}</span>{" "}
+            CuanKit.id
           </p>
         </div>
 

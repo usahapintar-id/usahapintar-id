@@ -86,6 +86,7 @@ export default function ProdukUsahaManager() {
   } | null>(null);
 
   const activeBizId = activeBusiness?.id || null;
+  const [autoTambahTerpakai, setAutoTambahTerpakai] = useState(false);
 
   // Reset form edit ketika berpindah profil usaha agar tidak pernah tercampur lintas usaha
   useEffect(() => {
@@ -94,6 +95,17 @@ export default function ProdukUsahaManager() {
     setKonfirmasiHapusId(null);
     setForm(FORM_PRODUK_KOSONG);
   }, [activeBizId]);
+
+  useEffect(() => {
+    if (autoTambahTerpakai || !activeBizId) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tambah") === "1") {
+      setModeForm("tambah");
+      setEditingId(null);
+      setForm(FORM_PRODUK_KOSONG);
+      setAutoTambahTerpakai(true);
+    }
+  }, [activeBizId, autoTambahTerpakai]);
 
   // Langganan Firestore strictly isolated per ownerId AND activeBizId
   useEffect(() => {

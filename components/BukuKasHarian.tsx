@@ -95,9 +95,18 @@ export default function BukuKasHarian() {
   const [hapusKonfirmasiId, setHapusKonfirmasiId] = useState<string | null>(null);
   const [formTerbukaMobile, setFormTerbukaMobile] = useState(false);
 
-  // Muat mode tamu lokal bila belum login
+  // Muat mode tamu lokal bila belum login & tangkap aksi cepat (?jenis=masuk|keluar)
   useEffect(() => {
     setTransaksiTamu(bacaTransaksiLokalKas());
+    const params = new URLSearchParams(window.location.search);
+    const jenisParam = params.get("jenis");
+    if (jenisParam === "masuk" || jenisParam === "keluar") {
+      setType(jenisParam);
+      setCategory(
+        jenisParam === "masuk" ? KATEGORI_PEMASUKAN[0] : KATEGORI_PENGELUARAN[0]
+      );
+      setFormTerbukaMobile(true);
+    }
   }, []);
 
   // Reset form edit saat berpindah usaha aktif

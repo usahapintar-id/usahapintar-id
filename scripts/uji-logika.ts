@@ -64,6 +64,12 @@ import { filterStokByUsaha } from "../lib/stok";
 import { filterUtangByUsaha } from "../lib/utangPiutang";
 import { filterKatalogByUsaha } from "../lib/katalog";
 import { filterResepByUsaha } from "../lib/skalaProduksi";
+import {
+  hitungRingkasanUsahaDashboard,
+  KELOMPOK_NAVIGASI_CUANKIT,
+  pilihRekomendasiAcademyDashboard,
+  susunInformasiUsahaDashboard,
+} from "../lib/dashboard";
 import { dirtyDozenCases } from "../firestore.rules.test";
 
 // localStorage tiruan supaya lib/usahaSaya bisa diuji di Node
@@ -799,8 +805,8 @@ ok(
     ["app/profil-usaha/page.tsx", "app/produk/page.tsx"].every(
       (f) => existsSync(f) && baca(f).includes("denganOG(")
     ) &&
-    baca("components/AppSidebar.tsx").includes('"/profil-usaha"') &&
-    baca("components/AppSidebar.tsx").includes('"/produk"') &&
+    (baca("components/AppSidebar.tsx") + baca("lib/dashboard.ts")).includes('"/profil-usaha"') &&
+    (baca("components/AppSidebar.tsx") + baca("lib/dashboard.ts")).includes('"/produk"') &&
     baca("components/Header.tsx").includes('"/profil-usaha"') &&
     baca("components/BerandaDashboard.tsx").includes("PemilihUsahaAktif") &&
     baca("components/PaketLanggananClient.tsx").includes('"/profil-usaha"') &&
@@ -944,6 +950,146 @@ ok(
     )
 );
 
+// --- TES CUANKIT 3.0: REDESAIN DASHBOARD UTAMA & NAVIGASI BERBASIS AKTIVITAS ---
+const sampelTxDash = [
+  {
+    id: "tx-1",
+    ownerId: "u1",
+    businessId: usahaA.id,
+    type: "masuk" as const,
+    amount: 250000,
+    category: "Penjualan Harian",
+    date: "2026-12-08",
+    paymentMethod: "tunai" as const,
+    description: "Penjualan es teh",
+  },
+  {
+    id: "tx-2",
+    ownerId: "u1",
+    businessId: usahaA.id,
+    type: "keluar" as const,
+    amount: 90000,
+    category: "Bahan Baku & Stok",
+    date: "2026-12-08",
+    paymentMethod: "tunai" as const,
+    description: "Beli gula dan es",
+  },
+  {
+    id: "tx-3",
+    ownerId: "u1",
+    businessId: usahaA.id,
+    type: "masuk" as const,
+    amount: 400000,
+    category: "Penjualan Harian",
+    date: "2026-12-02",
+    paymentMethod: "transfer" as const,
+    description: "Pesanan acara",
+  },
+];
+
+const ringHariIni = hitungRingkasanUsahaDashboard(sampelTxDash, "hari_ini", "2026-12-08");
+const ringBulanIni = hitungRingkasanUsahaDashboard(sampelTxDash, "bulan_ini", "2026-12-08");
+
+ok(
+  "Tes 13 (Dashboard 3.0 Ringkasan & Informasi): periode Hari Ini vs Bulan Ini akurat, tidak menyebut laba bersih semu, & info kondisional",
+  ringHariIni.totalPemasukan === 250000 &&
+    ringHariIni.totalPengeluaran === 90000 &&
+    ringHariIni.selisihKas === 160000 &&
+    ringHariIni.jumlahTransaksi === 2 &&
+    ringBulanIni.totalPemasukan === 650000 &&
+    ringBulanIni.totalPengeluaran === 90000 &&
+    ringBulanIni.selisihKas === 560000 &&
+    ringBulanIni.jumlahTransaksi === 3 &&
+    !ringHariIni.labelSelisih.toLowerCase().includes("laba bersih") &&
+    ringHariIni.penjelasanSelisih.includes("Bukan laba bersih penuh") &&
+    susunInformasiUsahaDashboard({
+      productsCount: 0,
+      activeProductsCount: 0,
+      inventory: [],
+      debts: [],
+      isProActive: true,
+      hariIni: "2026-12-08",
+    }).length === 0 &&
+    susunInformasiUsahaDashboard({
+      productsCount: 2,
+      activeProductsCount: 2,
+      inventory: [
+        {
+          id: "i1",
+          ownerId: "u1",
+          businessId: usahaA.id,
+          name: "Cup Plastik",
+          sku: "CP-1",
+          unit: "pcs",
+          category: "Kemasan",
+          costPrice: 300,
+          sellPrice: 0,
+          stock: 3,
+          minStock: 10,
+        },
+      ],
+      debts: [
+        {
+          id: "d1",
+          ownerId: "u1",
+          businessId: usahaA.id,
+          type: "piutang",
+          partyName: "Bu Ani",
+          partyPhone: "",
+          totalAmount: 100000,
+          paidAmount: 0,
+          remainingAmount: 100000,
+          transactionDate: "2026-12-01",
+          dueDate: "2026-12-05",
+          status: "belum_lunas",
+          note: "",
+        },
+      ],
+      isProActive: true,
+      hariIni: "2026-12-08",
+    }).length === 3
+);
+
+const rekGratis = pilihRekomendasiAcademyDashboard({
+  effectivePlan: "gratis",
+  hasBusiness: false,
+  hasProducts: false,
+  hasTransactions: false,
+});
+const rekProAktif = pilihRekomendasiAcademyDashboard({
+  effectivePlan: "premium",
+  hasBusiness: true,
+  hasProducts: true,
+  hasTransactions: true,
+});
+const dashSrc = baca("components/BerandaDashboard.tsx");
+const grupJudul = KELOMPOK_NAVIGASI_CUANKIT.map((g) => g.judul);
+const semuaRuteNavValid = KELOMPOK_NAVIGASI_CUANKIT.flatMap((g) => g.items).every((it) => {
+  const path = it.href.split("#")[0];
+  return path === "/" || existsSync(`app${path}/page.tsx`);
+});
+
+ok(
+  "Tes 14 (Navigasi Aktivitas, Onboarding & Rekomendasi Academy): 6 grup aktivitas valid, aksi cepat, & tanpa koleksi ganda",
+  grupJudul.join("|") === "Ringkasan|Penjualan|Keuangan|Produk dan Stok|Laporan|Belajar" &&
+    semuaRuteNavValid &&
+    rekGratis.tier === "gratis" &&
+    rekProAktif.href.startsWith("/academy/belajar/") &&
+    existsSync("app/academy/belajar/[lessonId]/page.tsx") &&
+    dashSrc.includes("Catat Penjualan") &&
+    dashSrc.includes("Catat Pengeluaran") &&
+    dashSrc.includes("Tambah Produk") &&
+    dashSrc.includes("/buku-kas?jenis=masuk") &&
+    dashSrc.includes("/buku-kas?jenis=keluar") &&
+    dashSrc.includes("/produk?tambah=1") &&
+    baca("components/BukuKasHarian.tsx").includes('params.get("jenis")') &&
+    baca("components/ProdukUsahaManager.tsx").includes('params.get("tambah")') &&
+    !dashSrc.includes("const sapaanWaktu = tentukanSapaanWaktu()") &&
+    !dashSrc.includes("const tanggalHariIni = tanggalHariIniISO()") &&
+    dashSrc.includes('useState("Halo")')
+);
+
 console.log(gagal === 0 ? "\nSEMUA TES LULUS" : `\n${gagal} TES GAGAL`);
 process.exit(gagal ? 1 : 0);
+
 

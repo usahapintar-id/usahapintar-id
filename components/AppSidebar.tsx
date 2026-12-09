@@ -7,6 +7,7 @@ import {
   BarChart3,
   BookOpen,
   Boxes,
+  Briefcase,
   Building2,
   Calculator,
   Compass,
@@ -15,58 +16,65 @@ import {
   HandCoins,
   Home,
   LayoutGrid,
+  LineChart,
   Package,
   Receipt,
+  Scale,
+  SlidersHorizontal,
   Store,
+  Target,
   User,
   Wallet,
+  type LucideIcon,
 } from "lucide-react";
 import PemilihUsahaAktif from "@/components/PemilihUsahaAktif";
+import {
+  KELOMPOK_NAVIGASI_CUANKIT,
+  type NavigasiIconKey,
+} from "@/lib/dashboard";
 
-const navUtama = [
-  { href: "/", label: "Beranda", icon: Home, match: (p: string) => p === "/" },
-  {
-    href: "/alat",
-    label: "Tools",
-    icon: LayoutGrid,
-    match: (p: string) => p.startsWith("/alat"),
-  },
-  {
-    href: "/academy",
-    label: "Academy",
-    icon: GraduationCap,
-    match: (p: string) => p.startsWith("/academy") || p.startsWith("/admin/academy"),
-  },
-  {
-    href: "/laporan",
-    label: "Laporan",
-    icon: BarChart3,
-    match: (p: string) => p.startsWith("/laporan"),
-  },
-  {
-    href: "/paket",
-    label: "Profil",
-    icon: User,
-    match: (p: string) =>
-      p.startsWith("/paket") || p === "/profil" || p.startsWith("/profil/"),
-  },
-];
+const ICON_MAP: Record<NavigasiIconKey, LucideIcon> = {
+  home: Home,
+  building: Building2,
+  user: User,
+  receipt: Receipt,
+  store: Store,
+  handCoins: HandCoins,
+  wallet: Wallet,
+  calculator: Calculator,
+  scale: Scale,
+  target: Target,
+  lineChart: LineChart,
+  package: Package,
+  boxes: Boxes,
+  sliders: SlidersHorizontal,
+  barChart: BarChart3,
+  briefcase: Briefcase,
+  graduationCap: GraduationCap,
+  compass: Compass,
+  bookOpen: BookOpen,
+  fileSpreadsheet: FileSpreadsheet,
+  layoutGrid: LayoutGrid,
+};
 
-const fiturUtama = [
-  { href: "/kalkulator-hpp#kalkulator", label: "Hitung HPP", icon: Calculator },
-  { href: "/buku-kas", label: "Buku Kas", icon: Wallet },
-  { href: "/generator-nota", label: "Buat Nota", icon: Receipt },
-  { href: "/analisis-usaha", label: "Analisis Usaha", icon: Compass },
-];
-
-const menuTambahan = [
-  { href: "/profil-usaha", label: "Profil Usaha", icon: Building2 },
-  { href: "/produk", label: "Data Produk", icon: Package },
-  { href: "/stok", label: "Stok Barang", icon: Boxes },
-  { href: "/utang-piutang", label: "Utang Piutang", icon: HandCoins },
-  { href: "/katalog", label: "Katalog Digital", icon: Store },
-  { href: "/produk-digital", label: "Produk Digital", icon: FileSpreadsheet },
-];
+function cocokRute(pathname: string, href: string): boolean {
+  const baseHref = href.split("#")[0];
+  if (baseHref === "/") return pathname === "/";
+  if (baseHref === "/paket") {
+    return (
+      pathname.startsWith("/paket") ||
+      pathname === "/profil" ||
+      pathname.startsWith("/profil/")
+    );
+  }
+  if (baseHref === "/academy") {
+    return (
+      pathname.startsWith("/academy") ||
+      pathname.startsWith("/admin/academy")
+    );
+  }
+  return pathname === baseHref || pathname.startsWith(`${baseHref}/`);
+}
 
 export default function AppSidebar() {
   const pathname = usePathname() || "/";
@@ -74,9 +82,8 @@ export default function AppSidebar() {
   return (
     <aside
       aria-label="Navigasi sidebar"
-      className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-ink/10 bg-surface lg:flex print:hidden"
+      className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-ink/10 bg-surface lg:flex print:hidden"
     >
-      {/* Brand */}
       <div className="flex h-14 items-center border-b border-ink/10 px-5">
         <Link href="/" className="flex items-center gap-2.5 whitespace-nowrap">
           <Image
@@ -92,100 +99,53 @@ export default function AppSidebar() {
         </Link>
       </div>
 
-      {/* Menu Utama + Tools */}
       <div className="flex-1 overflow-y-auto px-3 py-4">
         <PemilihUsahaAktif variant="sidebar" />
-        <div className="space-y-1">
-          {navUtama.map((item) => {
-            const active = item.match(pathname);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm font-medium transition-colors ${
-                  active
-                    ? "bg-forest-soft font-semibold text-forest-dark"
-                    : "text-muted hover:bg-paperDark hover:text-ink"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
 
-        <div className="mt-6 border-t border-ink/10 pt-4">
-          <p className="px-3 font-body text-xs font-semibold text-muted">
-            Fitur Utama
-          </p>
-          <div className="mt-2 space-y-0.5">
-            {fiturUtama.map((item) => {
-              const baseHref = item.href.split("#")[0];
-              const active =
-                pathname === baseHref || pathname.startsWith(`${baseHref}/`);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 font-body text-xs font-medium transition-colors ${
-                    active
-                      ? "bg-forest-soft font-semibold text-forest-dark"
-                      : "text-muted hover:bg-paperDark hover:text-ink"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="mt-5 border-t border-ink/10 pt-4">
-          <p className="px-3 font-body text-xs font-semibold text-muted">
-            Menu Tambahan
-          </p>
-          <div className="mt-2 space-y-0.5">
-            {menuTambahan.map((item) => {
-              const baseHref = item.href.split("#")[0];
-              const active =
-                pathname === baseHref || pathname.startsWith(`${baseHref}/`);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 font-body text-xs font-medium transition-colors ${
-                    active
-                      ? "bg-forest-soft font-semibold text-forest-dark"
-                      : "text-muted hover:bg-paperDark hover:text-ink"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Edukasi di Footer Sidebar */}
-      <div className="border-t border-ink/10 p-3">
-        <Link
-          href="/artikel"
-          className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-body text-xs font-medium transition-colors ${
-            pathname.startsWith("/artikel")
-              ? "bg-forest-soft font-semibold text-forest-dark"
-              : "text-muted hover:bg-paperDark hover:text-ink"
-          }`}
-        >
-          <BookOpen className="h-4 w-4 shrink-0" />
-          <span>Edukasi UMKM</span>
-        </Link>
+        <nav aria-label="Menu aktivitas usaha" className="space-y-5">
+          {KELOMPOK_NAVIGASI_CUANKIT.map((group) => (
+            <div key={group.id}>
+              <p className="px-3 font-body text-[11px] font-semibold uppercase tracking-wider text-muted">
+                {group.judul}
+              </p>
+              <div className="mt-1.5 space-y-0.5">
+                {group.items.map((item) => {
+                  const active = cocokRute(pathname, item.href);
+                  const Icon = ICON_MAP[item.icon];
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`flex min-h-[38px] items-center justify-between gap-2 rounded-xl px-3 py-2 font-body text-[13px] transition-colors ${
+                        active
+                          ? "bg-forest-soft font-semibold text-forest-dark"
+                          : "font-medium text-ink/80 hover:bg-paperDark hover:text-ink"
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${
+                            active ? "text-forest" : "text-muted"
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {item.tier === "pro" && (
+                        <span
+                          className={`shrink-0 font-mono text-[10px] font-semibold ${
+                            active ? "text-forest-dark" : "text-muted"
+                          }`}
+                        >
+                          Pro
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
       </div>
     </aside>
   );
