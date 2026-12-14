@@ -484,7 +484,6 @@ export type NavigasiIconKey =
   | "graduationCap"
   | "compass"
   | "bookOpen"
-  | "fileSpreadsheet"
   | "layoutGrid"
   | "helpCircle";
 
@@ -562,7 +561,6 @@ export const KELOMPOK_NAVIGASI_CUANKIT: KelompokNavigasi[] = [
       { href: "/academy", label: "CuanKit Academy", icon: "graduationCap" },
       { href: "/analisis-usaha", label: "Analisis Usaha", icon: "compass" },
       { href: "/artikel", label: "Edukasi UMKM", icon: "bookOpen" },
-      { href: "/produk-digital", label: "Template & Produk Digital", icon: "fileSpreadsheet" },
       { href: "/alat", label: "Semua Tools", icon: "layoutGrid" },
     ],
   },

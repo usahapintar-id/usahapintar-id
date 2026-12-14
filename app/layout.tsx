@@ -14,11 +14,11 @@ export const metadata: Metadata = {
   icons: { icon: "/favicon.png" },
   appleWebApp: { capable: true, title: "CuanKit", statusBarStyle: "default" },
   title: {
-    default: "CuanKit — Tools Cerdas, Usaha Makin Cuan",
+    default: "CuanKit — Platform Belajar dan Mengelola Usaha",
     template: "%s | CuanKit",
   },
   description:
-    "Platform digital UMKM: kalkulator HPP, penentu harga jual, titik impas BEP, hitung keuntungan usaha, pembukuan UMKM harian, dan generator nota.",
+    "Platform belajar dan mengelola usaha UMKM: CuanKit Academy untuk belajar usaha serta CuanKit Tools untuk hitung HPP, harga jual, BEP, pembukuan kas, dan nota penjualan.",
   keywords: [
     "kalkulator HPP",
     "harga jual",
@@ -27,11 +27,12 @@ export const metadata: Metadata = {
     "pembukuan UMKM",
     "buku kas harian",
     "generator nota",
+    "CuanKit Academy",
   ],
   openGraph: {
-    title: "CuanKit — Tools Cerdas, Usaha Makin Cuan",
+    title: "CuanKit — Platform Belajar dan Mengelola Usaha",
     description:
-      "Platform bisnis UMKM untuk hitung HPP, tentukan harga jual, pantau BEP, keuntungan usaha, dan pembukuan UMKM harian.",
+      "CuanKit Academy untuk belajar membangun dan mengembangkan usaha, serta CuanKit Tools untuk menghitung HPP, harga jual, pembukuan kas, dan nota usaha.",
     siteName: "CuanKit",
     locale: "id_ID",
     type: "website",

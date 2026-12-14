@@ -356,7 +356,7 @@ export type MetodeBayarLangganan = "qris" | "virtual_account" | "ewallet";
 export type SiklusLangganan = "bulanan" | "tahunan";
 
 export interface CheckoutIntentPayload {
-  itemTipe: "pro" | "produk";
+  itemTipe: "pro";
   itemId: string;
   siklus?: SiklusLangganan;
   metode: MetodeBayarLangganan;

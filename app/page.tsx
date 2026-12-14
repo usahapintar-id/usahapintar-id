@@ -6,10 +6,10 @@ import BerandaDashboard from "@/components/BerandaDashboard";
 export const metadata: Metadata = {
   title: {
     absolute:
-      "CuanKit — Kalkulator HPP, Pembukuan UMKM & Pengukur Keuntungan Usaha",
+      "CuanKit — Platform Belajar dan Mengelola Usaha UMKM",
   },
   description:
-    "Platform digital UMKM untuk menghitung HPP, menentukan harga jual dan BEP, memantau keuntungan usaha, mencatat pembukuan UMKM harian, dan membuat nota penjualan.",
+    "Platform belajar dan mengelola usaha UMKM melalui CuanKit Academy dan CuanKit Tools: hitung HPP, harga jual, BEP, pembukuan kas, stok, dan nota penjualan.",
   keywords: [
     "kalkulator HPP",
     "harga jual",
@@ -19,12 +19,13 @@ export const metadata: Metadata = {
     "aplikasi UMKM",
     "buku kas harian",
     "generator nota",
+    "CuanKit Academy",
   ],
   alternates: { canonical: "https://www.cuankit.id" },
   openGraph: {
-    title: "CuanKit — Tools Cerdas, Usaha Makin Cuan",
+    title: "CuanKit — Platform Belajar dan Mengelola Usaha",
     description:
-      "Kalkulator HPP, penentu harga jual, BEP, pembukuan UMKM harian, nota penjualan, dan analisis keuntungan usaha dalam satu aplikasi praktis.",
+      "Belajar membangun dan mengembangkan usaha di CuanKit Academy serta kelola operasional dan keuangan UMKM lewat CuanKit Tools.",
     url: "https://www.cuankit.id",
     siteName: "CuanKit",
     locale: "id_ID",
@@ -32,9 +33,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "CuanKit — Tools Cerdas, Usaha Makin Cuan",
+    title: "CuanKit — Platform Belajar dan Mengelola Usaha",
     description:
-      "Hitung HPP, harga jual, BEP, keuntungan usaha, dan pembukuan UMKM harian secara praktis.",
+      "Belajar usaha di CuanKit Academy dan kelola HPP, kas, stok, serta nota usaha dengan CuanKit Tools.",
   },
 };
 
@@ -44,7 +45,7 @@ const websiteSchema = {
   name: "CuanKit",
   url: "https://www.cuankit.id",
   description:
-    "Platform digital UMKM untuk kalkulator HPP, penentuan harga jual, BEP, keuntungan usaha, dan pembukuan UMKM harian.",
+    "Platform belajar dan mengelola usaha UMKM: CuanKit Academy untuk pembelajaran usaha dan CuanKit Tools untuk kalkulator HPP, pembukuan kas, dan nota penjualan.",
   inLanguage: "id-ID",
 };
 

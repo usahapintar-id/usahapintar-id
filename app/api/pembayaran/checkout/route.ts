@@ -6,7 +6,6 @@ import {
   type MetodeBayarLangganan,
   type PaymentGatewayProvider,
 } from "@/lib/paket";
-import { cariProdukDigital } from "@/lib/produkDigital";
 
 function bacaStatusGateway(): {
   aktif: boolean;
@@ -54,16 +53,14 @@ export async function POST(req: NextRequest) {
   }
 
   const body = raw as Record<string, unknown>;
-  const itemTipe =
-    body.itemTipe === "pro" || body.itemTipe === "produk" ? body.itemTipe : null;
+  const itemTipe = body.itemTipe === "pro" ? "pro" : null;
   if (!itemTipe) {
     return NextResponse.json(
-      { error: "Tipe item checkout tidak valid." },
+      { error: "Checkout hanya tersedia untuk langganan CuanKit Pro." },
       { status: 400 }
     );
   }
 
-  const itemId = typeof body.itemId === "string" ? body.itemId.trim().slice(0, 80) : "";
   const metode = METODE_SAH.includes(body.metode as MetodeBayarLangganan)
     ? (body.metode as MetodeBayarLangganan)
     : null;
@@ -88,42 +85,21 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  let nominal = 0;
-  let itemNama = "";
-
-  if (itemTipe === "produk") {
-    if (!itemId) {
-      return NextResponse.json(
-        { error: "ID produk digital wajib diisi." },
-        { status: 400 }
-      );
-    }
-    const produk = cariProdukDigital(itemId);
-    if (!produk) {
-      return NextResponse.json(
-        { error: "Produk digital tidak ditemukan." },
-        { status: 404 }
-      );
-    }
-    nominal = produk.harga;
-    itemNama = produk.nama;
-  } else {
-    const siklus =
-      body.siklus === "bulanan" || body.siklus === "tahunan"
-        ? body.siklus
-        : null;
-    if (!siklus) {
-      return NextResponse.json(
-        { error: "Siklus langganan harus 'bulanan' atau 'tahunan'." },
-        { status: 400 }
-      );
-    }
-    nominal = siklus === "tahunan" ? HARGA_PREMIUM_TAHUNAN : HARGA_PREMIUM_BULANAN;
-    itemNama =
-      siklus === "tahunan"
-        ? "CuanKit Pro Tahunan"
-        : "CuanKit Pro Bulanan";
+  const siklus =
+    body.siklus === "bulanan" || body.siklus === "tahunan"
+      ? body.siklus
+      : null;
+  if (!siklus) {
+    return NextResponse.json(
+      { error: "Siklus langganan harus 'bulanan' atau 'tahunan'." },
+      { status: 400 }
+    );
   }
+  const nominal = siklus === "tahunan" ? HARGA_PREMIUM_TAHUNAN : HARGA_PREMIUM_BULANAN;
+  const itemNama =
+    siklus === "tahunan"
+      ? "CuanKit Pro Tahunan"
+      : "CuanKit Pro Bulanan";
 
   const gateway = bacaStatusGateway();
 

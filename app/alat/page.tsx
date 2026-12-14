@@ -11,7 +11,7 @@ export const metadata: Metadata = denganOG({
   alternates: { canonical: "/alat" },
   title: "Alat Bisnis UMKM",
   description:
-    "Kumpulan tools dan kalkulator UMKM: Kalkulator HPP, Buku Kas, Generator Nota, Analisis Usaha, Stok Barang, Utang Piutang, Katalog Digital, dan Produk Digital.",
+    "Kumpulan tools dan kalkulator UMKM: Kalkulator HPP, Buku Kas, Generator Nota, Analisis Usaha, Stok Barang, Utang Piutang, dan Katalog Digital.",
   keywords: [
     "alat bisnis UMKM",
     "kalkulator HPP",
@@ -56,7 +56,6 @@ const kelompokAlat: KelompokAlatItem[] = [
       { href: "/simulasi", nama: "Simulasi Usaha", ringkas: "Uji skenario biaya & harga", icon: "lineChart", tier: "gratis" },
       { href: "/template-usaha", nama: "Template Usaha", ringkas: "Contoh angka usaha populer", icon: "layoutGrid", tier: "gratis" },
       { href: "/peta-musiman", nama: "Peta Musiman", ringkas: "Pola permintaan tahunan", icon: "calendarRange", tier: "gratis" },
-      { href: "/produk-digital", nama: "Produk Digital", ringkas: "Template HPP, kas & panduan UMKM", icon: "fileSpreadsheet" },
       { href: "/usaha-saya", nama: "Usaha Saya", ringkas: "Catatan HPP & target tersimpan", icon: "briefcase", tier: "gratis" },
       { href: "/artikel", nama: "Edukasi UMKM", ringkas: "Panduan praktis HPP & usaha", icon: "bookOpen", tier: "gratis" },
     ],

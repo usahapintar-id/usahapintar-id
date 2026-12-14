@@ -11,7 +11,6 @@ import {
   Building2,
   Calculator,
   Compass,
-  FileSpreadsheet,
   GraduationCap,
   HandCoins,
   HelpCircle,
@@ -54,7 +53,6 @@ const ICON_MAP: Record<NavigasiIconKey, LucideIcon> = {
   graduationCap: GraduationCap,
   compass: Compass,
   bookOpen: BookOpen,
-  fileSpreadsheet: FileSpreadsheet,
   layoutGrid: LayoutGrid,
   helpCircle: HelpCircle,
 };

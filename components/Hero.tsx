@@ -20,7 +20,7 @@ export default function Hero() {
         {/* Left: clear value proposition */}
         <div className="flex flex-col justify-center">
           <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-brass">
-            CuanKit — Tools Cerdas, Usaha Makin Cuan
+            CuanKit — Platform Belajar dan Mengelola Usaha
           </p>
 
           <h1 className="mt-4 max-w-xl font-display text-4xl font-semibold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-[3.35rem] text-balance">

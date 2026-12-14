@@ -38,9 +38,12 @@ export default function TentangPage() {
               smartphone maupun laptop.
             </p>
             <p>
-              Selain kalkulator dan pencatatan kas, kami juga menyediakan
-              panduan praktis seputar penetapan harga dan pengelolaan biaya
-              dengan bahasa yang mudah dipahami pelaku UMKM.
+              CuanKit adalah platform belajar dan mengelola usaha yang terbagi
+              dalam dua layanan utama: <strong>CuanKit Academy</strong> untuk
+              mempelajari dasar membangun hingga mengembangkan usaha secara
+              bertahap, serta <strong>CuanKit Tools</strong> untuk
+              mempraktikkannya lewat kalkulator HPP, pembuatan nota, pencatatan
+              kas, stok, dan laporan keuangan dari smartphone maupun laptop.
             </p>
             <h2 className="pt-2 font-display text-lg font-semibold text-forest">
               Hubungi kami

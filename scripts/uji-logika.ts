@@ -16,7 +16,6 @@ import {
   sanitasiImageDataUrl,
 } from "../lib/paket";
 import { hitungJadwalLanggananAdmin } from "../lib/adminLangganan";
-import { DAFTAR_PRODUK_DIGITAL } from "../lib/produkDigital";
 import {
   BATAS_LULUS_KUIS,
   bolehAksesMateri,
@@ -200,10 +199,10 @@ const og = denganOG({ title: "Tentang Kami", description: "Deskripsi uji.", alte
 const ogx = og.openGraph as unknown as { title: string; description: string; url: string; images: { url: string; width: number }[] };
 ok("denganOG mengisi judul, deskripsi, url, dan gambar", ogx.title === "Tentang Kami | CuanKit" && ogx.description === "Deskripsi uji." && ogx.url === "/tentang" && ogx.images[0].url === "/opengraph-image.png" && ogx.images[0].width === 1200, og);
 ok("denganOG mempertahankan title/description/alternates asli", og.title === "Tentang Kami" && og.description === "Deskripsi uji." && (og.alternates as { canonical: string }).canonical === "/tentang");
-const halaman = ["alat", "analisis-usaha", "artikel", "bantuan", "buku-kas", "generator-nota", "kalkulator-bep", "kalkulator-gaji", "kalkulator-hpp", "kalkulator-pinjaman", "katalog", "laporan", "paket", "peta-musiman", "privasi", "produk", "produk-digital", "profil-usaha", "simulasi", "skala-produksi", "stok", "target-cuan", "template-usaha", "tentang", "usaha-saya", "utang-piutang"];
+const halaman = ["alat", "analisis-usaha", "artikel", "bantuan", "buku-kas", "generator-nota", "kalkulator-bep", "kalkulator-gaji", "kalkulator-hpp", "kalkulator-pinjaman", "katalog", "laporan", "paket", "peta-musiman", "privasi", "produk", "profil-usaha", "simulasi", "skala-produksi", "stok", "target-cuan", "template-usaha", "tentang", "usaha-saya", "utang-piutang"];
 const belumOG = halaman.filter((h) => !baca(`app/${h}/page.tsx`).includes("denganOG("));
 ok("semua halaman memakai denganOG (judul pratinjau link benar)", belumOG.length === 0, belumOG);
-ok("CuanKit 2.0: tanpa fitur AI & harga Pro Rp19.900/bln atau Rp199.000/thn", !existsSync("app/asisten-ai/page.tsx") && !existsSync("app/api/ai/analisis/route.ts") && HARGA_PREMIUM_BULANAN === 19900 && HARGA_PREMIUM_TAHUNAN === 199000 && DAFTAR_PRODUK_DIGITAL.length >= 3);
+ok("CuanKit 2.0: tanpa fitur AI & harga Pro Rp19.900/bln atau Rp199.000/thn", !existsSync("app/asisten-ai/page.tsx") && !existsSync("app/api/ai/analisis/route.ts") && HARGA_PREMIUM_BULANAN === 19900 && HARGA_PREMIUM_TAHUNAN === 199000);
 ok("halaman artikel memakai denganOG tipe article", baca("app/artikel/[slug]/page.tsx").includes('"article"'));
 const presetSrc = baca("lib/presets.ts");
 ok("label overhead tidak lagi memuat kemasan/benang (biaya per produk)", !/overheadLabel: "[^"]*(kemasan|benang)/i.test(presetSrc));
@@ -1291,6 +1290,36 @@ ok(
     "onboardingStatus" in blueprint.entities.UserProfile.properties &&
     rulesSrc === draftRulesSrc &&
     rulesSrc.includes("'onboardingStatus'")
+);
+
+// --- TES 18: RESTRUKTURISASI PENGHAPUSAN TOKO TEMPLATE & PRODUK DIGITAL ---
+const checkoutRouteSrc = baca("app/api/pembayaran/checkout/route.ts");
+const alatPageSrc = baca("app/alat/page.tsx");
+const footerSrc = baca("components/Footer.tsx");
+const paketClientSrc = baca("components/PaketLanggananClient.tsx");
+const sitemapSrc = baca("app/sitemap.ts");
+const navItemsSemua = KELOMPOK_NAVIGASI_CUANKIT.flatMap((g) => g.items);
+
+ok(
+  "Tes 18 (Restrukturisasi CuanKit Tools & Academy): toko produk digital terhapus bersih, checkout khusus Pro terjaga, & tanpa tautan rusak",
+  !existsSync("app/produk-digital/page.tsx") &&
+    !existsSync("components/ProdukDigitalClient.tsx") &&
+    !existsSync("lib/produkDigital.ts") &&
+    !navItemsSemua.some((it) => it.href.includes("produk-digital")) &&
+    !alatPageSrc.includes("/produk-digital") &&
+    !footerSrc.includes("/produk-digital") &&
+    !paketClientSrc.includes("/produk-digital") &&
+    !sitemapSrc.includes("/produk-digital") &&
+    !baca("public/manifest.webmanifest").includes("/produk-digital") &&
+    !checkoutRouteSrc.includes("produkDigital") &&
+    !checkoutRouteSrc.includes('itemTipe === "produk"') &&
+    checkoutRouteSrc.includes('itemTipe === "pro"') &&
+    footerSrc.includes("Platform Belajar dan Mengelola Usaha") &&
+    baca("app/layout.tsx").includes("Platform Belajar dan Mengelola Usaha") &&
+    existsSync("app/produk/page.tsx") &&
+    existsSync("app/katalog/page.tsx") &&
+    existsSync("app/academy/page.tsx") &&
+    existsSync("app/template-usaha/page.tsx")
 );
 
 console.log(gagal === 0 ? "\nSEMUA TES LULUS" : `\n${gagal} TES GAGAL`);

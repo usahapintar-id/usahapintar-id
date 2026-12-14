@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "CuanKit 2.0: Hitung HPP, Kas & Untung UMKM",
+  "name": "CuanKit — Platform Belajar dan Mengelola Usaha",
   "short_name": "CuanKit",
-  "description": "Platform digital UMKM untuk menghitung HPP, harga jual, BEP, buku kas harian, nota, dan laporan keuntungan.",
+  "description": "Platform belajar dan mengelola usaha UMKM: CuanKit Tools untuk operasional & keuangan serta CuanKit Academy untuk belajar usaha.",
   "lang": "id",
   "start_url": "/?source=pwa",
   "scope": "/",
@@ -19,6 +19,6 @@
   "shortcuts": [
     { "name": "Hitung HPP", "short_name": "HPP", "url": "/kalkulator-hpp#kalkulator" },
     { "name": "Buku Kas Harian", "short_name": "Buku Kas", "url": "/buku-kas" },
-    { "name": "Produk Digital", "short_name": "Produk Digital", "url": "/produk-digital" }
+    { "name": "CuanKit Academy", "short_name": "Academy", "url": "/academy" }
   ]
 }

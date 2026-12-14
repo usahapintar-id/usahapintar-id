@@ -12,7 +12,6 @@ import {
   Calculator,
   CalendarRange,
   Compass,
-  FileSpreadsheet,
   HandCoins,
   Landmark,
   LayoutGrid,
@@ -36,7 +35,6 @@ export type AlatIconKey =
   | "boxes"
   | "handCoins"
   | "store"
-  | "fileSpreadsheet"
   | "calculator"
   | "sliders"
   | "scale"
@@ -59,7 +57,6 @@ const ICON_MAP: Record<AlatIconKey, LucideIcon> = {
   boxes: Boxes,
   handCoins: HandCoins,
   store: Store,
-  fileSpreadsheet: FileSpreadsheet,
   calculator: Calculator,
   sliders: SlidersHorizontal,
   scale: Scale,

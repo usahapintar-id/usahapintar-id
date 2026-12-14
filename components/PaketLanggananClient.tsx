@@ -11,7 +11,7 @@ import {
   Check,
   CreditCard,
   Download,
-  FileSpreadsheet,
+  GraduationCap,
   Info,
   Lock,
   LogIn,
@@ -934,22 +934,22 @@ export default function PaketLanggananClient() {
         )}
       </section>
 
-      {/* 4. Pintasan Produk Digital & Halaman Terkait */}
+      {/* 4. Pintasan CuanKit Academy & Halaman Terkait */}
       <div className="grid gap-3 sm:grid-cols-3">
         <Link
-          href="/produk-digital"
+          href="/academy"
           className="flex items-center justify-between rounded-2xl border border-forest/30 bg-forest-soft/50 p-4 transition hover:border-forest"
         >
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest text-white">
-              <FileSpreadsheet className="h-4 w-4" />
+              <GraduationCap className="h-4 w-4" />
             </div>
             <div>
               <p className="font-body text-sm font-semibold text-ink">
-                Produk Digital
+                CuanKit Academy
               </p>
               <p className="font-body text-xs text-muted">
-                Template HPP &amp; pembukuan
+                Belajar mulai &amp; kembangkan usaha
               </p>
             </div>
           </div>
